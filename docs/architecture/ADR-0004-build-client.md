@@ -1,0 +1,33 @@
+# ADR-0004 — Build « Client » : une vitrine séparée de l'atelier
+
+| Rubrique | Contenu |
+|---|---|
+| Date | 10/11/2026 |
+| Statut | Accepté (fiche NOMAD-2026-009, autorisée par Nathan le 10/11/2026) — texte rédigé par Claude Code d'après la fiche, **à relire par Nathan** |
+| Liens | ADR-0001 (dépôt et assemblage), ADR-0002 (priorités), décision du 30/10/2026 (jamais de découpe atelier en public) |
+
+## Contexte
+Nathan veut montrer l'appli sur nomadom.be (WordPress, OVH). Le fichier actuel `dist/nomadom-designer.html` contient toute la fabrication : toile Cover+, patrons, plans de coupe, débits. `src/app/app.js` dépend de tous ces modules : on ne peut pas « cacher » une partie, il faut ne pas l'inclure.
+
+Analogie : l'atelier et la vitrine d'un magasin. On ne met pas l'établi et les gabarits en vitrine ; on y pose le meuble fini, et un bouton « commander ».
+
+## Décision
+1. **Deux fichiers produits par le même assembleur.** `scripts/build.mjs` accepte `--manifest <fichier>`. Sans option, rien ne change (`build/manifest.json` → `dist/nomadom-designer.html`, même empreinte sha256). Avec `build/manifest.client.json`, il produit `dist/nomadom-vitrine.html`.
+2. **Le manifeste client est une liste blanche.** Il ne peut contenir que :
+   - `src/core/dome-engine.js` (géométrie, déjà validée par les deux références) ;
+   - `src/core/status.js` (statuts 🟢🟡🟠🔴, logique pure) ;
+   - `src/client/client-app.js` (interface de la vitrine, nouvelle).
+   Tout le reste est interdit, en particulier `src/app/`, `src/textile/`, `src/fabrication/`, `src/products/`, `src/geometry/unfold.js`. Un test « coffre-fort » (`tests/node/t_client_vault.test.js`) le vérifie sur le manifeste **et** sur le fichier produit.
+3. **Catalogue limité aux dômes vérifiés**, réglé par Nathan :
+   - 3V Kruschke 7/12 (Pentad), Ø 3,00 à 6,00 m — statut 🟢 (référence Domerama) ;
+   - 4V, Ø 6,00 à 8,00 m — **Chords 1/2 (Pentad)**, statut 🟢 (longueurs et comptages Domerama). Le 4V Kruschke est 🟡 dans le moteur : il n'est pas proposé tant qu'il n'est pas vérifié.
+   - Pas de 2V.
+4. **Aucune donnée de fabrication en public** : ni longueurs de montants, ni patrons, ni angles. La vitrine montre le dôme en 3D, son diamètre, sa hauteur et son statut.
+5. **Rendu 3D léger, sans Three.js** : dessin en perspective sur un `canvas` (faces ombrées, rotation à la souris ou au doigt). Le fichier reste petit pour le site (≈ 50 ko au lieu de 1,8 Mo).
+6. **Demande de devis** : un lien `mailto:contact.nomadom@gmail.com` dont l'objet et le corps contiennent la configuration (`produit`, `frequence`, `methode`, `coupe`, `diametre`). L'adresse cible est une constante unique de `client-app.js`, pour passer plus tard à une page du site.
+
+## Conséquences
+- Le build atelier reste intact ; le contrôle complet assemble aussi la vitrine et lance le test coffre-fort.
+- Ajouter un module à la vitrine demande de modifier la liste blanche du test : ce changement se voit en revue et doit être justifié.
+- Une évolution du moteur se répercute automatiquement dans la vitrine (même source).
+- Hors périmètre : Nomad Vision (NV1), intégration WordPress, mise en ligne.

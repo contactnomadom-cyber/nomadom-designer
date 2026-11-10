@@ -14,6 +14,9 @@ const CHECK = path.join(root, 'build/check'); fs.rmSync(CHECK, { recursive: true
 
 // 1. assemblage
 execFileSync('node', [path.join(root, 'scripts/build.mjs')], { stdio: 'inherit' });
+// 1 bis. vitrine publique (ADR-0004) : assemblée à part, contrôlée par le coffre-fort
+execFileSync('node', [path.join(root, 'scripts/build.mjs'), '--manifest', 'build/manifest.client.json'], { stdio: 'inherit' });
+const vitrine = path.join(root, JSON.parse(fs.readFileSync(path.join(root, 'build/manifest.client.json'), 'utf8')).output);
 const html = path.join(root, man.output), sha = crypto.createHash('sha256').update(fs.readFileSync(html)).digest('hex');
 
 // 2. modules extraits DE L'ARTEFACT (on teste ce qui sera livré, pas les sources)
@@ -44,7 +47,8 @@ const suites = [
   { key: 'sun', name: 'Course du soleil et ensoleillement des faces', cmd: ['node', [N('sun.test.js'), MODS]] },
   { key: 'vent', name: 'Aération par effet cheminée', cmd: ['node', [N('vent.test.js'), MODS]] },
   { key: 'lumber', name: 'Liste de débits du bois et des panneaux', cmd: ['node', [N('lumber.test.js'), MODS]] },
-  { key: 'mezz_frame', name: 'Ossature de la mezzanine', cmd: ['node', [N('mezz-frame.test.js'), MODS]] }
+  { key: 'mezz_frame', name: 'Ossature de la mezzanine', cmd: ['node', [N('mezz-frame.test.js'), MODS]] },
+  { key: 't_client_vault', name: 'Vitrine : coffre-fort (aucun code atelier, référence 3V, lien devis)', cmd: ['node', [N('t_client_vault.test.js'), vitrine]] }
 ];
 const browser = quick ? ['t_beta.py', 't_status.py', 't_names.py']
   : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];

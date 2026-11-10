@@ -1,9 +1,12 @@
 // Assemble le HTML autonome à partir du gabarit et des modules (aucune dépendance).
-// Usage : node scripts/build.mjs [--out chemin]   → dist/nomadom-designer.html par défaut
+// Usage : node scripts/build.mjs [--manifest build/manifest.client.json] [--out chemin]
+//   sans --manifest : build/manifest.json → dist/nomadom-designer.html (atelier, inchangé)
+//   avec build/manifest.client.json → dist/nomadom-vitrine.html (vitrine publique, ADR-0004)
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const man = JSON.parse(fs.readFileSync(path.join(root, 'build/manifest.json'), 'utf8'));
+const mi = process.argv.indexOf('--manifest');
+const man = JSON.parse(fs.readFileSync(path.resolve(root, mi > 0 ? process.argv[mi + 1] : 'build/manifest.json'), 'utf8'));
 const oi = process.argv.indexOf('--out');
 const outFile = path.resolve(root, oi > 0 ? process.argv[oi + 1] : man.output);
 let html = fs.readFileSync(path.join(root, man.template), 'utf8');

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nomad'Om — Votre dôme</title>
+<style>
+  :root{
+    --bg: #eceeef; --panel: #f7f8f8; --ink: #1c1f22; --ink-dim: #6b7278; --line: #c7cccf;
+    --accent: #2b5a8a; --accent-ink: #ffffff;
+    --sans: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; }
+  .wrap { display: flex; height: 100%; min-height: 480px; }
+  #view { flex: 1; min-width: 0; height: 100%; display: block; cursor: grab; touch-action: none; background: linear-gradient(#f4f6f7, #dfe4e6); }
+  #view:active { cursor: grabbing; }
+  aside { width: 300px; padding: 20px 18px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  h1 { font-size: 19px; margin: 0; }
+  label { display: block; font-size: 13px; color: var(--ink-dim); margin-bottom: 4px; }
+  select, input[type=number] { width: 100%; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input[type=number] { width: 90px; }
+  .hint { font-size: 12px; color: var(--ink-dim); }
+  dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
+  dt { color: var(--ink-dim); } dd { margin: 0; text-align: right; font-weight: 600; }
+  #summary { font-weight: 600; }
+  #quote { display: block; text-align: center; padding: 12px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; }
+  #quote:hover { filter: brightness(1.1); }
+  footer { margin-top: auto; font-size: 11px; color: var(--ink-dim); }
+  @media (max-width: 720px) {
+    .wrap { flex-direction: column; }
+    #view { height: 60vh; flex: none; }
+    aside { width: 100%; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="view" aria-label="Dôme en 3D : glisser pour tourner autour"></canvas>
+  <aside>
+    <h1>Composez votre dôme</h1>
+    <div>
+      <label for="freq">Fréquence</label>
+      <select id="freq"></select>
+    </div>
+    <div>
+      <label for="diamNum">Diamètre de la sphère (m)</label>
+      <div class="row"><input type="range" id="diamRange"><input type="number" id="diamNum"></div>
+      <div class="hint" id="diamHint"></div>
+    </div>
+    <dl>
+      <dt>Hauteur</dt><dd id="height"></dd>
+      <dt>Diamètre au sol</dt><dd id="floorD"></dd>
+      <dt>Surface au sol</dt><dd id="floorA"></dd>
+      <dt>Géométrie</dt><dd id="status"></dd>
+    </dl>
+    <div id="summary"></div>
+    <a id="quote" href="#">Demander un devis</a>
+    <div class="hint">Glissez sur le dôme pour tourner autour, molette pour zoomer. Personnage : 1,75 m.</div>
+    <footer>Nomad'Om — dômes géodésiques</footer>
+  </aside>
+</div>
+<script id="dome-engine-src">{{MODULE:dome-engine-src}}</script>
+<script id="status-src">{{MODULE:status-src}}</script>
+<script id="client-app-src">{{MODULE:client-app-src}}</script>
+</body>
+</html>
