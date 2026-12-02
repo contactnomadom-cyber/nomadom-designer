@@ -34,7 +34,7 @@ with sync_playwright() as p:
     check(pg.evaluate("document.querySelectorAll('#bibResult .bib-warn').length") >= 1, 'écartement des aiguilles trop grand : avertissement visible')
     # patrons
     pg.click('[data-bib-sub="patrons"]'); pg.wait_for_timeout(300)
-    check(pg.evaluate("document.querySelectorAll('.bib-card').length") >= 16, 'liste des patrons (atelier + web)')
+    check(pg.evaluate("document.querySelectorAll('.bib-card').length") >= 16, 'liste des patrons de l\'atelier (rayon par défaut)')
     pg.click('[data-bib-open="pochon"]'); pg.wait_for_timeout(300)
     check(pg.evaluate("!!document.querySelector('.bib-planbox svg pattern#mm10')"), 'patron sur fond millimétré')
     pg.click('[data-bib-p="W"]')
@@ -45,6 +45,7 @@ with sync_playwright() as p:
     check(w1 != w2, 'changer la largeur redessine le patron (' + w1 + ' → ' + w2 + ')')
     pg.check('[data-bib-real="1"]'); pg.wait_for_timeout(300)
     check(pg.evaluate("/mm$/.test(document.querySelector('.bib-planbox svg').getAttribute('width'))"), 'taille réelle : largeur en millimètres')
+    pg.select_option('[data-bib-shelf]', 'tous'); pg.wait_for_timeout(200)
     pg.click('[data-bib-open="banane-2"]'); pg.wait_for_timeout(300)
     check(pg.evaluate("!!document.querySelector('#bibResult a[href^=\"https://\"][rel~=noopener]')"), 'fiche web : lien de recherche sécurisé')
     # retour aux autres onglets

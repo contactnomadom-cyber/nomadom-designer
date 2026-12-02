@@ -38,7 +38,7 @@
   function workshopHead(P, id, lay, real) {
     const w = P.WORKSHOP[id], c = P.compat(w.needs);
     return '<div class="bib-sheet"><h3>' + esc(w.name) + ' ' + badge(c) + '</h3><p><i>' + esc(w.analogy) + '</i></p><p><b>But :</b> ' + esc(w.goal) + '</p>' +
-      '<div class="bib-noprint bib-params">' + w.params.map(d => '<label>' + esc(d.label) + ' <input type="number" data-bib-p="' + d.key + '" value="' + lay.params[d.key] + '" min="' + d.min + '" max="' + d.max + '" step="5"></label>').join('') +
+      '<div class="bib-noprint bib-params">' + w.params.map(d => '<label>' + esc(d.label) + ' <input type="number" data-bib-p="' + d.key + '" value="' + lay.params[d.key] + '" min="' + d.min + '" max="' + d.max + '" step="' + (d.step || 5) + '"></label>').join('') +
       '<label>Marge de couture (mm) <input type="number" data-bib-sa="1" value="' + lay.sa + '" min="5" max="50" step="1"></label>' +
       '<label class="bib-chk"><input type="checkbox" data-bib-real="1"' + (real ? ' checked' : '') + '> Taille réelle 1:1</label></div>';
   }
@@ -68,9 +68,9 @@
 
   const KEY = 'nomadom.bibliotheque.v1';
   const st = { sub: 'coutures', type: 'rabattue', A: 40, B: 20, gap: 6, edge: 3, thread: 'résistant aux UV', machine: 'industrielle à double aiguille',
-    open: 'pochon', shelf: 'tous', pp: {}, sa: 15, real: false };
-  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) ['gap', 'edge', 'thread', 'machine', 'sa'].forEach(k => { if (j[k] != null) st[k] = j[k]; }); } catch (e) { /* sans stockage : réglages par défaut */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ gap: st.gap, edge: st.edge, thread: st.thread, machine: st.machine, sa: st.sa })); } catch (e) { /* ignoré */ } };
+    open: 'pochon', shelf: 'atelier', cat: 'tous', scrapW: 0, scrapH: 0, onlyFit: false, pp: {}, sa: 15, real: false };
+  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) ['gap', 'edge', 'thread', 'machine', 'sa', 'scrapW', 'scrapH'].forEach(k => { if (j[k] != null) st[k] = j[k]; }); } catch (e) { /* sans stockage : réglages par défaut */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ gap: st.gap, edge: st.edge, thread: st.thread, machine: st.machine, sa: st.sa, scrapW: st.scrapW, scrapH: st.scrapH })); } catch (e) { /* ignoré */ } };
 
   function fromCover() {
     const t = $('paramSeamType'), a = $('paramSeamA'), b = $('paramSeamB');
@@ -80,6 +80,18 @@
   }
   const numInput = (key, label, v, step) => '<label>' + label + ' <input type="number" data-bib-s="' + key + '" value="' + v + '" min="0" step="' + (step || 1) + '"></label>';
 
+  function listHtml() {
+    const sw = st.scrapW * 10, sh = st.scrapH * 10, useScrap = sw > 0 && sh > 0;
+    let items = P.catalogue().filter(c => (st.shelf === 'tous' || c.shelf === st.shelf) && (st.cat === 'tous' || c.cat === st.cat));
+    items.forEach(c => { c.fit = (useScrap && c.shelf === 'atelier') ? P.fit(c.id, sw, sh, st.pp[c.id], st.sa) : undefined; });
+    if (useScrap && st.onlyFit) items = items.filter(c => c.shelf !== 'atelier' || c.fit);
+    items.sort((a, b) => (useScrap ? (!!b.fit - !!a.fit) : 0) || b.compat.score - a.compat.score || a.level - b.level);
+    if (!items.length) return '<p class="muted">Aucun patron ne correspond à ces critères.</p>';
+    return items.map(c => {
+      const fitTxt = !useScrap || c.shelf !== 'atelier' ? '' : (c.fit ? '<br><span class="bib-fit ok">✔ ' + (c.fit.bins === 1 ? 'tient dans ta chute' : 'il faut ' + c.fit.bins + ' chutes de cette taille') + (c.fit.rotated ? ' (pièces tournées)' : '') + '</span>' : '<br><span class="bib-fit no">✘ une pièce est plus grande que ta chute</span>');
+      return '<button type="button" class="bib-card' + (c.id === st.open ? ' sel' : '') + '" data-bib-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b><br>' + badge(c.compat) + ' <span class="muted">' + esc(c.shelf === 'atelier' ? (P.CATEGORIES[c.cat] || '') + ' · ' : 'lien externe · ') + stars(c.level) + '</span>' + fitTxt + '</button>';
+    }).join('');
+  }
   function render() {
     let h = '<div class="bib-head"><h2>Bibliothèque de couture</h2><p class="muted">Un classeur de recettes qui se règle tout seul : les fiches de coutures reprennent les marges de Cover+ et les réglages de ta machine ; les patrons servent à t\'exercer avec les chutes.</p>' +
       '<div class="bib-subtabs"><button type="button" data-bib-sub="coutures" class="' + (st.sub === 'coutures' ? 'active' : '') + '">Coutures</button><button type="button" data-bib-sub="patrons" class="' + (st.sub === 'patrons' ? 'active' : '') + '">Patrons</button></div></div>';
@@ -89,10 +101,13 @@
         numInput('gap', 'Écartement des aiguilles (mm, 0 = une seule)', st.gap, 0.5) + numInput('edge', 'Distance de sécurité au bord (mm)', st.edge, 0.5) +
         '<button type="button" data-bib-act="cover">↺ Reprendre les réglages de Cover+</button></div><div id="bibResult"></div>';
     } else {
-      h += '<div class="bib-controls"><label>Rayon <select data-bib-shelf="1">' + [['tous', 'Tous'], ['atelier', 'Patrons de l\'atelier (réglables)'], ['web', 'Patrons du web (fiches)']].map(o => '<option value="' + o[0] + '"' + (o[0] === st.shelf ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+      h += '<div class="bib-controls"><label>Rayon <select data-bib-shelf="1">' + [['atelier', 'Patrons de l\'atelier (dans le programme, réglables)'], ['web', 'Inspirations (liens externes)'], ['tous', 'Tout']].map(o => '<option value="' + o[0] + '"' + (o[0] === st.shelf ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+        '<label>Catégorie <select data-bib-cat="1"><option value="tous">Toutes</option>' + Object.keys(P.CATEGORIES).map(k => '<option value="' + k + '"' + (k === st.cat ? ' selected' : '') + '>' + esc(P.CATEGORIES[k]) + '</option>').join('') + '</select></label>' +
+        '<label>Ma chute : largeur (cm) <input type="number" data-bib-scrap="W" value="' + (st.scrapW || '') + '" min="0" step="1" placeholder="ex. 60"></label>' +
+        '<label>hauteur (cm) <input type="number" data-bib-scrap="H" value="' + (st.scrapH || '') + '" min="0" step="1" placeholder="ex. 50"></label>' +
+        '<label class="bib-chk"><input type="checkbox" data-bib-fit="1"' + (st.onlyFit ? ' checked' : '') + '> Seulement ceux qui tiennent</label>' +
         '<span class="muted">Note de 1 à 5 pour ta toile acrylique fine et souple · 🟠 estimation, à confirmer sur chutes</span></div>' +
-        '<div class="bib-list">' + P.catalogue().filter(c => st.shelf === 'tous' || c.shelf === st.shelf).sort((a, b) => b.compat.score - a.compat.score || a.level - b.level).map(c =>
-          '<button type="button" class="bib-card' + (c.id === st.open ? ' sel' : '') + '" data-bib-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b><br>' + badge(c.compat) + ' <span class="muted">' + esc(c.shelf === 'atelier' ? 'atelier · ' : 'web · ') + stars(c.level) + '</span></button>').join('') + '</div><div id="bibResult"></div>';
+        '<div class="bib-list" id="bibList">' + listHtml() + '</div><div id="bibResult"></div>';
     }
     root.innerHTML = h; result();
   }
@@ -132,10 +147,13 @@
     if (t.dataset.bibS) { const k = t.dataset.bibS; if (k === 'type') { st.type = t.value; const d = C.PRESETS[t.value]; if (d && t.value !== 'perso') { st.A = d.A; st.B = d.B; render(); return; } } else st[k] = parseFloat(t.value) || 0; save(); result(); }
     else if (t.dataset.bibP) { (st.pp[st.open] = st.pp[st.open] || {})[t.dataset.bibP] = parseFloat(t.value); result(); }
     else if (t.dataset.bibSa) { st.sa = parseFloat(t.value) || 15; save(); result(); }
+    else if (t.dataset.bibScrap) { st['scrap' + t.dataset.bibScrap] = Math.max(0, parseFloat(t.value) || 0); save(); const l = $('bibList'); if (l) l.innerHTML = listHtml(); }
   });
   root.addEventListener('change', ev => {
     const t = ev.target;
     if (t.dataset.bibShelf) { st.shelf = t.value; render(); }
+    else if (t.dataset.bibCat) { st.cat = t.value; render(); }
+    else if (t.dataset.bibFit) { st.onlyFit = t.checked; const l = $('bibList'); if (l) l.innerHTML = listHtml(); }
     else if (t.dataset.bibReal) { st.real = t.checked; result(); }
     else if (t.dataset.bibP || t.dataset.bibSa) { result(); }
   });

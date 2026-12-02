@@ -65,8 +65,12 @@ check(P.compat({ body: 'rigide' }).reasons.length === 1 && P.compat({ body: 'rig
 
 // 5. rayon du web : fiches, liens de recherche, aucun patron recopié
 const cat = P.catalogue();
-check(cat.filter(c => c.shelf === 'atelier').length === 4 && cat.filter(c => c.shelf === 'web').length >= 10, 'catalogue : 4 patrons de l\'atelier et au moins 10 fiches du web');
+check(cat.filter(c => c.shelf === 'atelier').length >= 16 && cat.filter(c => c.shelf === 'web').length >= 10, 'catalogue : au moins 16 patrons de l\'atelier et 10 fiches du web');
 check(cat.filter(c => c.shelf === 'web').every(c => /^https:\/\/www\.google\.com\/search\?q=/.test(c.url) && c.estimated === true && c.compat.score >= 1 && c.compat.score <= 5), 'fiches du web : lien de recherche https, note marquée estimée');
+check(cat.filter(c => c.shelf === 'atelier').every(c => P.CATEGORIES[c.cat]), 'chaque patron de l\'atelier a une catégorie connue');
+const f1 = P.fit('pochon', 1000, 1000), f0 = P.fit('pochon', 50, 50);
+check(f1 && f1.bins === 1 && f0 === null, 'chute : grande chute = 1 chute, trop petite = null');
+check(P.fit('pochon', 0, 100) === null && P.fit('inconnu', 500, 500) === null, 'chute : valeurs absurdes ou patron inconnu = null');
 check(new Set(cat.map(c => c.id)).size === cat.length, 'identifiants du catalogue uniques');
 check(P.WEB.every(e => e.source && e.name && e.q && e.level >= 1 && e.level <= 5), 'fiches du web : nom, source, requête, difficulté 1 à 5');
 

@@ -7,6 +7,12 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.26 — 02/12/2026 (Bibliothèque de patrons élargie, NOMAD-2026-010)
+- **16 patrons originaux réglables, directement dans le programme** (plus besoin de chercher sur le web) : pochon, pochette à rabat, trousse, étui à lunettes, porte-monnaie, sac banane, sac à dos, sac seau, cabas, sac long à cordon, porte-gourde, poche à ceinture, rouleau à outils, panier, housse de coussin, galette d'assise. Chacun sur fond millimétré, avec dimensions réglables, marge de couture, pièces à couper, pas à pas et note de 1 à 5 pour ta toile acrylique fine.
+- **Filtre par catégorie** et **« Ma chute »** (largeur × hauteur en cm) : chaque patron indique s'il tient dans ta chute, s'il en faut plusieurs, ou si une pièce est trop grande ; case « Seulement ceux qui tiennent ».
+- Les fiches du web deviennent des « Inspirations » (liens externes, rayon à part). Seuls des dessins originaux sont intégrés : aucun patron tiers n'est copié.
+- Contrôles : suite `bibliotheque` (129 contrôles), `t_bibliotheque`, `t_beta` : OK. Contrôle complet non lancé.
+
 ## 0.9.25 — 02/12/2026 (Bibliothèque de couture, NOMAD-2026-010)
 - **Nouvel onglet « Bibliothèque »**, indépendant de Cover+, en deux parties : **Coutures** et **Patrons**.
 - **Coutures** : une fiche pas à pas par assemblage de Cover+ (simple, rabattue, recouvrement / soudure, personnalisé) avec schémas en coupe, sens des toiles (A dessus, B dessous, marges couchées vers le bas du dôme), pliage, étapes et conseils pour toile acrylique fine et souple. La fiche **se réécrit avec les chiffres choisis** : marges A et B (reprises de Cover+ par le bouton « Reprendre les réglages »), **écartement des deux aiguilles** de la machine industrielle (réglable, mémorisé), distance de sécurité au bord. Avertissements : écartement trop grand pour la zone de piqûre, A plus petite que B (l'eau ne s'écoulerait plus du dessus vers le dessous), rabattue avec A < 2 × B, couture simple (moins étanche). Statut 🟠 : à valider sur chutes.
