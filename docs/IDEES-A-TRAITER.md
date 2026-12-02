@@ -215,6 +215,17 @@ Demande de Nathan : « un mode tuilage qui donne le sens d'écoulement des eaux 
 - Constat à trancher : les coupes montantes ne recouvrent pas toutes dans le même sens de rotation (étages du haut : sens antihoraire vu du dessus ; étages du bas : sens horaire). Sans effet sur l'écoulement vertical, mais une fente alignée sur plusieurs étages change de sens de rabat en chemin.
 - Questions ouvertes : faut-il aussi le sens du vent dominant pour les coupes montantes (aujourd'hui : le début d'un morceau recouvre la fin du précédent) ? Le même mode servira aux futures couvertures solides (bardeaux).
 
+## 10. Bibliothèque de couture : fiches de coutures et patrons pour s'exercer — 🛠 première version sur `feature/bibliotheque-coutures` (02/12/2026)
+Demande de Nathan : un outil qui apprend en même temps qu'il calcule ; une section où l'on choisit un type de couture et obtient la marche à suivre de A à Z (sens des toiles, pliage, assemblage), qui s'adapte aux options de Cover+ ; et une bibliothèque de patrons, indépendante dans le programme, sur fond millimétré, pour utiliser les chutes (sac banane, petit sac à dos…).
+- Décidé : onglet « Bibliothèque » séparé ; une fiche par assemblage de Cover+ (4) ; fiches **modulaires** réécrites avec les réglages ; écartement des deux aiguilles = paramètre réglable ; machine industrielle à double aiguille ; fil résistant aux UV ; toile acrylique très fine et souple ; patrons « atelier » dessinés par nous (réglables, 1:1) et fiches « web » avec lien, **sans recopier** les patrons d'autrui (droits) ; note de compatibilité sur 5 ; Nathan a validé le type de fiche le 02/12/2026 (fiche de la couture rabattue).
+- Fait : voir CHANGELOG 0.9.25 (`src/textile/coutures.js`, `src/textile/patrons.js`, `src/ui/bibliotheque-ui.js`).
+- Questions ouvertes ❓
+  1. Étapes de la couture rabattue : la fiche de l'onglet suit la méthode « piquer sur la ligne, coucher les marges, envelopper, surpiquer » (couture rabattue classique). Elle remplace la première version rédigée dans le chat (recouvrement puis rabat sans piqûre préalable). À valider en atelier sur chutes.
+  2. Les chutes de patrons à 1:1 dépassent la largeur d'une feuille A4 : faut-il un découpage du plan en pages à assembler ?
+  3. Ajouter ses propres patrons à la bibliothèque (nom, dimensions, lien, note) ?
+  4. Fiches suivantes : ourlet du bas, fermeture de l'anneau, angles très aigus chanfreinés (hors de cette première version).
+  5. Liens du web : aujourd'hui une recherche ; coller ensuite les adresses exactes que Nathan retient.
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

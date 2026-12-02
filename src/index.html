@@ -38,7 +38,7 @@
     padding: 6px 12px; cursor: default; border-bottom: 2px solid transparent;
   }
   nav.tabs button.active{ color:#fff; border-bottom-color: var(--accent); cursor: default; }
-  nav.tabs button#tabCover, nav.tabs button#tabInfo, nav.tabs button#tabDesign, nav.tabs button#tabBase, nav.tabs button#tabQuadri{ cursor: pointer; }
+  nav.tabs button#tabCover, nav.tabs button#tabInfo, nav.tabs button#tabDesign, nav.tabs button#tabBase, nav.tabs button#tabQuadri, nav.tabs button#tabBibli{ cursor: pointer; }
   #base3d{ height: 560px; }
   .kpi-grid{ display:grid; grid-template-columns: 1fr auto; gap: 3px 16px; } .kpi-grid b{ color: var(--accent); text-align:right; }
   nav.tabs button[disabled]{ opacity: 0.45; }
@@ -253,17 +253,47 @@
     text-align:center; color: var(--ink-dim); font-family: var(--mono);
     font-size: 11px; padding: 18px 0 30px;
   }
+
+  /* Bibliothèque de couture (NOMAD-2026-010) */
+  #viewBibli .bib-head h2{ margin: 0 0 4px; }
+  #viewBibli .bib-subtabs{ display:flex; gap:6px; margin: 8px 0; }
+  #viewBibli .bib-subtabs button, #viewBibli button{ font-family: var(--mono); font-size: 12px; padding: 5px 10px; cursor: pointer; }
+  #viewBibli .bib-subtabs button.active{ border-bottom: 2px solid var(--accent); font-weight: 700; }
+  #viewBibli .bib-controls, #viewBibli .bib-params{ display:flex; flex-wrap:wrap; gap: 10px 14px; align-items:flex-end; margin: 8px 0; }
+  #viewBibli label{ display:flex; flex-direction:column; gap:2px; font-size:12px; }
+  #viewBibli label.bib-chk{ flex-direction:row; align-items:center; gap:5px; }
+  #viewBibli input[type=number]{ width: 110px; }
+  #viewBibli .bib-sheet{ margin-top: 10px; max-width: 980px; }
+  #viewBibli .bib-sum{ font-weight: 700; }
+  #viewBibli .bib-warn{ border-left: 4px solid #c0392b; background: rgba(192,57,43,.10); padding: 6px 10px; margin: 6px 0; font-size: 13px; }
+  #viewBibli .bib-draw{ display:flex; flex-wrap:wrap; gap: 10px; margin: 8px 0; }
+  #viewBibli .bib-draw svg{ background:#fff; border:1px solid #cfd6dc; border-radius:4px; width:440px; max-width:100%; height:auto; }
+  #viewBibli .bib-steps li{ margin: 4px 0; }
+  #viewBibli .bib-list{ display:flex; flex-wrap:wrap; gap:8px; margin: 8px 0; }
+  #viewBibli .bib-card{ text-align:left; min-width: 200px; max-width: 260px; padding: 8px 10px; border:1px solid #cfd6dc; border-radius:6px; background: transparent; color: inherit; }
+  #viewBibli .bib-card.sel{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #viewBibli .bib-badge{ display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; color:#fff; background:#7a8a99; }
+  #viewBibli .bib-b5, #viewBibli .bib-b4{ background:#2e8b57; } #viewBibli .bib-b3{ background:#c98a1a; } #viewBibli .bib-b2, #viewBibli .bib-b1{ background:#b03a2e; }
+  #viewBibli .bib-planbox{ overflow:auto; border:1px solid #cfd6dc; background:#fbfdff; max-width:100%; }
+  #viewBibli .bib-planbox svg{ display:block; }
+  #viewBibli table{ border-collapse: collapse; margin: 6px 0; } #viewBibli th, #viewBibli td{ border:1px solid #cfd6dc; padding: 4px 8px; text-align:left; vertical-align:top; }
+  @media print{
+    body.bib-printing header, body.bib-printing nav.tabs, body.bib-printing footer, body.bib-printing .bib-noprint, body.bib-printing .bib-head, body.bib-printing .bib-list, body.bib-printing .bib-controls{ display:none !important; }
+    body.bib-printing main > section:not(#viewBibli){ display:none !important; }
+    body.bib-printing .bib-planbox{ overflow:visible; border:none; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.24 du 06/11/2026">BETA</span></h1>
+  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.25 du 02/12/2026">BETA</span></h1>
   <nav class="tabs">
     <button id="tabBase">Base</button>
     <button id="tabCover" class="active">Cover+</button>
     <button id="tabDesign">Design</button>
     <button id="tabQuadri" title="Pavillon Quadrisphère — gamme événementielle">Quadrisphère</button>
+    <button id="tabBibli" title="Bibliothèque de couture : fiches de coutures et patrons">Bibliothèque</button>
     <button id="tabInfo">Informations</button>
   </nav>
   <span id="headDome" class="stat" style="margin-left:auto;color:#b9c0c6"></span>
@@ -537,10 +567,11 @@
 </section>
 <section id="viewInfo" style="display:none"></section>
 <section id="viewDesign" style="display:none"></section>
+<section id="viewBibli" style="display:none"></section>
 </main>
 
 <footer>
-  Nomad'Om Designer Beta · version bêta 0.9.24 du 06/11/2026 · Mode tuilage (sens de l'eau, DESSUS / DESSOUS) · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
+  Nomad'Om Designer Beta · version bêta 0.9.25 du 02/12/2026 · Bibliothèque de couture (fiches de coutures, patrons sur fond millimétré) · Mode tuilage · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
 </footer>
 <script id="threekit-src">{{MODULE:threekit-src}}</script>
 <script id="dome-engine-src">{{MODULE:dome-engine-src}}</script>
@@ -573,6 +604,8 @@
 <script id="door-ui-src">{{MODULE:door-ui-src}}</script>
 <script id="floor-src">{{MODULE:floor-src}}</script>
 <script id="floor-ui-src">{{MODULE:floor-ui-src}}</script>
+<script id="coutures-src">{{MODULE:coutures-src}}</script>
+<script id="patrons-src">{{MODULE:patrons-src}}</script>
 <script id="sas-toile-src">{{MODULE:sas-toile-src}}</script>
 <script id="openings-ctl-src">{{MODULE:openings-ctl-src}}</script>
 <script id="unfold-src">{{MODULE:unfold-src}}</script>
@@ -582,6 +615,7 @@
 <script id="quadri-geom-src">{{MODULE:quadri-geom-src}}</script>
 
 <script id="quadri-ui-src">{{MODULE:quadri-ui-src}}</script>
+<script id="bibliotheque-ui-src">{{MODULE:bibliotheque-ui-src}}</script>
 </body>
 </html>
 

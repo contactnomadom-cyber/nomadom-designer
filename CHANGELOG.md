@@ -7,6 +7,14 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.25 — 02/12/2026 (Bibliothèque de couture, NOMAD-2026-010)
+- **Nouvel onglet « Bibliothèque »**, indépendant de Cover+, en deux parties : **Coutures** et **Patrons**.
+- **Coutures** : une fiche pas à pas par assemblage de Cover+ (simple, rabattue, recouvrement / soudure, personnalisé) avec schémas en coupe, sens des toiles (A dessus, B dessous, marges couchées vers le bas du dôme), pliage, étapes et conseils pour toile acrylique fine et souple. La fiche **se réécrit avec les chiffres choisis** : marges A et B (reprises de Cover+ par le bouton « Reprendre les réglages »), **écartement des deux aiguilles** de la machine industrielle (réglable, mémorisé), distance de sécurité au bord. Avertissements : écartement trop grand pour la zone de piqûre, A plus petite que B (l'eau ne s'écoulerait plus du dessus vers le dessous), rabattue avec A < 2 × B, couture simple (moins étanche). Statut 🟠 : à valider sur chutes.
+- **Patrons** : 4 patrons dessinés par nous et **réglables** (pochon à cordon, trousse à fermeture, cabas, sac banane), tracés **à l'échelle 1:1 sur fond millimétré** (traits de 1, 10 et 100 mm), avec ligne de coupe, ligne de couture, sens du fil, tableau des pièces, pas à pas. Case « Taille réelle 1:1 », téléchargement du plan en SVG, impression à 100 %. Plus 13 **fiches de patrons du web** (niveau, dimensions, chutes à prévoir) avec un lien de recherche : le patron d'un autre auteur n'est jamais recopié.
+- **Note de compatibilité de 1 à 5** avec une toile acrylique fine et souple, calculée selon ce que demande le patron (tenue de forme, charge, courbes serrées, thermocollant), avec les raisons et les précautions. Estimation 🟠 pour les fiches du web.
+- Aucun changement du moteur, de Cover+ ni des dômes de référence.
+- Contrôles : nouvelles suites `bibliotheque` (66 contrôles) et `t_bibliotheque` (navigateur : onglet, lien avec Cover+, redessin au changement de taille, fond millimétré, fermeture dans les autres onglets).
+
 ## 0.9.24 — 06/11/2026 (Cover+ : mode tuilage)
 - **Bouton 💧 Tuilage** (Cover+, gardé d'une visite à l'autre) : sur le **dôme 3D**, une flèche « l'eau descend » par face et, en découpe par morceaux, un liseré **bleu DESSUS** (ce bord recouvre le voisin) / **orange DESSOUS** (ce bord passe sous le voisin) le long de chaque couture ; légende en bas à gauche.
 - **Patrons 2D** (morceau seul, vue aplatie par rangées, pelure d'orange) : bords colorés avec le mot DESSUS / DESSOUS / OURLET et une flèche d'eau par triangle, calculée sur la pente réelle de la face. Pelure : une fente qui traverse un morceau (« à casser ») reçoit DESSUS du côté qui commence après la coupe, DESSOUS de l'autre.
