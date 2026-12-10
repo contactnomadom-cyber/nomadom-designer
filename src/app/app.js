@@ -16,6 +16,7 @@
   let mode2D = 'triangle'; // 'triangle' | 'group' | 'etages' | 'rouleau' | 'flat'  (Dôme complet, Fleur, Bandes/Gores retirés en 0.9.11)
   let panels = []; // panneaux créés : {id, faceIndices (modèle), material 'toile'|'pvc', qty, copies:[[faces]…], cands} — calculs dans src/fabrication/panneaux.js
   let pnSel = null; // copie montrée : 'id:k'
+  let pnPick = false; // mode « Créer panneau » : un clic ajoute ou retire un triangle
   let panelCounter = 0;
 
   const canvas = document.getElementById('viewer3d');
@@ -1564,7 +1565,7 @@
       if (pc) selectPiece(pc.name === selectedPiece ? null : pc.name);
       return;
     }
-    if (e.shiftKey) {
+    if (e.shiftKey || pnPick) {
       if (selection.has(idx)) selection.delete(idx); else selection.add(idx);
     } else {
       selection.clear();
@@ -1596,14 +1597,29 @@
     if (selection.size === 0) return;
     setMode('group'); render(); render2D();
   });
-  document.getElementById('btnCreatePanel').addEventListener('click', function(){
-    if (selection.size === 0) return;
-    panelCounter++;
+  // ----- « Créer panneau » : mode de sélection de triangles, puis bouton « Gabarit » -----
+  const pnBar = document.getElementById('pnPickBar');
+  function setPnPick(on){
+    pnPick = !!on;
+    pnBar.style.display = pnPick ? '' : 'none';
+    document.getElementById('btnCreatePanel').classList.toggle('on', pnPick);
+    if (pnPick) { if (mode2D !== 'triangle') { setMode('triangle'); } pnMsg(''); render(); render2D(); }
+  }
+  function pnMsg(t){ document.getElementById('pnPickMsg').textContent = t; }
+  document.getElementById('btnCreatePanel').addEventListener('click', () => setPnPick(!pnPick));
+  document.getElementById('btnPnCancel').addEventListener('click', () => { setPnPick(false); });
+  document.getElementById('btnPnClear').addEventListener('click', () => { selection.clear(); updateSelectionReadout(); pnMsg(''); render(); render2D(); });
+  document.getElementById('btnPnGabarit').addEventListener('click', () => {
     const ids = [...selection].sort((a,b)=>a-b);
-    if (!Panneaux.connected(ds.dome, ids)) { panelCounter--; document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Les triangles d\'un panneau doivent se toucher par leurs côtés (un seul morceau).</div>'; return; }
-    panels.push(Panneaux.make(panelCounter, ids));
-    updatePanelsReadout(); render();
+    if (!ids.length) { pnMsg('⚠ Clique d\'abord un ou plusieurs triangles sur le dôme.'); return; }
+    if (!Panneaux.connected(ds.dome, ids)) { pnMsg('⚠ Les triangles doivent se toucher par leurs côtés (un seul morceau).'); return; }
+    panelCounter++;
+    const p = Panneaux.make(panelCounter, ids); panels.push(p);
+    pnSel = p.id + ':0';
+    setPnPick(false);
+    setMode('group'); updatePanelsReadout(); render(); render2D();
   });
+
   document.getElementById('btnDevelopEtages').addEventListener('click', function(){
     readFabricParams();
     etagesCache = null;
@@ -1630,6 +1646,7 @@
   document.getElementById('btnBackOverview').addEventListener('click', () => selectPiece(null));
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (pnPick) { setPnPick(false); return; }
     if (openTrace) { setOpenTrace(false); return; }
     if (mode2D === 'etages' && selectedPiece) selectPiece(null);
     else if (mode2D === 'triangle' && selection.size) { selection.clear(); updateSelectionReadout(); render(); render2D(); }

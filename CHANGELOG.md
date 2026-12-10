@@ -7,6 +7,11 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.28 — 10/12/2026 (parcours « Créer panneau » corrigé, NOMAD-2026-011)
+- **Cover+ › « Créer panneau »** ouvre maintenant un **mode sélection de triangles** : un simple clic ajoute un triangle, un second clic le retire (plus besoin de Maj). Un cadre propose **Gabarit** (crée le panneau et affiche son gabarit déplié en 2D, à la couleur de la matière), **Vider la sélection** et **Annuler** (Échap aussi). Triangles qui ne se touchent pas : message, pas de panneau.
+- Le reste de 0.9.27 est inchangé (matière toile / PVC cristal, exemplaires, copies sur triangles identiques, couture à l'anglaise).
+- Contrôles : `t_panneaux` (15 contrôles de parcours), `panneaux`, `bibliotheque`, `t_bibliotheque`, `t_beta`, `t_names`.
+
 ## 0.9.27 — 10/12/2026 (Panneaux Cover+ et couture à l'anglaise, NOMAD-2026-011)
 - **Cover+ › « Créer panneau »** devient un vrai gabarit : on choisit des triangles qui se touchent, puis la **matière** (**toile** ou **PVC cristal transparent**) et le **nombre d'exemplaires**. Le programme cherche sur le dôme les autres groupes de triangles **exactement de même forme** et y pose les copies (modèle orange, copies en couleur de la matière : beige pour la toile, bleu cristal pour le PVC). Chaque copie se **déplace** d'un emplacement identique au suivant (◀ ▶) et se **montre** sur le dôme ; surface en m² par exemplaire et au total. Si le dôme n'a pas assez d'emplacements identiques, un avertissement l'indique. Dôme ou ouvertures modifiés : les panneaux sont vidés (les numéros de triangles changent).
 - Les gabarits du panneau (« Développer ») prennent la couleur de la matière. Statut 🟠 : les notes de matière (PVC non cousu, à souder ou cadrer) sont à valider en atelier.
