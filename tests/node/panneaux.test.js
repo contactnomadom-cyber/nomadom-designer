@@ -4,7 +4,8 @@
 const path = require('path');
 const SRC = path.resolve(process.argv[2] || 'src');
 const req = (f, d) => { try { return require(path.join(SRC, f)); } catch (e) { return require(path.resolve(d, f)); } };
-const E = req('dome-engine.js', 'src/core'), PN = req('panneaux.js', 'src/fabrication');
+const E = req('dome-engine.js', 'src/core'), PN = req('panneaux.js', 'src/fabrication'), PF = req('panneau-fiche.js', 'src/fabrication');
+const deps = { Unfold: req('unfold.js', 'src/geometry'), Toile: req('toile.js', 'src/textile'), Export: req('export.js', 'src/fabrication') };
 const fails = []; let n = 0;
 const check = (ok, msg) => { n++; console.log((ok ? 'OK   ' : 'ÉCHEC ') + msg); if (!ok) fails.push(msg); };
 
@@ -53,5 +54,32 @@ check(h.includes('Panneau #1') && h.includes('data-pn-mat="1"') && h.includes('d
 const p3 = PN.make(3, pair); p3.qty = 5;
 check(PN.html([p3], dome).includes('emplacement(s) identique(s) libre(s)'), 'moins d\'emplacements que d\'exemplaires : avertissement');
 check(PN.html([], dome) === '', 'aucun panneau : rien à afficher');
+
+// ---- fiche de traçage d'un panneau (panneau-fiche.js) ----
+const sh = PF.sheet(dome, pair, deps, 0.02);
+check(sh && sh.triangles.length === 2 && sh.points.length === 4 && sh.nOut === 4 && !sh.holes, 'fiche : 2 triangles voisins → losange de 4 points de contour');
+check(sh.edges.every(e => Math.abs(e.length - e.length3D) < 0.001), 'fiche : longueurs à plat = longueurs réelles sur le dôme (< 1 mm), sans vague');
+check(sh.cutLength > sh.length && sh.cutWidth > sh.width && sh.margin === 0.02, 'fiche : le contour de coupe dépasse la ligne de couture (marge 20 mm)');
+check(sh.cut.every(v => v.x > -1e-9 && v.y > -1e-9) && Math.min(...sh.cut.map(v => v.x)) < 1e-9 && Math.min(...sh.cut.map(v => v.y)) < 1e-9, 'fiche : origine en bas à gauche du contour de coupe');
+// un nœud entouré de tous ses triangles : il y a des points intérieurs, tous tracés
+const node = F[10].pointIds[0], ring = F.filter(f => f.pointIds.includes(node)).map(f => f.index).sort((x, y) => x - y);
+const shRing = PF.sheet(dome, ring, deps, 0.03);
+check(shRing && PN.connected(dome, ring) && shRing.triangles.length === ring.length && shRing.points.length > shRing.nOut - 1, 'fiche d\'un nœud entouré : tous les points sont repris (' + shRing.points.length + ' points dont ' + (shRing.points.length - shRing.nOut) + ' intérieur(s))');
+const steps = deps.Export.triangulationSteps({ triangles: shRing.triangles, points: shRing.points });
+check(steps.filter(s => s.kind === 'point').length + 2 >= shRing.points.length - 0 && steps[0].kind === 'base', 'fiche : le tracé par deux arcs atteint chaque point (' + steps.length + ' étapes)');
+// hauteur : le sommet du dôme est en haut
+const hm = shRing.points.reduce((t, q) => t + q.h, 0) / shRing.points.length, ym = shRing.points.reduce((t, q) => t + q.y, 0) / shRing.points.length;
+check(shRing.points.reduce((t, q) => t + (q.h - hm) * (q.y - ym), 0) >= 0, 'fiche : le sommet du dôme est en haut de la fiche (hauteur réelle croissante avec Y)');
+const meta = { title: 'Fiches', dome: '3V Kruschke 7/12', structure: 'nœud à nœud', seams: 'Couture simple A20/B20', laize: '1500 mm (utile 1480)', usable: 1.48, selvage: 0.01, date: '10/12/2026', materials: PN.MATERIALS };
+const pt = PN.make(1, pair, 0.02); pt.qty = 3; pt.copies = pl;
+const html = PF.document([pt], dome, deps, meta);
+check(html.includes('Panneau #1') && html.includes('Méthode corde') && html.includes('Où va chaque exemplaire') && html.includes('K1') && html.includes('<svg') && html.includes('Contrôle des angles'), 'document : page de traçage complète (coupon, corde + équerre, contrôles, exemplaires)');
+check(html.includes('soit <b>') && html.includes('de rouleau'), 'toile : longueur de coupon pour tous les exemplaires');
+const pp = PN.make(2, pair, 0.02); pp.material = 'pvc'; pp.copies = [pair];
+const htmlP = PF.document([pp], dome, deps, meta);
+check(htmlP.includes('PVC cristal') && htmlP.includes('à valider en atelier') && !htmlP.includes('de rouleau'), 'PVC cristal : fiche sans rouleau ni lisière, avec la réserve d\'atelier');
+check(PF.document([], dome, deps, meta) === '' && PF.sheet(dome, [], deps, 0.02) === null, 'aucun panneau : pas de document ; groupe vide : pas de fiche');
+const tiny = PN.make(3, one, 0); const sT = PF.sheet(dome, one, deps, 0);
+check(sT && sT.cut.length === 3 && Math.abs(sT.cutLength * sT.cutWidth) > 0.01, 'un seul triangle, marge 0 : fiche triangulaire');
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ' contrôles)'));
 process.exit(fails.length ? 1 : 0);

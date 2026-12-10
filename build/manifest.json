@@ -39,6 +39,7 @@
     "openings-ctl-src":   "src/ui/openings-ctl.js",
     "unfold-src":         "src/geometry/unfold.js",
     "panneaux-src":       "src/fabrication/panneaux.js",
+    "panneau-fiche-src":  "src/fabrication/panneau-fiche.js",
     "split-layout-src":   "src/ui/split-layout.js",
     "designui-src":       "src/products/habitat/designui.js",
     "quadri-geom-src":    "src/products/quadrisphere/quadri-geom.js",

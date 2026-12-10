@@ -336,7 +336,7 @@
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
   }
 
-  const Export = { couponLength, tracingDocument, triangulationSteps, controlMeasures, pieceSvg };
+  const Export = { couponLength, tracingDocument, triangulationSteps, controlMeasures, pieceSvg, CSS };
   if (typeof module !== 'undefined' && module.exports) module.exports = Export;
   else global.CoverExport = Export;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,6 +7,12 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.30 — 10/12/2026 (fiches de traçage des panneaux, NOMAD-2026-011)
+- **Chaque panneau a sa fiche de traçage** (bouton « 🖨 Fiche de traçage » sur le panneau, et « Toutes les fiches » quand il y en a plusieurs) : page A4 prête à imprimer, dans la même méthode que les fiches de morceaux. Elle donne le coupon à couper (toile : longueur de rouleau pour tous les exemplaires, lisière de référence ; PVC cristal : pièce à préparer, sans rouleau), le **tracé par deux arcs à la corde ET par équerre** (X, Y depuis K1) pour chaque point, les contrôles de longueurs et d'angles, les points du trait de coupe, et **où va chaque exemplaire sur le dôme** (triangles, copie retournée en miroir signalée).
+- **Marge de coupe réglable** par panneau (par défaut : marge A de Cover+ pour la toile, 20 mm pour le PVC cristal, 🟠 à valider). Marge, matière et nombre d'exemplaires se reflètent dans la fiche.
+- Marche pour n'importe quel groupe de triangles connectés (y compris avec nœuds intérieurs). Un panneau percé ou pincé est signalé.
+- Contrôles : `panneaux` (28 contrôles, dont la fiche : longueurs à plat = longueurs réelles, sommet en haut, tracé complet), `t_panneaux` (fiche ouverte depuis le panneau), `bibliotheque`, `t_beta`, `t_names`, `t_cleanup`.
+
 ## 0.9.29 — 10/12/2026 (gabarits de panneaux retrouvés dans la vue aplatie, NOMAD-2026-011)
 - **Vue aplatie** : les gabarits créés avec « Créer panneau » s'ajoutent à la suite des morceaux, dans une rangée « Panneaux créés dans Cover+ » : triangles dépliés à plat, bords extérieurs cotés en mm, matière en couleur (toile beige, PVC cristal bleu), nom, nombre d'exemplaires, dimensions hors tout et surface. Une case **« Panneaux dans la vue aplatie »** les montre ou les cache (mémorisée, cochée par défaut). Non montrés pour l'instant dans la présentation « pelure d'orange » : un message le dit.
 - **Liste des panneaux** : elle a maintenant son propre cadre et ne disparaît plus quand aucun triangle n'est sélectionné (le tableau des triangles de base la remplaçait).

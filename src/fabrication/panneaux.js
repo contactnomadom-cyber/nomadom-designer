@@ -98,7 +98,7 @@
     for (const s of sorted) {
       if (chosen.length >= qty) break;
       if (s.c.faces.some(i => taken.has(i))) continue;
-      s.c.faces.forEach(i => taken.add(i)); chosen.push(s.c.faces.slice());
+      s.c.faces.forEach(i => taken.add(i)); chosen.push(Object.assign(s.c.faces.slice(), { mirrored: !!s.c.mirrored }));
     }
     return chosen;
   }
@@ -112,7 +112,7 @@
     const n = cands.length;
     for (let s = 1; s <= n; s++) {
       const idx = (((cur < 0 ? (dir > 0 ? -1 : 0) : cur) + dir * s) % n + n) % n;
-      if (!cands[idx].faces.some(f => others.has(f))) { const r = copies.slice(); r[k] = cands[idx].faces.slice(); return r; }
+      if (!cands[idx].faces.some(f => others.has(f))) { const r = copies.slice(); r[k] = Object.assign(cands[idx].faces.slice(), { mirrored: !!cands[idx].mirrored }); return r; }
     }
     return copies;
   }
@@ -121,7 +121,8 @@
   const f2 = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
 
   // Un panneau : { id, faceIndices (modèle), material, qty, copies:[[faces]…] }.
-  function make(id, faceIndices) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, copies: [faceIndices.slice()], cands: null }; }
+  // margin = marge de coupe autour du gabarit (mètres) : toile = marge de couture de Cover+, PVC = recouvrement de pose (à valider)
+  function make(id, faceIndices, margin) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, margin: margin == null ? 0.02 : margin, copies: [faceIndices.slice()], cands: null }; }
 
   // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
   function html(panels, dome, selectedKey) {
@@ -131,16 +132,19 @@
       const a = area(dome, p.faceIndices), q = p.qty;
       tot[p.material] += a * q;
       const mat = Object.keys(MATERIALS).map(k => '<option value="' + k + '"' + (k === p.material ? ' selected' : '') + '>' + esc(MATERIALS[k].label) + '</option>').join('');
-      const copies = p.copies.map((c, k) => '<div class="pn-copy' + (selectedKey === p.id + ':' + k ? ' sel' : '') + '"><button type="button" data-pn-sel="' + p.id + ':' + k + '" title="Montrer cette copie sur le dôme (sélectionne ses triangles)">' + (k === 0 ? 'Modèle' : 'Copie ' + (k + 1)) + '</button> triangles ' + c.join(', ') +
+      const copies = p.copies.map((c, k) => '<div class="pn-copy' + (selectedKey === p.id + ':' + k ? ' sel' : '') + '"><button type="button" data-pn-sel="' + p.id + ':' + k + '" title="Montrer cette copie sur le dôme (sélectionne ses triangles)">' + (k === 0 ? 'Modèle' : 'Copie ' + (k + 1)) + '</button> triangles ' + c.join(', ') + (c.mirrored ? ' <span title="Gabarit retourné (miroir) : tracer côté envers de la fiche">⇋ retournée</span>' : '') +
         (k > 0 ? ' <button type="button" data-pn-move="' + p.id + ':' + k + ':-1" title="Emplacement précédent">◀</button><button type="button" data-pn-move="' + p.id + ':' + k + ':1" title="Emplacement suivant">▶</button>' : '') + '</div>').join('');
       const miss = p.qty > p.copies.length ? '<div class="ds-warn">Seulement ' + p.copies.length + ' emplacement(s) identique(s) libre(s) sur ce dôme pour ' + p.qty + ' exemplaire(s) demandé(s).</div>' : '';
       return '<div class="pn-card"><b>Panneau #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
         ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce panneau">✕</button><div class="pn-row">' +
         '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
-        '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label></div>' +
+        '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
+        '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label></div>' +
+        '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button></div>' +
         '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
     }).join('');
-    const sum = '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
+    const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des panneaux</button></div>' : '';
+    const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
     return rows + sum;
   }
 

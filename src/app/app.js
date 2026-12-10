@@ -1629,7 +1629,7 @@
     if (!ids.length) { pnMsg('⚠ Clique d\'abord un ou plusieurs triangles sur le dôme.'); return; }
     if (!Panneaux.connected(ds.dome, ids)) { pnMsg('⚠ Les triangles doivent se toucher par leurs côtés (un seul morceau).'); return; }
     panelCounter++;
-    const p = Panneaux.make(panelCounter, ids); panels.push(p);
+    const p = Panneaux.make(panelCounter, ids, pnDefaultMargin('toile')); p.marginAuto = true; panels.push(p);
     pnSel = p.id + ':0';
     setPnPick(false);
     setMode('group'); updatePanelsReadout(); render(); render2D();
@@ -1784,6 +1784,23 @@
     el.innerHTML = Panneaux.html(panels, ds.dome, pnSel);
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
+  // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
+  function pnDefaultMargin(material){ return material === 'pvc' ? 0.02 : ds.fabric.seam.A; }
+  let pnLabels = null;
+  function pnNodeLabels(){ if (!pnLabels || pnLabels.gen !== ds.gen) { pnLabels = makeEtages(ds.dome).nodeLabels(); pnLabels.gen = ds.gen; } return pnLabels; }
+  // fiches de traçage des panneaux : page imprimable (même méthode que les morceaux : deux arcs à la corde + équerre)
+  function printPanelFiches(which){
+    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
+    if (!list.length) return;
+    readFabricParams();
+    const meta = tracingMeta('Fiches de traçage — panneaux');
+    meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS;
+    const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+    if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce panneau.</div>'; return; }
+    const w = window.open('', '_blank');
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'fiches_panneaux.html'; document.body.appendChild(a); a.click(); a.remove(); }
+  }
   function pnCands(p){
     if (!p.cands || p.cands.gen !== ds.gen) { p.cands = Panneaux.candidates(ds.dome, p.faceIndices); p.cands.gen = ds.gen; }
     return p.cands;
@@ -1801,12 +1818,14 @@
   }
   document.getElementById('pnList').addEventListener('change', e => {
     const t = e.target, byId = id => panels.find(p => p.id === +id);
-    if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; updatePanelsReadout(); render(); render2D(); } }
+    if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnMargin) { const p = byId(t.dataset.pnMargin); if (p) { p.margin = Math.max(0, Math.min(0.2, (+t.value || 0) / 1000)); p.marginAuto = false; updatePanelsReadout(); } }
     else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
   });
   document.getElementById('pnList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
+    if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
     if (d.pnSel) { const [id, k] = d.pnSel.split(':').map(Number), p = panels.find(x => x.id === id); if (!p || !p.copies[k]) return; pnSel = d.pnSel; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); return; }
     if (d.pnMove) { const [id, k, dir] = d.pnMove.split(':').map(Number), p = panels.find(x => x.id === id); if (!p) return; p.copies = Panneaux.move(ds.dome, p.copies, k, pnCands(p), dir); pnSel = id + ':' + k; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); }
