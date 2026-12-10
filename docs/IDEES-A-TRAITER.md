@@ -245,6 +245,10 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   3. Comparer deux configurations côte à côte (différences de réglages) ?
   4. Enregistrement automatique périodique (« brouillon ») en plus des enregistrements nommés ?
 
+## 13. Fiches de traçage : points dans l'ordre de l'axe X — 🛠 fait (0.9.32, 10/12/2026)
+- Demande de Nathan (10/12/2026) : les points des fiches se suivent par rapport à l'axe X (modification déjà demandée une fois, introuvable dans l'historique Git : probablement perdue avant le dépôt). Décidé ✅ : étapes de traçage de gauche à droite, panneaux et pièces de toile.
+- Question ouverte ❓ : renuméroter aussi les repères P1, P2… par X (aujourd'hui : le contour d'abord, puis l'intérieur) ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

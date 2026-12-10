@@ -7,6 +7,10 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.32 — 10/12/2026 (fiches de traçage : les points se suivent selon l'axe X)
+- **Sur toutes les fiches de traçage** (panneaux et pièces de toile) : on part du point le plus à gauche et chaque nouveau point tracé est, parmi ceux qu'on peut tracer, celui qui a le plus petit X — on avance de gauche à droite le long de la toile. Avant, l'ordre suivait celui des triangles. Les contrôles de triangle viennent juste après le dernier point du triangle.
+- Contrôles : `panneaux` (2 vérifications de plus), `textile`, `plan`, `t_beta`, `t_laize`.
+
 ## 0.9.31 — 10/12/2026 (onglet Projet : enregistrer et retrouver ses configurations, NOMAD-2026-012)
 - **Nouvel onglet « Projet »** et bouton **💾 Enregistrer** (en haut, toujours visible) : on donne un nom, et l'appli garde une « photo » de TOUS les réglages — Base et Cover+ (dôme, laize, coutures, découpe, ourlets), ouvertures, portes, plancher, panneaux, Quadrisphère, Design et Bibliothèque.
 - **Historique** : même nom = nouvelle ligne (rien n'est écrasé), le plus récent en haut, 60 configurations au plus. Pour chacune : ↩ Restaurer, ✏️ Renommer, ⬇ Exporter (.json), 🗑 Supprimer (avec confirmation).

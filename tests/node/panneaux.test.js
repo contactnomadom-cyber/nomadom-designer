@@ -67,6 +67,11 @@ const shRing = PF.sheet(dome, ring, deps, 0.03);
 check(shRing && PN.connected(dome, ring) && shRing.triangles.length === ring.length && shRing.points.length > shRing.nOut - 1, 'fiche d\'un nœud entouré : tous les points sont repris (' + shRing.points.length + ' points dont ' + (shRing.points.length - shRing.nOut) + ' intérieur(s))');
 const steps = deps.Export.triangulationSteps({ triangles: shRing.triangles, points: shRing.points });
 check(steps.filter(s => s.kind === 'point').length + 2 >= shRing.points.length - 0 && steps[0].kind === 'base', 'fiche : le tracé par deux arcs atteint chaque point (' + steps.length + ' étapes)');
+// ordre de traçage : on avance de gauche à droite (axe X) ; le point le plus à gauche est dans la base ou le 1er point
+const xmin = Math.min(...shRing.points.map(q => q.x)), first3 = [steps[0].a, steps[0].b, steps[1].p];
+check(first3.some(q => Math.abs(q.x - xmin) < 1e-9), 'traçage : on part du point le plus à gauche (axe X)');
+const pxs = steps.filter(q => q.kind === 'point').map(q => q.p.x), inv = pxs.slice(1).filter((x, i) => x < pxs[i] - 1e-9).length;
+check(new Set(steps.filter(q => q.kind === 'point').map(q => q.p.label)).size === pxs.length && inv <= Math.ceil(pxs.length / 2), 'traçage : chaque point une seule fois, ordre global croissant en X (' + inv + ' retour(s) sur ' + pxs.length + ')');
 // hauteur : le sommet du dôme est en haut
 const hm = shRing.points.reduce((t, q) => t + q.h, 0) / shRing.points.length, ym = shRing.points.reduce((t, q) => t + q.y, 0) / shRing.points.length;
 check(shRing.points.reduce((t, q) => t + (q.h - hm) * (q.y - ym), 0) >= 0, 'fiche : le sommet du dôme est en haut de la fiche (hauteur réelle croissante avec Y)');

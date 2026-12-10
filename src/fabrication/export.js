@@ -32,13 +32,15 @@
 
   // Méthode des triangles : on trace une première ligne, puis chaque nouveau
   // point se trouve à l'intersection de deux arcs (deux longueurs au ruban)
-  // depuis deux points déjà tracés. On suit l'ordre de la bande.
+  // depuis deux points déjà tracés. Les points se suivent dans l'ordre de l'axe X
+  // (on avance de gauche à droite le long de la toile) : à chaque pas, parmi les
+  // points qu'on peut tracer, on prend celui qui a le plus petit X.
   function triangulationSteps(sheet) {
-    const steps = [];
-    const placed = new Set();
-    const t0 = sheet.triangles[0];
-    const pts0 = t0.pts.map(p => labelOf(sheet, p));
-    // base : les deux sommets les plus bas du premier triangle (presque parallèle au rouleau)
+    const steps = [], placed = new Set(), tris = sheet.triangles;
+    const T = tris.map(t => ({ t, ps: t.pts.map(p => labelOf(sheet, p)), done: false }));
+    // départ : le triangle qui porte le point le plus à gauche
+    const left = T.reduce((b, c) => { const m = Math.min(...c.ps.map(p => p.x)), mb = Math.min(...b.ps.map(p => p.x)); return m < mb - 1e-9 ? c : b; }, T[0]);
+    const pts0 = left.ps;
     // base : le côté du premier triangle le plus parallèle au rouleau
     let bi = 0, bslope = Infinity;
     for (let k = 0; k < 3; k++) {
@@ -50,28 +52,28 @@
     steps.push({ kind: 'base', a, b, len: d2(a, b) });
     placed.add(a.label); placed.add(b.label);
     const above = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) > 0;
-    steps.push({ kind: 'point', p: c, from: [[a, d2(a, c)], [b, d2(b, c)]], tri: t0.idx, sideText: above ? 'du côté opposé à la lisière' : 'du côté de la lisière' });
-    placed.add(c.label);
-    for (let i = 1; i < sheet.triangles.length; i++) {
-      const t = sheet.triangles[i];
-      const ps = t.pts.map(p => labelOf(sheet, p));
-      const fresh = ps.filter(p => !placed.has(p.label));
-      const known = ps.filter(p => placed.has(p.label));
-      if (fresh.length === 1 && known.length === 2) {
+    steps.push({ kind: 'point', p: c, from: [[a, d2(a, c)], [b, d2(b, c)]], tri: left.t.idx, sideText: above ? 'du côté opposé à la lisière' : 'du côté de la lisière' });
+    placed.add(c.label); left.done = true;
+    const closeChecks = () => T.forEach(q => { if (!q.done && q.ps.every(p => placed.has(p.label))) { q.done = true; steps.push({ kind: 'check', a: q.ps[0], b: q.ps[1], c: q.ps[2], tri: q.t.idx }); } });
+    closeChecks();
+    for (;;) {
+      // points traçables : un triangle dont deux sommets sont tracés et le troisième pas encore
+      let best = null;
+      T.forEach(q => {
+        if (q.done) return;
+        const fresh = q.ps.filter(p => !placed.has(p.label)), known = q.ps.filter(p => placed.has(p.label));
+        if (fresh.length !== 1 || known.length !== 2) return;
         const p = fresh[0];
-        // le nouveau point est de l'autre côté de la ligne (connu1–connu2) que le
-        // 3e sommet du triangle déjà tracé qui partage ces deux points
-        let opp = null;
-        for (let j = i - 1; j >= 0 && !opp; j--) {
-          const q = sheet.triangles[j].pts.map(v => labelOf(sheet, v));
-          if (q.some(v => v.label === known[0].label) && q.some(v => v.label === known[1].label)) opp = q.find(v => v.label !== known[0].label && v.label !== known[1].label);
-        }
-        steps.push({ kind: 'point', p, from: known.map(k => [k, d2(k, p)]), tri: t.idx, opp });
-        placed.add(p.label);
-      } else if (fresh.length === 0) {
-        // dernier triangle d'un anneau : rien de nouveau, contrôle seulement
-        steps.push({ kind: 'check', a: ps[0], b: ps[1], c: ps[2], tri: t.idx });
-      }
+        if (!best || p.x < best.p.x - 1e-9 || (Math.abs(p.x - best.p.x) <= 1e-9 && p.y < best.p.y)) best = { p, known, q };
+      });
+      if (!best) break;
+      // le nouveau point est de l'autre côté de la ligne (connu1–connu2) que le 3e sommet d'un triangle déjà tracé qui partage ces deux points
+      let opp = null;
+      T.forEach(q => { if (opp || !q.done) return;
+        if (q.ps.some(v => v.label === best.known[0].label) && q.ps.some(v => v.label === best.known[1].label)) opp = q.ps.find(v => v.label !== best.known[0].label && v.label !== best.known[1].label); });
+      steps.push({ kind: 'point', p: best.p, from: best.known.map(k => [k, d2(k, best.p)]), tri: best.q.t.idx, opp });
+      placed.add(best.p.label); best.q.done = true;
+      closeChecks();
     }
     return steps;
   }
