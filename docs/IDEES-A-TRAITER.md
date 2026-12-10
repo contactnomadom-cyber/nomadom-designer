@@ -236,6 +236,15 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   3. Les copies « retournées » (miroir) sont acceptées comme emplacements : à confirmer pour la toile (envers/endroit).
   4. Mémoriser les panneaux dans le projet enregistré (aujourd'hui vidés au changement de dôme).
 
+## 12. Projet : enregistrer les paramètres sous un nom, historique de configurations, retour à l'une d'elles — 🛠 fait (0.9.31, 10/12/2026)
+- Demande de Nathan (10/12/2026) : « une option enregistrer les paramètres … historique de configuration pour l'ensemble des onglets … lui donner un nom … un onglet Projet pour en sélectionner un et revenir aux paramètres de celui-ci ».
+- Décidé ✅ : photo de tous les onglets (Base/Cover+, ouvertures, portes, plancher, panneaux, Quadrisphère, Design, Bibliothèque) ; historique sans écrasement ; copie automatique « Avant restauration » ; export/import .json ; stockage dans le navigateur (`nomadom.projets.v1`).
+- Questions ouvertes ❓
+  1. Modèles 3D importés dans Design : non gardés (poids) ; les garder dans l'export .json seulement ?
+  2. Plafond de 60 configurations : suffisant ?
+  3. Comparer deux configurations côte à côte (différences de réglages) ?
+  4. Enregistrement automatique périodique (« brouillon ») en plus des enregistrements nommés ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

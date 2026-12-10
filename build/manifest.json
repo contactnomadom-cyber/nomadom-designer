@@ -38,6 +38,7 @@
     "sas-toile-src":      "src/textile/sas-toile.js",
     "openings-ctl-src":   "src/ui/openings-ctl.js",
     "unfold-src":         "src/geometry/unfold.js",
+    "projets-src":        "src/core/projets.js",
     "panneaux-src":       "src/fabrication/panneaux.js",
     "panneau-fiche-src":  "src/fabrication/panneau-fiche.js",
     "split-layout-src":   "src/ui/split-layout.js",
@@ -45,6 +46,7 @@
     "quadri-geom-src":    "src/products/quadrisphere/quadri-geom.js",
     "quadri-ui-src":      "src/products/quadrisphere/quadri-ui.js",
     "bibliotheque-ui-src":"src/ui/bibliotheque-ui.js",
+    "projets-ui-src":     "src/ui/projets-ui.js",
     "main":               "src/app/app.js"
   }
 }

@@ -170,5 +170,13 @@
   function hide() { root.style.display = 'none'; tab.classList.remove('active'); }
   tab.addEventListener('click', show);
   OTHER_TABS.forEach(id => { const el = $(id); if (el) el.addEventListener('click', hide); });
-  global.Bibliotheque = { show, hide, state: st };
+  const KEEP = ['type', 'A', 'B', 'gap', 'edge', 'thread', 'machine', 'sa', 'scrapW', 'scrapH', 'shelf', 'cat', 'onlyFit'];
+  function snapshot() { const o = {}; KEEP.forEach(k => { o[k] = st[k]; }); return o; }
+  function restore(o) {
+    if (!o) return;
+    KEEP.forEach(k => { if (o[k] !== undefined && typeof o[k] === typeof st[k] && (typeof o[k] !== 'number' || isFinite(o[k]))) st[k] = o[k]; });
+    if (!C.TYPES[st.type]) st.type = 'rabattue';
+    save(); if (root.style.display !== 'none') render();
+  }
+  global.Bibliotheque = { show, hide, state: st, snapshot, restore };
 })(typeof window !== 'undefined' ? window : globalThis);

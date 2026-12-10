@@ -2113,9 +2113,52 @@
       return { key: 'b' + o.faces.join('.'), n: o.n, area: o.area, yMin: o.heightMin, yMax: o.heightMax, closedByGround: o.closedByGround, center: c, normal: { x: v.x / L, y: v.y / L, z: v.z / L } };
     });
   }
+  // ----- onglet Projet : photo et reprise des réglages (NOMAD-2026-012) -----
+  function captureApp() {
+    const fields = {};
+    Projets.BASE_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.type === 'checkbox' ? el.checked : String(el.value); });
+    const o = ds.openings;
+    return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
+      floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
+      panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
+        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })) })) } };
+  }
+  // Reprend une photo : champs en silence, UNE seule régénération, puis ouvertures/portes/plancher, puis panneaux.
+  // Retourne la liste des réglages qui n'ont pas pu être repris (rien n'est caché).
+  function restoreApp(snap) {
+    const skipped = [], f = snap.fields || {}, setF = id => {
+      if (!(id in f)) return; const el = document.getElementById(id); if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!f[id];
+      else if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === f[id])) skipped.push(id);
+      else el.value = f[id];
+    };
+    ['paramBase', 'paramClass', 'paramDetail'].forEach(setF); syncBaseControls();
+    ['paramMethod', 'paramSymmetry'].forEach(setF); syncBaseControls();
+    ['paramPartial', 'paramAlign'].forEach(setF);
+    const done = new Set(['paramBase', 'paramClass', 'paramDetail', 'paramMethod', 'paramSymmetry', 'paramPartial', 'paramAlign', 'paramSeamA', 'paramSeamB']);
+    Projets.BASE_FIELDS.filter(id => !done.has(id)).forEach(id => { if (id !== 'paramSeamType') setF(id); });
+    setF('paramSeamType'); setF('paramSeamA'); setF('paramSeamB');   // le type de couture impose A/B : on remet les valeurs enregistrées après
+    const a = snap.app || {}, o = a.openings;
+    regenerate();
+    if (o) { ds.openings.labels = o.labels.map(p => p.slice().sort()); ds.openings.doors = JSON.parse(JSON.stringify(o.doors || {})); }
+    ds.floor = a.floor ? JSON.parse(JSON.stringify(a.floor)) : null;
+    openingsChanged();
+    if (typeof snap.tuilage === 'boolean') setTuilage(snap.tuilage);
+    const nF = ds.dome && ds.dome.faces ? ds.dome.faces.length : 0; let lost = 0;
+    (a.panels || []).forEach(q => {
+      const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
+      if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
+      const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
+      const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
+      panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
+    });
+    if (lost) skipped.push('panneaux (' + lost + ')');
+    pnSel = panels.length ? panels[0].id + ':0' : null; updatePanelsReadout(); render(); render2D();
+    return skipped;
+  }
   window.CoverApp = { dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
-    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); } };
+    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante
   Object.keys(CoverInfo.HELP_FOR).forEach(id => {
     const input = document.getElementById(id);

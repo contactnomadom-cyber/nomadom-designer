@@ -1080,6 +1080,15 @@
   window.CoverDesign = {
     show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) build(); dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
     domeChanged() { if (window.CoverApp) model = Z.domeModel(window.CoverApp.dome()); dirty3 = true; if (built) drawAll(); },
+    // onglet Projet : copie de l'aménagement (sans les modèles 3D importés, trop lourds) et reprise contrôlée
+    snapshot() { const c = JSON.parse(JSON.stringify(st)), had = Array.isArray(c.models) && c.models.length; if (had) c.models = []; return { design: c, modelsSkipped: !!had }; },
+    restore(raw) {
+      const next = JSON.parse(JSON.stringify(raw || {})); if (Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
+      const r = DI.validateState(next, Z.defaultState(), Z.LIBRARY);
+      if (!r.ok) return { ok: false, errors: r.errors || ['aménagement non conforme'] };
+      if (built) applyState(r.state); else { st = r.state; save(); }
+      return { ok: true };
+    },
     state: () => st, _model: () => model, _sunScene: () => sunScene(), _vent: () => ventResult(), _mezzFrame: () => mezzFrame()
   };
 })();

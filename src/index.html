@@ -255,6 +255,21 @@
   }
 
   /* Bibliothèque de couture (NOMAD-2026-010) */
+  #viewProjet .pj-wrap{ padding: 14px 18px; max-width: 980px; }
+  #viewProjet h2{ margin: 0 0 6px; }
+  #viewProjet button, #viewProjet input{ font-family: var(--mono); font-size: 12px; }
+  #viewProjet button{ padding: 5px 10px; cursor: pointer; }
+  #viewProjet .pj-help, #viewProjet .pj-chk, #viewProjet .pj-empty{ color: var(--muted, #8a8a8a); font-size: 12px; }
+  #viewProjet .pj-save{ margin: 10px 0 6px; }
+  #viewProjet .pj-msg{ margin: 8px 0; padding: 6px 10px; border-left: 3px solid #888; font-size: 12px; }
+  #viewProjet .pj-msg:empty{ display:none; }
+  #viewProjet .pj-msg.ok{ border-color: #3a9; } #viewProjet .pj-msg.warn{ border-color: #e90; } #viewProjet .pj-msg.err{ border-color: #d33; }
+  #viewProjet .pj-item{ border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+  #viewProjet .pj-date{ color: var(--muted, #8a8a8a); font-size: 11px; margin-left: 8px; }
+  #viewProjet .pj-sum{ font-size: 12px; margin: 4px 0 8px; opacity: .85; }
+  #viewProjet .pj-danger{ border-color: #d33; color: #d33; }
+  #viewProjet .pj-file{ margin-top: 18px; font-size: 12px; }
+  #btnSaveQuick{ margin-left: auto; white-space: nowrap; }
   #viewBibli .bib-head h2{ margin: 0 0 4px; }
   #viewBibli .bib-subtabs{ display:flex; gap:6px; margin: 8px 0; }
   #viewBibli .bib-subtabs button, #viewBibli button{ font-family: var(--mono); font-size: 12px; padding: 5px 10px; cursor: pointer; }
@@ -289,14 +304,16 @@
 <body>
 
 <header>
-  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.30 du 02/12/2026">BETA</span></h1>
+  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.31 du 10/12/2026">BETA</span></h1>
   <nav class="tabs">
     <button id="tabBase">Base</button>
     <button id="tabCover" class="active">Cover+</button>
     <button id="tabDesign">Design</button>
     <button id="tabQuadri" title="Pavillon Quadrisphère — gamme événementielle">Quadrisphère</button>
     <button id="tabBibli" title="Bibliothèque de couture : fiches de coutures et patrons">Bibliothèque</button>
+    <button id="tabProjet" title="Projet : enregistrer, nommer et retrouver toutes tes configurations">Projet</button>
     <button id="tabInfo">Informations</button>
+    <button id="btnSaveQuick" title="Enregistrer la configuration de tous les onglets sous un nom">💾 Enregistrer</button>
   </nav>
   <span id="headDome" class="stat" style="margin-left:auto;color:#b9c0c6"></span>
   <span id="headStatus" class="stat"></span>
@@ -579,10 +596,11 @@
 <section id="viewInfo" style="display:none"></section>
 <section id="viewDesign" style="display:none"></section>
 <section id="viewBibli" style="display:none"></section>
+<section id="viewProjet" style="display:none"></section>
 </main>
 
 <footer>
-  Nomad'Om Designer Beta · version bêta 0.9.30 du 02/12/2026 · Bibliothèque de couture (fiches de coutures, patrons sur fond millimétré) · Mode tuilage · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
+  Nomad'Om Designer Beta · version bêta 0.9.31 du 10/12/2026 · Bibliothèque de couture (fiches de coutures, patrons sur fond millimétré) · Mode tuilage · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
 </footer>
 <script id="threekit-src">{{MODULE:threekit-src}}</script>
 <script id="dome-engine-src">{{MODULE:dome-engine-src}}</script>
@@ -620,6 +638,7 @@
 <script id="sas-toile-src">{{MODULE:sas-toile-src}}</script>
 <script id="openings-ctl-src">{{MODULE:openings-ctl-src}}</script>
 <script id="unfold-src">{{MODULE:unfold-src}}</script>
+<script id="projets-src">{{MODULE:projets-src}}</script>
 <script id="panneaux-src">{{MODULE:panneaux-src}}</script>
 <script id="panneau-fiche-src">{{MODULE:panneau-fiche-src}}</script>
 <script id="split-layout-src">{{MODULE:split-layout-src}}</script>
@@ -629,6 +648,7 @@
 
 <script id="quadri-ui-src">{{MODULE:quadri-ui-src}}</script>
 <script id="bibliotheque-ui-src">{{MODULE:bibliotheque-ui-src}}</script>
+<script id="projets-ui-src">{{MODULE:projets-ui-src}}</script>
 </body>
 </html>
 

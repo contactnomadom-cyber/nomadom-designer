@@ -7,6 +7,14 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.31 — 10/12/2026 (onglet Projet : enregistrer et retrouver ses configurations, NOMAD-2026-012)
+- **Nouvel onglet « Projet »** et bouton **💾 Enregistrer** (en haut, toujours visible) : on donne un nom, et l'appli garde une « photo » de TOUS les réglages — Base et Cover+ (dôme, laize, coutures, découpe, ourlets), ouvertures, portes, plancher, panneaux, Quadrisphère, Design et Bibliothèque.
+- **Historique** : même nom = nouvelle ligne (rien n'est écrasé), le plus récent en haut, 60 configurations au plus. Pour chacune : ↩ Restaurer, ✏️ Renommer, ⬇ Exporter (.json), 🗑 Supprimer (avec confirmation).
+- **Restaurer** remet tout comme à l'enregistrement, en un seul recalcul. Une case (cochée par défaut) garde d'abord une copie « Avant restauration » de l'état actuel : on peut toujours revenir en arrière. Ce qui ne peut pas être repris est annoncé, jamais caché.
+- **Copie de sécurité** : export/import en fichier .json (la mémoire du navigateur peut être vidée). Un fichier douteux est refusé en entier, avec la raison, sans rien changer.
+- Limite connue : les modèles 3D importés dans Design ne sont pas gardés dans la photo (trop lourds) ; à réimporter. 🟠 non testé sur des gros projets Design.
+- Contrôles : `projets` (29 vérifications), `t_projets` (enregistrer → modifier → restaurer, ouvertures, panneaux, Quadrisphère, renommer, supprimer, export/import, rechargement).
+
 ## 0.9.30 — 10/12/2026 (fiches de traçage des panneaux, NOMAD-2026-011)
 - **Chaque panneau a sa fiche de traçage** (bouton « 🖨 Fiche de traçage » sur le panneau, et « Toutes les fiches » quand il y en a plusieurs) : page A4 prête à imprimer, dans la même méthode que les fiches de morceaux. Elle donne le coupon à couper (toile : longueur de rouleau pour tous les exemplaires, lisière de référence ; PVC cristal : pièce à préparer, sans rouleau), le **tracé par deux arcs à la corde ET par équerre** (X, Y depuis K1) pour chaque point, les contrôles de longueurs et d'angles, les points du trait de coupe, et **où va chaque exemplaire sur le dôme** (triangles, copie retournée en miroir signalée).
 - **Marge de coupe réglable** par panneau (par défaut : marge A de Cover+ pour la toile, 20 mm pour le PVC cristal, 🟠 à valider). Marge, matière et nombre d'exemplaires se reflètent dans la fiche.
