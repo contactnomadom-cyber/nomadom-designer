@@ -11,7 +11,7 @@ const check = (ok, msg) => { n++; console.log((ok ? 'OK   ' : 'ÉCHEC ') + msg);
 
 // 1. les valeurs par défaut sont celles de Cover+
 ['simple', 'rabattue', 'recouvrement'].forEach(k => check(C.PRESETS[k].A === Toile.SEAM_PRESETS[k].A && C.PRESETS[k].B === Toile.SEAM_PRESETS[k].B, 'marges par défaut « ' + k + ' » identiques à Cover+ (A ' + C.PRESETS[k].A + ', B ' + C.PRESETS[k].B + ')'));
-check(Object.keys(C.TYPES).join() === Object.keys(Toile.SEAM_PRESETS).join(), 'les 4 types d\'assemblage de Cover+ ont chacun une fiche');
+check(Object.keys(C.TYPES).slice(0, 4).join() === Object.keys(Toile.SEAM_PRESETS).join() && C.TYPES.anglaise, 'les 4 types d\'assemblage de Cover+ ont chacun une fiche, plus la couture à l\'anglaise');
 
 // 2. chaque fiche : complète, SVG propre, texte qui reprend les chiffres réglés
 Object.keys(C.TYPES).forEach(t => {
@@ -35,6 +35,11 @@ check(C.sheet({ type: 'simple', gap: 0 }).steps.join().includes('une seule ligne
 check(C.sheet({ type: 'recouvrement' }).zone === 40, 'recouvrement 40/0 : zone de 40 mm');
 check(C.classify('perso', 40, 0) === 'recouvrement' && C.classify('perso', 20, 20) === 'simple' && C.classify('perso', 60, 20) === 'rabattue', 'personnalisé : rattaché au geste le plus proche');
 check(C.sheet({ type: 'perso', A: 60, B: 20, gap: 6 }).warnings.some(w => /Personnalisé/.test(w)), 'personnalisé : la fiche dit à quel geste elle se rattache');
+const an = C.sheet({ type: 'anglaise' }), an2 = C.sheet({ type: 'anglaise', A: 12, B: 12 }), an3 = C.sheet({ type: 'anglaise', gap: 12 });
+check(an.kind === 'anglaise' && an.zone === 12 && an.maxGap === 6 && an.ok && an.svgs.length === 3 && an.steps.join().includes('ENVERS contre ENVERS'), 'anglaise 20/20, aiguilles 6 mm : bande de 12 mm, 3 croquis, 1re piqûre envers contre envers');
+check(!an2.ok && an2.warnings.some(w => /au moins 18 mm/.test(w)), 'anglaise : marges trop courtes signalées avec le minimum');
+check(an3.zone === 18 && an3.warnings.some(w => /au moins 24 mm/.test(w)), 'anglaise : la bande s\'élargit avec l\'écartement des aiguilles (12 mm → 18 mm, marges 24 mm)');
+check(an.warnings.some(w => /étanch/.test(w)), 'anglaise : avertissement d\'étanchéité (priorité de l\'atelier)');
 check(C.sheet({ type: 'nimportequoi' }).type === 'rabattue' && C.sheet({ type: 'rabattue', A: 'abc', B: -5 }).A === 40, 'type inconnu ou valeur absurde : retombe sur les valeurs par défaut');
 
 // 4. patrons : calcul, grille, note de compatibilité

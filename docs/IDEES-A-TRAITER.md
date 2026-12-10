@@ -226,6 +226,16 @@ Demande de Nathan : un outil qui apprend en même temps qu'il calcule ; une sect
   4. Fiches suivantes : ourlet du bas, fermeture de l'anneau, angles très aigus chanfreinés (hors de cette première version).
   5. Liens du web : aujourd'hui une recherche ; coller ensuite les adresses exactes que Nathan retient.
 
+## 11. Panneaux Cover+ : gabarit d'un groupe de triangles, matière, exemplaires, copies sur le dôme — 🛠 fait (0.9.27, 10/12/2026)
+Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélectionner des triangles qui donnent un gabarit, choisir le nombre d'exemplaires, le **positionner sur le dôme** et dire s'il s'agit de **PVC cristal transparent** ou de **toile**. Ajout : couture à l'anglaise dans la bibliothèque de couture.
+- Décidé : copies posées sur d'autres groupes de triangles de **même forme** (réponse de Nathan) ; matière toile / PVC cristal ; ◀ ▶ pour déplacer une copie ; une couture à l'anglaise ajoutée aux fiches (5 types).
+- Fait : `src/fabrication/panneaux.js`, interface dans `src/app/app.js` (liste `#panelsReadout`).
+- Questions ouvertes ❓
+  1. Le PVC cristal remplace-t-il les triangles de la toile (trou dans la toile + cadre/bavette) ? Aujourd'hui le panneau n'est qu'un repère : la découpe de la toile et le plan de coupe ne changent pas.
+  2. Fiche de fabrication par panneau (cotes du gabarit, marges toile ou soudure PVC) et export DXF/PDF.
+  3. Les copies « retournées » (miroir) sont acceptées comme emplacements : à confirmer pour la toile (envers/endroit).
+  4. Mémoriser les panneaux dans le projet enregistré (aujourd'hui vidés au changement de dôme).
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

@@ -14,7 +14,8 @@
   let selection = new Set();
   let hoverIndex = -1;
   let mode2D = 'triangle'; // 'triangle' | 'group' | 'etages' | 'rouleau' | 'flat'  (Dôme complet, Fleur, Bandes/Gores retirés en 0.9.11)
-  let panels = []; // panneaux créés (Étape 5), {id, faceIndices}
+  let panels = []; // panneaux créés : {id, faceIndices (modèle), material 'toile'|'pvc', qty, copies:[[faces]…], cands} — calculs dans src/fabrication/panneaux.js
+  let pnSel = null; // copie montrée : 'id:k'
   let panelCounter = 0;
 
   const canvas = document.getElementById('viewer3d');
@@ -116,6 +117,7 @@
     ds.gen++;
 
     const keep = mode2D;
+    panels = []; pnSel = null; updatePanelsReadout();
     selection.clear();
     hlType = null;
     etagesCache = null;
@@ -148,6 +150,7 @@
   function openingsChanged(){
     computeOpenings();
     ds.gen++;
+    panels = []; pnSel = null; updatePanelsReadout();
     selection.clear();
     etagesCache = null; nestCache = null; views.resetPeel(); hlType = null;
     if (selectedPiece) selectPiece(null);
@@ -403,6 +406,8 @@
 
     // en mode Étages, chaque triangle prend la couleur de sa pièce
     const pieceColorOf = new Map();
+    const pnMaterialOf = new Map(); // triangles couverts par un panneau (toile ou PVC cristal)
+    panels.forEach(p => p.copies.forEach(c => c.forEach(i => pnMaterialOf.set(i, p.material))));
     let selFaces = null;
     const typeColorMap = (mode2D === 'triangle' && selection.size === 0) ? typeOfFace() : new Map();
     if ((mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat') && etagesCache) {
@@ -426,10 +431,12 @@
 
       const isSelected = selection.has(f.index);
       const isHover = hoverIndex === f.index;
+      const pnMat = pnMaterialOf.get(f.index);
 
       let fill;
       const tf = (mode2D === 'triangle' && selection.size === 0) ? typeColorMap.get(f.index) : null;
       if (isSelected) fill = shadeColor([216,145,43], shade);
+      else if (pnMat) fill = shadeColor(Panneaux.MATERIALS[pnMat].rgb, shade + 0.15);
       else if (tf) fill = hlType && tf.id !== hlType ? shadeColor([205,210,214], shade + 0.25) : shadeColor(tf.color, shade + 0.15);
       else if (selFaces) fill = selFaces.has(f.index) ? shadeColor([216,145,43], shade + 0.2) : shadeColor([205,210,214], shade + 0.25);
       else if (pieceColorOf.has(f.index)) fill = shadeColor(pieceColorOf.get(f.index), shade + 0.15);
@@ -676,7 +683,8 @@
     const result = Unfold.unfoldGroup(ds.dome, ids);
     const overlaps = Unfold.detectOverlaps(result.placements, result.placedPts, ds.fabric.overlapTol);
 
-    info.textContent = ids.length + ' triangles → panneau';
+    const pnP = pnOfSelection();
+    info.textContent = ids.length + ' triangles → panneau' + (pnP ? ' #' + pnP.id + ' · ' + Panneaux.MATERIALS[pnP.material].label + ' · ' + pnP.qty + ' exemplaire(s)' : '');
     let hintMsg = 'Groupe déplié (' + result.placements.length + '/' + ids.length + ' faces placées)';
     if (result.unreached.length) hintMsg += ' — ⚠ non connecté au groupe : #' + result.unreached.join(', #');
     if (overlaps.length) hintMsg += ' — ⚠ chevauchement au-delà de la tolérance (' + (ds.fabric.overlapTol*1000).toFixed(0) + 'mm) : ' +
@@ -703,7 +711,7 @@
       ctx2d.lineTo(pts2d[1].x, pts2d[1].y);
       ctx2d.lineTo(pts2d[2].x, pts2d[2].y);
       ctx2d.closePath();
-      ctx2d.fillStyle = overlapSet.has(pl.idx) ? 'rgba(178,58,47,0.30)' : 'rgba(150,180,205,0.30)';
+      ctx2d.fillStyle = overlapSet.has(pl.idx) ? 'rgba(178,58,47,0.30)' : (pnP ? 'rgba(' + Panneaux.MATERIALS[pnP.material].rgb.join(',') + ',0.45)' : 'rgba(150,180,205,0.30)');
       ctx2d.fill();
 
       const cxT=(pts2d[0].x+pts2d[1].x+pts2d[2].x)/3, cyT=(pts2d[0].y+pts2d[1].y+pts2d[2].y)/3;
@@ -1591,8 +1599,10 @@
   document.getElementById('btnCreatePanel').addEventListener('click', function(){
     if (selection.size === 0) return;
     panelCounter++;
-    panels.push({ id: panelCounter, faceIndices: [...selection].sort((a,b)=>a-b) });
-    updatePanelsReadout();
+    const ids = [...selection].sort((a,b)=>a-b);
+    if (!Panneaux.connected(ds.dome, ids)) { panelCounter--; document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Les triangles d\'un panneau doivent se toucher par leurs côtés (un seul morceau).</div>'; return; }
+    panels.push(Panneaux.make(panelCounter, ids));
+    updatePanelsReadout(); render();
   });
   document.getElementById('btnDevelopEtages').addEventListener('click', function(){
     readFabricParams();
@@ -1736,10 +1746,36 @@
     const el = document.getElementById('panelsReadout');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = panels.map(p =>
-      'Panneau #' + p.id + ' — ' + p.faceIndices.length + ' triangle(s) : ' + p.faceIndices.join(', ')
-    ).join('<br>');
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel);
   }
+  // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
+  function pnCands(p){
+    if (!p.cands || p.cands.gen !== ds.gen) { p.cands = Panneaux.candidates(ds.dome, p.faceIndices); p.cands.gen = ds.gen; }
+    return p.cands;
+  }
+  function pnResize(p){
+    p.copies = p.copies.slice(0, Math.max(1, p.qty));
+    const used = new Set(p.copies.flat());
+    const free = pnCands(p).filter(c => !c.faces.some(f => used.has(f)));
+    p.copies = p.copies.concat(Panneaux.place(ds.dome, p.faceIndices, free, p.qty - p.copies.length + 1).slice(1));
+  }
+  function pnOfSelection(){
+    if (!selection.size) return null;
+    const key = [...selection].sort((a,b)=>a-b).join(',');
+    return panels.find(p => p.copies.some(c => c.join(',') === key)) || null;
+  }
+  document.getElementById('panelsReadout').addEventListener('change', e => {
+    const t = e.target, byId = id => panels.find(p => p.id === +id);
+    if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
+  });
+  document.getElementById('panelsReadout').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
+    if (d.pnSel) { const [id, k] = d.pnSel.split(':').map(Number), p = panels.find(x => x.id === id); if (!p || !p.copies[k]) return; pnSel = d.pnSel; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); return; }
+    if (d.pnMove) { const [id, k, dir] = d.pnMove.split(':').map(Number), p = panels.find(x => x.id === id); if (!p) return; p.copies = Panneaux.move(ds.dome, p.copies, k, pnCands(p), dir); pnSel = id + ':' + k; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); }
+  });
 
 
   // ---------------------------------------------------------

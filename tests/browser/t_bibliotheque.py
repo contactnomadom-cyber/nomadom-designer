@@ -57,5 +57,10 @@ with sync_playwright() as p:
     check(pg.evaluate("document.getElementById('viewBibli').innerText.length") > 200, 'réouverture de la Bibliothèque')
     check(not errs, 'aucune erreur de console ' + str(errs[:3]))
     print('RÉSULTAT :', 'OK' if not fails else 'ÉCHEC (' + str(len(fails)) + ')')
+    pg.click('#tabBibli'); pg.wait_for_timeout(200)
+    pg.click('[data-bib-sub="coutures"]') if pg.query_selector('[data-bib-sub="coutures"]') else None
+    pg.select_option('[data-bib-s="type"]', 'anglaise'); pg.wait_for_timeout(300)
+    ta = pg.inner_text('#bibResult')
+    check('Couture à l\'anglaise' in ta and 'ENVERS contre ENVERS' in ta and pg.evaluate("document.querySelectorAll('#bibResult svg').length") == 3, 'couture à l\'anglaise : fiche, étape envers contre envers, trois croquis')
     b.close()
 sys.exit(1 if fails else 0)

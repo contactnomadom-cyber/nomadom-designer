@@ -7,6 +7,13 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.27 — 10/12/2026 (Panneaux Cover+ et couture à l'anglaise, NOMAD-2026-011)
+- **Cover+ › « Créer panneau »** devient un vrai gabarit : on choisit des triangles qui se touchent, puis la **matière** (**toile** ou **PVC cristal transparent**) et le **nombre d'exemplaires**. Le programme cherche sur le dôme les autres groupes de triangles **exactement de même forme** et y pose les copies (modèle orange, copies en couleur de la matière : beige pour la toile, bleu cristal pour le PVC). Chaque copie se **déplace** d'un emplacement identique au suivant (◀ ▶) et se **montre** sur le dôme ; surface en m² par exemplaire et au total. Si le dôme n'a pas assez d'emplacements identiques, un avertissement l'indique. Dôme ou ouvertures modifiés : les panneaux sont vidés (les numéros de triangles changent).
+- Les gabarits du panneau (« Développer ») prennent la couleur de la matière. Statut 🟠 : les notes de matière (PVC non cousu, à souder ou cadrer) sont à valider en atelier.
+- **Bibliothèque › Coutures : couture à l'anglaise** (couture enfermée : envers contre envers, rogner, endroit contre endroit, repiquer). La largeur de bande finie et les marges minimales se calculent avec l'écartement des aiguilles (ex. 6 mm → bande 12 mm, marges ≥ 18 mm). Avertissement d'étanchéité : 4 couches percées par la 2e piqûre, moins étanche qu'une rabattue.
+- Tuilage : les bords bleu/orange se coupent déjà avec le bouton 💧 Tuilage (rien à changer).
+- Contrôles : suites `bibliotheque` (136), `panneaux` (16), `t_bibliotheque`, `t_panneaux`, `t_beta`, `t_names`. Contrôle complet non lancé.
+
 ## 0.9.26 — 02/12/2026 (Bibliothèque de patrons élargie, NOMAD-2026-010)
 - **16 patrons originaux réglables, directement dans le programme** (plus besoin de chercher sur le web) : pochon, pochette à rabat, trousse, étui à lunettes, porte-monnaie, sac banane, sac à dos, sac seau, cabas, sac long à cordon, porte-gourde, poche à ceinture, rouleau à outils, panier, housse de coussin, galette d'assise. Chacun sur fond millimétré, avec dimensions réglables, marge de couture, pièces à couper, pas à pas et note de 1 à 5 pour ta toile acrylique fine.
 - **Filtre par catégorie** et **« Ma chute »** (largeur × hauteur en cm) : chaque patron indique s'il tient dans ta chute, s'il en faut plusieurs, ou si une pièce est trop grande ; case « Seulement ceux qui tiennent ».

@@ -19,12 +19,16 @@
     simple: { label: 'Couture simple' },
     rabattue: { label: 'Couture rabattue' },
     recouvrement: { label: 'Recouvrement / soudure' },
-    perso: { label: 'Personnalisé' }
+    perso: { label: 'Personnalisé' },
+    anglaise: { label: 'Couture à l\'anglaise' }
   };
 
   const DEFAULTS = { A: 20, B: 20, gap: 6, edge: 3, hem: 50 };
   // mêmes valeurs par défaut que Toile.SEAM_PRESETS (vérifié par le test)
-  const PRESETS = { simple: { A: 20, B: 20 }, rabattue: { A: 40, B: 20 }, recouvrement: { A: 40, B: 0 }, perso: { A: 20, B: 20 } };
+  const PRESETS = { simple: { A: 20, B: 20 }, rabattue: { A: 40, B: 20 }, recouvrement: { A: 40, B: 0 }, perso: { A: 20, B: 20 }, anglaise: { A: 20, B: 20 } };
+  // Couture à l'anglaise (couture enfermée) : 1re piqûre à P1 du bord brut, marge rognée à TRIM, puis 2e piqûre dans une bande de D2 de large
+  const ENGLISH = { p1: 6, trim: 3, d2min: 8 };
+  const englishBand = (gap, edge) => Math.max(ENGLISH.d2min, (gap > 0 ? gap : 0) + 2 * edge);
 
   const num = (v, d) => { const x = Number(v); return isFinite(x) && x >= 0 ? x : d; };
   const mm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
@@ -48,7 +52,8 @@
 
   // ---------- schémas en coupe (SVG propre : pas de script, pas d'évènement) ----------
   const COL_A = '#3b6ea5', COL_B = '#d98b3a', INK = '#3b2a18';
-  function drawing(kind, stage, A, B, gap) {
+  function drawing(kind, stage, A, B, gap, extra) {
+    extra = extra || {};
     const W = 260, H = 120, span = Math.max(A + B, A, 10) + 70;
     const s = Math.min(2.4, (W - 30) / span), ox = 80, oy = 62, th = 5;
     const X = v => (ox + s * v).toFixed(1);
@@ -60,6 +65,13 @@
     let b = '';
     const g = gap > 0 ? gap : 0;
     const two = (c) => g > 0 ? stitch(c - g / 2) + stitch(c + g / 2) : stitch(c);
+    if (kind === 'anglaise') {
+      const d2 = extra.d2, M = Math.min(A, B), p1 = ENGLISH.p1, tr = ENGLISH.trim;
+      const two2 = c => g > 0 ? stitch(c - g / 2) + stitch(c + g / 2) : stitch(c);
+      if (stage === 1) b = L(-35, M, 2, COL_A) + L(-35, M, 1, COL_B) + stitch(M - p1) + seam + T(6, 14, 'Étape 1 : ENVERS contre ENVERS, piquer à ' + mm(p1) + ' mm du bord brut') + T(6, 24, 'bords bruts alignés (marges ' + mm(A) + ' / ' + mm(B) + ')');
+      else if (stage === 2) b = L(-35, M - p1 + tr, 2, COL_A) + L(-35, M - p1 + tr, 1, COL_B) + stitch(M - p1) + seam + T(6, 14, 'Étape 2 : rogner la marge à ' + mm(tr) + ' mm de la piqûre') + T(6, 24, 'ciseaux bien affûtés, sans entailler la piqûre');
+      else b = L(-35, d2, 1, COL_B) + L(-35, d2, 2, COL_A) + '<rect x="' + X(d2 - tr) + '" y="' + (oy - 3 * (th + 0.8)).toFixed(1) + '" width="' + (s * tr).toFixed(1) + '" height="' + th + '" fill="#999" stroke="' + INK + '" stroke-width="0.5"/>' + two2(d2 / 2) + seam + T(6, 14, 'Étape 3 : retourner, endroit contre endroit, repiquer') + T(6, 24, 'bande finie ' + mm(d2) + ' mm : bords bruts enfermés (en gris)');
+    } else
     if (kind === 'recouvrement') {
       b = L(-35, A, 2, COL_A) + L(0, A + 35, 1, COL_B) + two(A / 2) + seam +
         T(6, 14, 'A (dessus) recouvre B sur ' + mm(A) + ' mm') + T(6, 24, 'l\'eau descend de A vers B →');
@@ -111,7 +123,8 @@
     const A = num(o.A, PRESETS[type].A), B = num(o.B, PRESETS[type].B);
     const gap = num(o.gap, DEFAULTS.gap), edge = num(o.edge, DEFAULTS.edge);
     const kind = classify(type, A, B);
-    const zone = zoneWidth(kind, A, B), gmax = maxGap(zone, edge);
+    const d2 = englishBand(gap, edge), need = ENGLISH.p1 + d2;
+    const zone = kind === 'anglaise' ? d2 : zoneWidth(kind, A, B), gmax = kind === 'anglaise' ? d2 - 2 * edge : maxGap(zone, edge);
     const warnings = [];
 
     if (A <= 0) warnings.push('La marge A est à 0 : il n\'y a rien à coudre côté recouvrant.');
@@ -122,11 +135,25 @@
     if (kind === 'simple') warnings.push('Couture simple : les bords bruts restent apparents du côté des marges et la ligne de piqûre perce toute l\'épaisseur. Moins étanche qu\'une couture rabattue : à réserver aux zones peu exposées, ou à recouvrir d\'une bande.');
     if (type === 'perso') warnings.push('Personnalisé : fiche rattachée au geste « ' + TYPES[kind].label + ' » le plus proche de tes marges (A ' + mm(A) + ' mm, B ' + mm(B) + ' mm).');
 
+    if (kind === 'anglaise' && Math.min(A, B) < need) warnings.push('Couture à l\'anglaise : il faut au moins ' + mm(need) + ' mm de marge de chaque côté (' + mm(ENGLISH.p1) + ' mm avant la première piqûre + ' + mm(d2) + ' mm pour la bande finie avec tes aiguilles). Tes marges (A ' + mm(A) + ', B ' + mm(B) + ') sont trop courtes.');
+    if (kind === 'anglaise') warnings.push('Couture à l\'anglaise : la bande finie fait ' + mm(d2) + ' mm et reste visible, bords bruts enfermés. La 2e piqûre traverse 4 couches : sur une toile qui doit rester étanche, passer un produit d\'étanchéité de couture ou un ruban sur l\'extérieur. Moins étanche qu\'une couture rabattue sur le dôme.');
     const lines = gap > 0 ? 'deux lignes parallèles (double aiguille, écart ' + mm(gap) + ' mm)' : 'une seule ligne';
     const dir = 'Sens des toiles : le morceau A (dessus, côté faîte) recouvre le morceau B (dessous, côté sol) ; les marges se couchent toujours vers le bas du dôme.';
     let steps, analogy, goal;
 
-    if (kind === 'rabattue') {
+    if (kind === 'anglaise') {
+      analogy = 'Comme on range une feuille volante dans une pochette : on pique d\'abord à l\'envers, on rogne, puis on referme la pochette autour des bords bruts qui ne se voient plus.';
+      goal = 'Une couture sans aucun bord brut, ni à l\'endroit ni à l\'envers : les franges de la toile acrylique ne peuvent plus s\'effilocher.';
+      steps = [
+        'Préparer : couper chaque morceau avec ses marges (A ' + mm(A) + ' mm, B ' + mm(B) + ' mm, au moins ' + mm(need) + ' mm). Tracer la ligne de couture sur l\'endroit et faire un cran de 3 mm aux nœuds.',
+        'Superposer ENVERS contre ENVERS (l\'inverse d\'une couture normale), bords bruts alignés, A dessus. Maintenir avec des pinces.',
+        'Première piqûre à ' + mm(ENGLISH.p1) + ' mm du bord brut, une ligne, sans tirer.',
+        'Rogner les deux marges à ' + mm(ENGLISH.trim) + ' mm de la piqûre.',
+        'Ouvrir, puis replier le tout pour mettre ENDROIT contre ENDROIT, le pli exactement sur la première piqûre. Bien aplatir au doigt ou au fer très doux (jamais chaud sur l\'acrylique).',
+        'Deuxième piqûre à ' + mm(d2) + ' mm du pli, à ' + lines + ' : les bords rognés se retrouvent enfermés dans la bande.',
+        'Ouvrir et coucher la bande vers le bas du dôme (côté B). Contrôler : aucun bord brut visible, bande plate, pli tourné vers le haut du dôme.'
+      ];
+    } else if (kind === 'rabattue') {
       analogy = 'Comme on referme une enveloppe : le rabat le plus long (A) vient envelopper le bord court (B), puis se replie sur lui-même pour cacher la tranche brute.';
       goal = 'Aucun bord brut visible, l\'eau passe par-dessus la bande sans rencontrer de tranche ouverte.';
       steps = [
@@ -161,19 +188,19 @@
       ];
     }
 
-    const stages = kind === 'recouvrement' ? [1] : (kind === 'rabattue' ? [1, 2, 3] : [1, 2]);
-    const svgs = stages.map(st => drawing(kind, st, A, B, gap));
+    const stages = kind === 'recouvrement' ? [1] : (kind === 'rabattue' || kind === 'anglaise' ? [1, 2, 3] : [1, 2]);
+    const svgs = stages.map(st => drawing(kind, st, A, B, gap, { d2 }));
 
     return {
       type, kind, label: TYPES[type].label, A, B, gap, edge, zone, maxGap: gmax,
-      ok: warnings.every(w => !/trop grand|ne peut pas|plus petite/.test(w)),
+      ok: warnings.every(w => !/trop grand|ne peut pas|plus petite|trop courtes/.test(w)),
       status: '🟠', analogy, goal, direction: dir, steps, svgs, warnings,
       advice: machineAdvice(o),
       summary: 'A ' + mm(A) + ' mm · B ' + mm(B) + ' mm · zone de piqûre ' + mm(zone) + ' mm · aiguilles ' + (gap > 0 ? mm(gap) + ' mm' : 'une seule')
     };
   }
 
-  const Coutures = { TYPES, DEFAULTS, PRESETS, classify, zoneWidth, maxGap, sheet };
+  const Coutures = { TYPES, DEFAULTS, PRESETS, ENGLISH, englishBand, classify, zoneWidth, maxGap, sheet };
   if (typeof module !== 'undefined' && module.exports) module.exports = Coutures;
   else global.Coutures = Coutures;
 })(typeof window !== 'undefined' ? window : globalThis);

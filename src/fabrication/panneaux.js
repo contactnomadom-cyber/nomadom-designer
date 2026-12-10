@@ -1,0 +1,150 @@
+// ---------------------------------------------------------
+// panneaux.js — Panneaux Cover+ : gabarit d'un groupe de triangles, matière, nombre d'exemplaires,
+// et positions des copies sur le dôme (NOMAD-2026-011).
+// Données pures, sans DOM, testées sous Node (tests/node/panneaux.test.js).
+//
+// Image : le panneau choisi est un « emporte-pièce ». On le pose sur le dôme, puis on cherche
+// les autres endroits où il tombe EXACTEMENT sur des triangles de même forme et de mêmes voisins :
+// c'est là que les copies peuvent aller (même gabarit, mêmes cotes).
+//
+// Statut : 🟠 la matière (toile / PVC cristal) est un repère de fabrication, non vérifié en atelier.
+// ---------------------------------------------------------
+(function (global) {
+  'use strict';
+
+  const MATERIALS = {
+    toile: { label: 'Toile', rgb: [196, 160, 110], note: 'Se coud : les marges de couture suivent les réglages de Cover+ (A recouvrante, B recouverte).' },
+    pvc: { label: 'PVC cristal transparent', rgb: [140, 214, 235], note: 'Fenêtre : le PVC ne se coud pas comme la toile (chaque trou peut fissurer ou fuir). À poser par soudure, cadre ou bavette, à valider en atelier. 🟠' }
+  };
+  const TOL = 0.002; // 2 mm : deux côtés sont « de même longueur » en dessous de cet écart
+
+  const faceMap = dome => { const m = new Map(); (dome.faces || []).forEach((f, i) => m.set(f.index != null ? f.index : i, f)); return m; };
+  const dist = (dome, a, b) => { const p = dome.pointById.get(a), q = dome.pointById.get(b); return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); };
+  const sameEdge = (a, b, c, d) => (a === c && b === d) || (a === d && b === c);
+  const PERMS = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]]; // les 3 premières gardent le sens, les 3 dernières retournent
+
+  // Surface (m²) d'un ensemble de triangles.
+  function area(dome, faces) {
+    const F = faceMap(dome); let s = 0;
+    (faces || []).forEach(i => {
+      const f = F.get(i); if (!f) return;
+      const P = f.pointIds.map(id => dome.pointById.get(id));
+      const e1 = { x: P[1].x - P[0].x, y: P[1].y - P[0].y, z: P[1].z - P[0].z }, e2 = { x: P[2].x - P[0].x, y: P[2].y - P[0].y, z: P[2].z - P[0].z };
+      s += Math.hypot(e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x) / 2;
+    });
+    return s;
+  }
+
+  const centroid = (dome, faces) => {
+    const F = faceMap(dome); let x = 0, y = 0, z = 0, n = 0;
+    faces.forEach(i => { const f = F.get(i); if (!f) return; f.pointIds.forEach(id => { const p = dome.pointById.get(id); x += p.x; y += p.y; z += p.z; n++; }); });
+    return n ? { x: x / n, y: y / n, z: z / n } : { x: 0, y: 0, z: 0 };
+  };
+
+  // Groupe connecté ? (par arêtes communes)
+  function connected(dome, faces) {
+    const S = new Set(faces); if (!S.size) return false;
+    const seen = new Set([faces[0]]), q = [faces[0]];
+    while (q.length) { const c = q.pop(); (dome.faceAdjacency[c] || []).forEach(a => { if (S.has(a.neighbor) && !seen.has(a.neighbor)) { seen.add(a.neighbor); q.push(a.neighbor); } }); }
+    return seen.size === S.size;
+  }
+
+  // Cherche tous les groupes de triangles de même forme que le modèle : { faces, mirrored }.
+  // Le groupe d'origine et ceux qui le touchent par un triangle sont exclus (une copie ne chevauche pas le modèle).
+  function candidates(dome, model, tol) {
+    tol = tol || TOL;
+    const M = new Set(model); if (!M.size || !connected(dome, model)) return [];
+    const F = faceMap(dome), seed = Math.min(...model), fs = F.get(seed);
+    const out = [], seenKeys = new Set();
+    F.forEach((tf, ti) => {
+      PERMS.forEach((perm, pi) => {
+        const sig = new Map(); const used = new Set();
+        const bind = (a, b) => { if (sig.has(a)) return sig.get(a) === b; if (used.has(b)) return false; sig.set(a, b); used.add(b); return true; };
+        let ok = true;
+        for (let i = 0; i < 3 && ok; i++) ok = bind(fs.pointIds[i], tf.pointIds[perm[i]]);
+        const sameLen = (f, g) => { for (let i = 0; i < 3; i++) { const a = f.pointIds[i], b = f.pointIds[(i + 1) % 3]; if (Math.abs(dist(dome, a, b) - dist(dome, sig.get(a), sig.get(b))) > tol) return false; } return true; };
+        if (!ok || !sameLen(fs, tf)) return;
+        const image = new Map([[seed, ti]]), imgUsed = new Set([ti]), queue = [seed];
+        while (queue.length && ok) {
+          const m = queue.shift(), t = image.get(m);
+          for (const a of (dome.faceAdjacency[m] || [])) {
+            if (!M.has(a.neighbor) || image.has(a.neighbor)) continue;
+            const e0 = sig.get(a.edgePointIds[0]), e1 = sig.get(a.edgePointIds[1]);
+            const ta = (dome.faceAdjacency[t] || []).find(x => sameEdge(x.edgePointIds[0], x.edgePointIds[1], e0, e1));
+            if (!ta || imgUsed.has(ta.neighbor)) { ok = false; break; }
+            const nf = F.get(a.neighbor), tn = F.get(ta.neighbor);
+            const third = nf.pointIds.find(id => id !== a.edgePointIds[0] && id !== a.edgePointIds[1]);
+            const tthird = tn.pointIds.find(id => id !== e0 && id !== e1);
+            if (!bind(third, tthird) || !sameLen(nf, tn)) { ok = false; break; }
+            image.set(a.neighbor, ta.neighbor); imgUsed.add(ta.neighbor); queue.push(a.neighbor);
+          }
+        }
+        if (!ok || image.size !== M.size) return;
+        const faces = [...image.values()].sort((a, b) => a - b);
+        if (faces.some(i => M.has(i))) return;
+        const key = faces.join(',');
+        if (seenKeys.has(key)) return; seenKeys.add(key);
+        out.push({ faces, mirrored: pi >= 3 });
+      });
+    });
+    return out;
+  }
+
+  // Les copies ne se chevauchent pas : on garde, dans l'ordre de proximité avec le modèle, celles qui ne touchent aucune copie déjà posée.
+  function place(dome, model, cands, qty) {
+    const taken = new Set(model), chosen = [model.slice()];
+    const c0 = centroid(dome, model);
+    const sorted = (cands || []).map(c => ({ c, d: Math.hypot(...['x', 'y', 'z'].map(k => centroid(dome, c.faces)[k] - c0[k])) })).sort((a, b) => a.d - b.d || a.c.faces[0] - b.c.faces[0]);
+    for (const s of sorted) {
+      if (chosen.length >= qty) break;
+      if (s.c.faces.some(i => taken.has(i))) continue;
+      s.c.faces.forEach(i => taken.add(i)); chosen.push(s.c.faces.slice());
+    }
+    return chosen;
+  }
+
+  // Déplace la copie k (k ≥ 1) sur le prochain emplacement libre (sens +1 ou −1). Renvoie les copies mises à jour.
+  function move(dome, copies, k, cands, dir) {
+    if (k < 1 || k >= copies.length || !cands.length) return copies;
+    const others = new Set(); copies.forEach((c, i) => { if (i !== k) c.forEach(f => others.add(f)); });
+    const keyOf = c => c.join(',');
+    const cur = cands.findIndex(c => keyOf(c.faces) === keyOf(copies[k]));
+    const n = cands.length;
+    for (let s = 1; s <= n; s++) {
+      const idx = (((cur < 0 ? (dir > 0 ? -1 : 0) : cur) + dir * s) % n + n) % n;
+      if (!cands[idx].faces.some(f => others.has(f))) { const r = copies.slice(); r[k] = cands[idx].faces.slice(); return r; }
+    }
+    return copies;
+  }
+
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const f2 = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+
+  // Un panneau : { id, faceIndices (modèle), material, qty, copies:[[faces]…] }.
+  function make(id, faceIndices) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, copies: [faceIndices.slice()], cands: null }; }
+
+  // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
+  function html(panels, dome, selectedKey) {
+    if (!panels.length) return '';
+    let tot = { toile: 0, pvc: 0 };
+    const rows = panels.map(p => {
+      const a = area(dome, p.faceIndices), q = p.qty;
+      tot[p.material] += a * q;
+      const mat = Object.keys(MATERIALS).map(k => '<option value="' + k + '"' + (k === p.material ? ' selected' : '') + '>' + esc(MATERIALS[k].label) + '</option>').join('');
+      const copies = p.copies.map((c, k) => '<div class="pn-copy' + (selectedKey === p.id + ':' + k ? ' sel' : '') + '"><button type="button" data-pn-sel="' + p.id + ':' + k + '" title="Montrer cette copie sur le dôme (sélectionne ses triangles)">' + (k === 0 ? 'Modèle' : 'Copie ' + (k + 1)) + '</button> triangles ' + c.join(', ') +
+        (k > 0 ? ' <button type="button" data-pn-move="' + p.id + ':' + k + ':-1" title="Emplacement précédent">◀</button><button type="button" data-pn-move="' + p.id + ':' + k + ':1" title="Emplacement suivant">▶</button>' : '') + '</div>').join('');
+      const miss = p.qty > p.copies.length ? '<div class="ds-warn">Seulement ' + p.copies.length + ' emplacement(s) identique(s) libre(s) sur ce dôme pour ' + p.qty + ' exemplaire(s) demandé(s).</div>' : '';
+      return '<div class="pn-card"><b>Panneau #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
+        ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce panneau">✕</button><div class="pn-row">' +
+        '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
+        '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label></div>' +
+        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
+    }).join('');
+    const sum = '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
+    return rows + sum;
+  }
+
+  const Panneaux = { MATERIALS, TOL, area, centroid, connected, candidates, place, move, make, html };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Panneaux;
+  else global.Panneaux = Panneaux;
+})(typeof window !== 'undefined' ? window : globalThis);
