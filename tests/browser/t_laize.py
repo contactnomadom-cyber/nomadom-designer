@@ -31,6 +31,10 @@ with sync_playwright() as p:
             check('refusé' in i and 'Plan de coupe refusé' in r and pg.locator('#btnPrintAll, #btnPrintAll2, #btnSheetPrint, #btnSheetCsv').count() == 0,
                   'laize 600, ' + strat + ', ' + nom + ' : refusé, aucun bouton d\'export')
     check('laize minimale' in T('#panelsReadout').lower(), 'le refus donne la laize minimale')
+    import re
+    r = T('#panelsReadout')
+    check('Gabarit(s) trop grand(s)' in r and re.search(r'\bG\d+', r) is not None and 'Triangles (n°)' in r, 'le refus nomme le(s) gabarit(s) trop grand(s) et leurs triangles : ' + r[:160].replace('\n', ' '))
+    check(pg.locator('#panelsReadout table tr').count() > 1, 'tableau des gabarits fautifs présent')
     pg.select_option('#paramCutStrategy', 'pieces'); setW(1500); pg.click('#btnDevelopEtages'); i = wait_info()
     check('refusé' not in i and pg.locator('#btnPrintAll').count() == 1, 'retour à 1500 : plan et export revenus (' + i + ')')
     pg.click('#btnRoll')

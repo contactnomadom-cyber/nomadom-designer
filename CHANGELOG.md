@@ -7,6 +7,10 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.33 — 10/12/2026 (laize trop étroite : on voit quel gabarit est trop grand)
+- Quand le plan de coupe est refusé parce que la laize est trop étroite, le message nomme maintenant **le ou les gabarits trop grands** (ex. « G6 »), avec leur couleur du dôme, le nom du morceau, **les numéros de triangles** et le dépassement en mm. Le gabarit est aussi rappelé dans la zone de développement 2D.
+- Contrôles : `t_laize` (2 vérifications de plus).
+
 ## 0.9.32 — 10/12/2026 (fiches de traçage : les points se suivent selon l'axe X)
 - **Sur toutes les fiches de traçage** (panneaux et pièces de toile) : on part du point le plus à gauche et chaque nouveau point tracé est, parmi ceux qu'on peut tracer, celui qui a le plus petit X — on avance de gauche à droite le long de la toile. Avant, l'ordre suivait celui des triangles. Les contrôles de triangle viennent juste après le dernier point du triangle.
 - Contrôles : `panneaux` (2 vérifications de plus), `textile`, `plan`, `t_beta`, `t_laize`.

@@ -896,6 +896,7 @@
     ctx2d.fillStyle = '#1c1f22'; ctx2d.font = (11*dpr) + 'px monospace';
     const maxW = Math.max(...bad.map(sh => sh.cutWidth));
     ctx2d.fillText(bad.length + ' morceau(x) plus large(s) que la largeur utile (' + mm(ds.fabric.usable) + ' mm)', W/2, H/2 + 4*dpr);
+    const gl = [...new Set(bad.map(sh => sh.gabarit ? gabLabel(sh) : sh.name))]; ctx2d.fillText('gabarit(s) concerné(s) : ' + (gl.length > 8 ? gl.slice(0, 8).join(', ') + '…' : gl.join(', ')), W/2, H/2 + 44*dpr);
     ctx2d.fillText('laize minimale nécessaire : ' + mm(maxW + 2*ds.fabric.selvage) + ' mm', W/2, H/2 + 24*dpr);
     ctx2d.textAlign = 'left';
     const hint = document.getElementById('hint2d');
@@ -904,12 +905,16 @@
     document.getElementById('dev2dInfo').textContent = 'refusé : laize trop étroite';
     const el = document.getElementById('panelsReadout');
     el.style.display = '';
+    const gabs = [...new Set(bad.map(sh => sh.gabarit ? gabLabel(sh) : sh.name))], gabList = gabs.join(', ');
     let h = '<div class="bad" style="font-weight:700">⛔ Plan de coupe refusé : ' + bad.length + ' morceau(x) ne tiennent pas dans la laize, même seuls.</div>' +
       '<div style="margin:6px 0">Largeur utile actuelle : <b>' + mm(ds.fabric.usable) + ' mm</b> (laize ' + mm(ds.fabric.laize) + ' − 2 × lisière ' + mm(ds.fabric.selvage) + '). ' +
       'Laize minimale pour cette découpe : <b>' + mm(maxW + 2*ds.fabric.selvage) + ' mm</b>.</div>' +
-      '<table><tr><th>Morceau</th><th>Triangles</th><th>Largeur de coupe (mm)</th><th>Dépassement (mm)</th></tr>';
+      '<div style="margin:6px 0"><b>Gabarit(s) trop grand(s) pour cette laize : ' + gabList + '</b></div>' +
+      '<table><tr><th>Gabarit</th><th>Morceau</th><th>Triangles (n°)</th><th>Largeur de coupe (mm)</th><th>Dépassement (mm)</th></tr>';
     bad.slice().sort((a, b) => b.cutWidth - a.cutWidth).forEach(sh => {
-      h += '<tr><td>' + sh.name + '</td><td>' + sh.triangles.length + '</td><td class="bad">' + mm(sh.cutWidth) + '</td><td class="bad">+' + mm(sh.cutWidth - ds.fabric.usable) + '</td></tr>';
+      const c = pieceColor({ name: sh.name, pieceIndex: 0 });
+      const tn = sh.triangles.map(t => t.idx).sort((a, b) => a - b), tl = tn.length > 8 ? tn.slice(0, 8).join(', ') + ' … (' + tn.length + ')' : tn.join(', ');
+      h += '<tr><td><span style="display:inline-block;width:10px;height:10px;margin-right:5px;background:rgb(' + c.join(',') + ')"></span><b>' + (sh.gabarit ? gabLabel(sh) : '—') + '</b></td><td>' + sh.name + '</td><td>' + tl + '</td><td class="bad">' + mm(sh.cutWidth) + '</td><td class="bad">+' + mm(sh.cutWidth - ds.fabric.usable) + '</td></tr>';
     });
     h += '</table>' + bottomSuggestion(bad) + '<div class="muted" style="margin-top:6px">Pour débloquer : une laize plus large, des marges plus petites (onglet Cover+, « Coutures » ou « Rangée du bas »), une autre découpe (« Triangle par triangle » donne les morceaux les plus étroits), ou un dôme plus petit / de fréquence plus haute (triangles plus petits). Les fiches, le plan de coupe, l\'impression PDF et le CSV restent bloqués tant qu\'un morceau dépasse.</div>';
     el.innerHTML = h;
