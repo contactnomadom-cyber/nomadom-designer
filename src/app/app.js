@@ -16,6 +16,21 @@
   let mode2D = 'triangle'; // 'triangle' | 'group' | 'etages' | 'rouleau' | 'flat'  (Dôme complet, Fleur, Bandes/Gores retirés en 0.9.11)
   let panels = []; // panneaux créés : {id, faceIndices (modèle), material 'toile'|'pvc', qty, copies:[[faces]…], cands} — calculs dans src/fabrication/panneaux.js
   let pnSel = null; // copie montrée : 'id:k'
+  let flatPanels = true; // option de la vue aplatie : montrer les gabarits des panneaux
+  try { flatPanels = localStorage.getItem('nomadom.flatPanels') !== '0'; } catch (e) {}
+  let pnShapeCache = null;
+  function panelShapes(){
+    if (!flatPanels || !panels.length) return NO_PANELS;
+    const sig = ds.gen + '|' + panels.map(p => p.id + ':' + p.material + ':' + p.qty + ':' + p.faceIndices.join(',')).join(';');
+    if (pnShapeCache && pnShapeCache.sig === sig) return pnShapeCache.list;
+    const list = panels.map(p => {
+      const shape = Panneaux.gabarit(ds.dome, p.faceIndices, Unfold), M = Panneaux.MATERIALS[p.material];
+      return shape && { shape, rgb: M.rgb, label: 'Panneau #' + p.id + ' · ' + M.label + ' · ×' + p.qty, detail: Math.round(shape.w * 1000) + ' × ' + Math.round(shape.h * 1000) + ' mm hors tout · ' + p.faceIndices.length + ' △ · ' + (Math.round(Panneaux.area(ds.dome, p.faceIndices) * 100) / 100).toString().replace('.', ',') + ' m²' };
+    }).filter(Boolean);
+    pnShapeCache = { sig, list };
+    return list;
+  }
+  const NO_PANELS = [];
   let pnPick = false; // mode « Créer panneau » : un clic ajoute ou retire un triangle
   let panelCounter = 0;
 
@@ -32,8 +47,8 @@
     if (m !== 'etages') { selectedPiece = null; document.getElementById('btnBackOverview').style.display = 'none'; }
     Object.keys(MODE_BUTTONS).forEach(k => document.getElementById(MODE_BUTTONS[k]).classList.toggle('on', k === m));
     document.getElementById('peelTypeBox').style.display = 'none';
-    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat') document.getElementById('panelsReadout').style.display = panels.length ? '' : 'none';
-    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat' && panels.length) updatePanelsReadout();
+    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat') document.getElementById('panelsReadout').style.display = 'none'; // la liste des panneaux a son propre cadre (#pnList)
+    updatePanelsReadout();
   }
 
   // --- Ouvertures (Lot 4, étape 1) : contour et résultat dans ds.openings ---
@@ -1401,7 +1416,7 @@
   const views = View2D.create({
     canvas: canvas2d, ctx: ctx2d, ds, mm, EDGE_STYLE, AXES_BLOCK_HTML, tuilage: () => tuilageOn,
     plan: () => etagesCache, sheets: () => sheetCache, tool: () => etagesTool, view: () => view2d,
-    optim: () => optimState, gabGroups: () => gabGroups,
+    optim: () => optimState, gabGroups: () => gabGroups, panelShapes,
     ensureEtages, ensureNest, drawBusy, fabricationGate, sheetOf, allPieces, pieceByName, pieceColor, gabLabel,
     tracingBlocked, printTracing, showView
   });
@@ -1425,7 +1440,7 @@
     hint.style.color = '';
 
     if (ids.length === 0) { renderBaseTriangles(W, H); return; }
-    if (!panels.length) document.getElementById('panelsReadout').style.display = 'none';
+    document.getElementById('panelsReadout').style.display = 'none';
 
     hint.textContent = 'Mode Triangle : chaque face est développée séparément (longueurs réelles conservées)';
     info.textContent = ids.length + ' triangle' + (ids.length>1?'s':'');
@@ -1714,6 +1729,9 @@
   initBaseTrace();
   document.getElementById('btnTuilage').addEventListener('click', () => setTuilage(!tuilageOn));
   document.getElementById('btnTuilage').classList.toggle('on', tuilageOn);
+  const optFlatPanels = document.getElementById('optFlatPanels');
+  optFlatPanels.checked = flatPanels;
+  optFlatPanels.addEventListener('change', () => { flatPanels = optFlatPanels.checked; try { localStorage.setItem('nomadom.flatPanels', flatPanels ? '1' : '0'); } catch (e) {} if (mode2D === 'flat') render2D(); });
   document.getElementById('btnFlat').addEventListener('click', function(){
     readFabricParams();
     selection.clear(); updateSelectionReadout();
@@ -1760,7 +1778,7 @@
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
 
   function updatePanelsReadout(){
-    const el = document.getElementById('panelsReadout');
+    const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
     el.innerHTML = Panneaux.html(panels, ds.dome, pnSel);
@@ -1781,12 +1799,12 @@
     const key = [...selection].sort((a,b)=>a-b).join(',');
     return panels.find(p => p.copies.some(c => c.join(',') === key)) || null;
   }
-  document.getElementById('panelsReadout').addEventListener('change', e => {
+  document.getElementById('pnList').addEventListener('change', e => {
     const t = e.target, byId = id => panels.find(p => p.id === +id);
     if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; updatePanelsReadout(); render(); render2D(); } }
     else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
   });
-  document.getElementById('panelsReadout').addEventListener('click', e => {
+  document.getElementById('pnList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }

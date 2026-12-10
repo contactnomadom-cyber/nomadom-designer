@@ -127,7 +127,8 @@
     // ---------------------------------------------------------
     let flatHit = [], flatLayout = null;
     function buildFlatLayout(){
-      if (flatLayout && flatLayout.plan === env.plan() && flatLayout.sheets === env.sheets()) return flatLayout;
+      const pg = env.panelShapes ? env.panelShapes() : [];
+      if (flatLayout && flatLayout.plan === env.plan() && flatLayout.sheets === env.sheets() && flatLayout.pg === pg) return flatLayout;
       const gapX = 0.35, gapY = 0.45, labelH = 0.35;
       const rows = []; let y = 0, maxW = 0;
       env.plan().forEach(b => {
@@ -136,8 +137,37 @@
         const w = x - gapX; maxW = Math.max(maxW, w);
         rows.push({ band: b, items, y: y + labelH, h, w }); y += labelH + h + gapY;
       });
-      flatLayout = { plan: env.plan(), sheets: env.sheets(), rows, W: maxW, H: y - gapY };
+      // gabarits des panneaux créés dans Cover+ (option « Panneaux » de la vue aplatie) : une rangée de plus, à la suite
+      if (pg.length) {
+        const limit = Math.max(maxW, 3), items = []; let x = 0, h = 0, yy = y + labelH;
+        const flush = () => { if (!items.length) return; rows.push({ panels: true, items: items.splice(0), y: yy, h, w: x - gapX, title: rows.some(r => r.panels) ? '' : 'Panneaux créés dans Cover+ (' + pg.length + ')' }); yy += h + gapY + labelH; x = 0; h = 0; };
+        pg.forEach(g => { if (x > 0 && x + g.shape.w > limit) flush(); items.push({ g, x }); x += g.shape.w + gapX; h = Math.max(h, g.shape.h); maxW = Math.max(maxW, x - gapX); });
+        flush(); y = yy - labelH - gapY + gapY;
+      }
+      flatLayout = { plan: env.plan(), sheets: env.sheets(), pg, rows, W: maxW, H: y - gapY };
       return flatLayout;
+    }
+    // rangée des gabarits de panneaux : triangles dépliés à plat, bords extérieurs cotés, matière en couleur
+    function drawPanelRow(row, ox, oy, sc, W, H, dpr, txt, upright){
+      if (row.title) { const ty = oy + (row.y - 0.18) * sc; ctx2d.font = 'bold ' + (10 * dpr) + 'px monospace'; ctx2d.fillStyle = '#2b5a8a'; ctx2d.textAlign = 'left'; ctx2d.textBaseline = 'middle'; ctx2d.fillText(row.title, Math.max(4 * dpr, ox), ty); }
+      row.items.forEach(it => {
+        const g = it.g, sh = g.shape, rgb = g.rgb;
+        const S = p => ({ x: ox + (it.x + p.x - sh.minx) * sc, y: oy + (row.y + row.h - (p.y - sh.miny)) * sc });
+        const all = sh.tris.flat().map(S), minX = Math.min(...all.map(v => v.x)), maxX = Math.max(...all.map(v => v.x)), minY = Math.min(...all.map(v => v.y)), maxY = Math.max(...all.map(v => v.y));
+        if (maxX < 0 || minX > W || maxY < 0 || minY > H) return;
+        sh.tris.forEach(t => { const q = t.map(S); ctx2d.beginPath(); ctx2d.moveTo(q[0].x, q[0].y); ctx2d.lineTo(q[1].x, q[1].y); ctx2d.lineTo(q[2].x, q[2].y); ctx2d.closePath(); ctx2d.fillStyle = 'rgba(' + rgb.join(',') + ',0.45)'; ctx2d.fill(); });
+        sh.edges.forEach(e => {
+          const A = S(e.a), B = S(e.b);
+          ctx2d.beginPath(); ctx2d.moveTo(A.x, A.y); ctx2d.lineTo(B.x, B.y);
+          if (e.outer) { ctx2d.setLineDash([]); ctx2d.strokeStyle = '#1c1f22'; ctx2d.lineWidth = 2 * dpr; } else { ctx2d.setLineDash([4 * dpr, 3 * dpr]); ctx2d.strokeStyle = 'rgba(28,31,34,0.5)'; ctx2d.lineWidth = 1 * dpr; }
+          ctx2d.stroke(); ctx2d.setLineDash([]);
+          const dx = B.x - A.x, dy = B.y - A.y, Le = Math.hypot(dx, dy) || 1;
+          if (e.outer && Le > 55 * dpr) { const nx = dy / Le, ny = -dx / Le; txt(mm(e.len), (A.x + B.x) / 2 + nx * 9 * dpr, (A.y + B.y) / 2 + ny * 9 * dpr, upright(Math.atan2(dy, dx)), 'bold ' + (9 * dpr) + 'px monospace', '#1c1f22'); }
+        });
+        ctx2d.font = 'bold ' + (10 * dpr) + 'px monospace'; const lw = ctx2d.measureText(g.label).width;
+        txt(g.label, Math.max((minX + maxX) / 2, lw / 2 + 4 * dpr), (maxY < H - 40 * dpr ? maxY + 14 * dpr : (minY + maxY) / 2), 0, 'bold ' + (10 * dpr) + 'px monospace', '#1c1f22');
+        if (maxX - minX > 200 * dpr) txt(g.detail, (minX + maxX) / 2, (minY + maxY) / 2 + 14 * dpr, 0, (8.5 * dpr) + 'px monospace', '#3b2a18');
+      });
     }
     function render2DFlatRows(){
       if (!ensureEtages()) { drawBusy('Recherche du découpage « moins de toile »', env.optim() ? env.optim().progress : 0, env.optim() ? env.optim().text : ''); return; }
@@ -158,6 +188,7 @@
       };
       const upright = a => { if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; return a; };
       L.rows.forEach(row => {
+        if (row.panels) { drawPanelRow(row, ox, oy, sc, W, H, dpr, txt, upright); return; }
         const b = row.band;
         // titre de l'étage
         const tl = { x: ox, y: oy + (row.y - 0.18) * sc };
@@ -220,7 +251,7 @@
         });
       });
       const nP = allPieces().length;
-      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts';
+      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts' + (L.pg.length ? ' + ' + L.pg.length + ' panneau' + (L.pg.length > 1 ? 'x' : '') : '');
       const hint = document.getElementById('hint2d');
       hint.textContent = 'Morceaux exacts (sans vague) de la découpe choisie, sommet en haut · cotes nettes en mm, de nœud à nœud · molette = zoom (plus de détails en zoomant) · glisser = déplacer · double-clic = recadrer · clic sur un morceau = sa fiche';
       hint.style.color = '';
@@ -440,7 +471,7 @@
       let peelOk = peel;
       if (peel) { syncPeelMenu(); const L = buildPeelLayout(); if (L.overlap > 0.001) peelOk = false; }
       document.getElementById('peelTypeBox').style.display = peelOk ? '' : 'none';
-      if (peelOk) render2DPeel();
+      if (peelOk) { render2DPeel(); if (env.panelShapes && env.panelShapes().length) document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="margin-bottom:6px">Les gabarits de panneaux ne sont pas encore montrés dans la pelure d\'orange : choisir la découpe « Moins de morceaux » pour les voir dans la vue aplatie.</div>'); }
       else { render2DFlatRows(); if (peel) document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="color:#b23a2f;margin-bottom:6px">Pour ce dôme, la pelure d\'orange se recouvrirait à plat (étages trop refermés sous l\'équateur) : affichage par rangée.</div>'); }
     }
 

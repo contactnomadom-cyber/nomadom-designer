@@ -7,6 +7,11 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.29 — 10/12/2026 (gabarits de panneaux retrouvés dans la vue aplatie, NOMAD-2026-011)
+- **Vue aplatie** : les gabarits créés avec « Créer panneau » s'ajoutent à la suite des morceaux, dans une rangée « Panneaux créés dans Cover+ » : triangles dépliés à plat, bords extérieurs cotés en mm, matière en couleur (toile beige, PVC cristal bleu), nom, nombre d'exemplaires, dimensions hors tout et surface. Une case **« Panneaux dans la vue aplatie »** les montre ou les cache (mémorisée, cochée par défaut). Non montrés pour l'instant dans la présentation « pelure d'orange » : un message le dit.
+- **Liste des panneaux** : elle a maintenant son propre cadre et ne disparaît plus quand aucun triangle n'est sélectionné (le tableau des triangles de base la remplaçait).
+- Contrôles : `t_panneaux` (vue aplatie, case à cocher), `panneaux`, `bibliotheque`, `t_bibliotheque`, `t_beta`, `t_names`, `t_cleanup`, `t_status`, `t_laize`, `t_bottom`.
+
 ## 0.9.28 — 10/12/2026 (parcours « Créer panneau » corrigé, NOMAD-2026-011)
 - **Cover+ › « Créer panneau »** ouvre maintenant un **mode sélection de triangles** : un simple clic ajoute un triangle, un second clic le retire (plus besoin de Maj). Un cadre propose **Gabarit** (crée le panneau et affiche son gabarit déplié en 2D, à la couleur de la matière), **Vider la sélection** et **Annuler** (Échap aussi). Triangles qui ne se touchent pas : message, pas de panneau.
 - Le reste de 0.9.27 est inchangé (matière toile / PVC cristal, exemplaires, copies sur triangles identiques, couture à l'anglaise).

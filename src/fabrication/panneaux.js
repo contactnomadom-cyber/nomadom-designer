@@ -144,7 +144,27 @@
     return rows + sum;
   }
 
-  const Panneaux = { MATERIALS, TOL, area, centroid, connected, candidates, place, move, make, html };
+  // Gabarit à plat d'un panneau (mètres) : triangles dépliés, bords extérieurs (couture) et bords intérieurs (plis), boîte englobante.
+  // Unfold = module de dépliage (src/geometry/unfold.js).
+  function gabarit(dome, faces, Unfold) {
+    if (!faces || !faces.length || !Unfold) return null;
+    const r = Unfold.unfoldGroup(dome, faces);
+    if (!r.placements.length) return null;
+    const cnt = new Map(), key = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+    r.placements.forEach(pl => { for (let i = 0; i < 3; i++) { const k = key(pl.pointIds[i], pl.pointIds[(i + 1) % 3]); cnt.set(k, (cnt.get(k) || 0) + 1); } });
+    const tris = r.placements.map(pl => pl.pointIds.map(id => r.placedPts.get(id)));
+    const edges = [], seen = new Set();
+    r.placements.forEach(pl => { for (let i = 0; i < 3; i++) {
+      const a = pl.pointIds[i], b = pl.pointIds[(i + 1) % 3], k = key(a, b); if (seen.has(k)) continue; seen.add(k);
+      const A = r.placedPts.get(a), B = r.placedPts.get(b);
+      edges.push({ a: A, b: B, len: dist(dome, a, b), outer: cnt.get(k) === 1 });
+    } });
+    const xs = [], ys = []; tris.forEach(t => t.forEach(p => { xs.push(p.x); ys.push(p.y); }));
+    const minx = Math.min(...xs), miny = Math.min(...ys);
+    return { tris, edges, minx, miny, w: Math.max(...xs) - minx, h: Math.max(...ys) - miny, placed: r.placements.length, wanted: faces.length };
+  }
+
+  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html };
   if (typeof module !== 'undefined' && module.exports) module.exports = Panneaux;
   else global.Panneaux = Panneaux;
 })(typeof window !== 'undefined' ? window : globalThis);
