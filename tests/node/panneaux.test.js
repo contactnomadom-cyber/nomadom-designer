@@ -72,6 +72,20 @@ const xmin = Math.min(...shRing.points.map(q => q.x)), first3 = [steps[0].a, ste
 check(first3.some(q => Math.abs(q.x - xmin) < 1e-9), 'traçage : on part du point le plus à gauche (axe X)');
 const pxs = steps.filter(q => q.kind === 'point').map(q => q.p.x), inv = pxs.slice(1).filter((x, i) => x < pxs[i] - 1e-9).length;
 check(new Set(steps.filter(q => q.kind === 'point').map(q => q.p.label)).size === pxs.length && inv <= Math.ceil(pxs.length / 2), 'traçage : chaque point une seule fois, ordre global croissant en X (' + inv + ' retour(s) sur ' + pxs.length + ')');
+// test de laize / marges (laizeTest) : largeur fictive 300 mm + 2 × marge
+const fake = m => 0.3 + 2 * m, R = PN.laizeTest(fake, { laizeMm: 400, selvageMm: 10, marginMm: 20 });
+check(R.usableMm === 380 && Math.abs(R.widthMm - 340) < 1e-6 && R.fits && Math.abs(R.minLaizeMm - 360) < 1e-6, 'laizeTest : 400 mm − 2×10 = 380 utiles ; coupe 340 ; laize minimale 360');
+check(R.maxMarginMm === 40, 'laizeTest : marge maximale = 40 mm (300 + 80 = 380) : ' + R.maxMarginMm);
+const R2 = PN.laizeTest(fake, { laizeMm: 400, selvageMm: 10, marginMm: 50 });
+check(!R2.fits && Math.abs(R2.overMm - 20) < 1e-6, 'laizeTest : marge 50 → dépasse de 20 mm');
+check(PN.laizeTest(fake, { laizeMm: 250, selvageMm: 0, marginMm: 0 }).maxMarginMm === null, 'laizeTest : laize trop étroite même sans marge → pas de marge possible');
+check(PN.laizeTest(fake, { laizeMm: 5000, selvageMm: 0, marginMm: 0 }).maxMarginMm === 200, 'laizeTest : très grande laize → toutes les marges rentrent (200)');
+check(R.table.length === PN.MARGIN_STEPS.length && R.table.every((r, i) => i === 0 || r.widthMm >= R.table[i - 1].widthMm), 'laizeTest : tableau des marges croissant');
+const wAt = m => PF.sheet(dome, pair, deps, m).cutWidth, Rr = PN.laizeTest(wAt, { laizeMm: 1500, selvageMm: 10, marginMm: 20 });
+check(Rr.fits && Rr.maxMarginMm > 20 && Math.abs(Rr.widthMm - wAt(0.02) * 1000) < 1e-6, 'laizeTest sur le vrai gabarit : rentre dans 1500, marge max ' + Rr.maxMarginMm + ' mm');
+const Rn = PN.laizeTest(wAt, { laizeMm: Math.round(Rr.widthMm + 2), selvageMm: 0, marginMm: 20 });
+check(Rn.fits && PN.laizeTest(wAt, { laizeMm: Math.round(Rr.widthMm - 5), selvageMm: 0, marginMm: 20 }).fits === false, 'laizeTest sur le vrai gabarit : bascule rentre / ne rentre pas à la laize minimale');
+check(PN.laizeBox({ id: 1 }, { label: 'PVC <b>', laize: 1400, selvage: 0, margin: 20 }, Rr).includes('Rentre') && !PN.laizeBox({ id: 1 }, { label: '<script>', laize: 1, selvage: 0, margin: 0 }, null).includes('<script>'), 'bloc HTML : tableau présent, libellé échappé');
 // hauteur : le sommet du dôme est en haut
 const hm = shRing.points.reduce((t, q) => t + q.h, 0) / shRing.points.length, ym = shRing.points.reduce((t, q) => t + q.y, 0) / shRing.points.length;
 check(shRing.points.reduce((t, q) => t + (q.h - hm) * (q.y - ym), 0) >= 0, 'fiche : le sommet du dôme est en haut de la fiche (hauteur réelle croissante avec Y)');

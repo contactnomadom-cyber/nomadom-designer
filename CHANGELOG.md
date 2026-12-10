@@ -7,6 +7,11 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.34 — 10/12/2026 (« Créer panneau » : test de laize et de marges sur un rouleau)
+- **Nouveau bouton « 📏 Tester laize / marges »** sur chaque panneau : on indique le rouleau (nom libre : « PVC cristal 1400 », « toile bleue »…), sa **laize**, la **lisière par côté** et la **marge de couture**. L'appli dit tout de suite si le gabarit rentre (✅ / ⛔ avec le reste ou le dépassement en mm), donne la **laize minimale**, la **marge maximale possible** dans cette laize et un **tableau marge → largeur de coupe → laize minimale** (0 à 50 mm).
+- C'est un essai indépendant : les réglages de Cover+ ne bougent pas. « Appliquer cette marge au panneau » reprend la marge essayée pour la fiche de traçage. Les essais sont gardés dans le projet enregistré.
+- Contrôles : `panneaux` (11 vérifications de plus), `t_panneaux` (essai complet), `projets`.
+
 ## 0.9.33 — 10/12/2026 (laize trop étroite : on voit quel gabarit est trop grand)
 - Quand le plan de coupe est refusé parce que la laize est trop étroite, le message nomme maintenant **le ou les gabarits trop grands** (ex. « G6 »), avec leur couleur du dôme, le nom du morceau, **les numéros de triangles** et le dépassement en mm. Le gabarit est aussi rappelé dans la zone de développement 2D.
 - Contrôles : `t_laize` (2 vérifications de plus).

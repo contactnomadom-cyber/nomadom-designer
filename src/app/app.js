@@ -1782,11 +1782,22 @@
   });
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
 
+  // test de laize / marges d'un panneau (réglages propres au panneau : p.lz, sans toucher à Cover+)
+  function pnLz(p){ if (!p.lz) p.lz = { label: '', laize: Math.round(ds.fabric.laize * 1000), selvage: Math.round(ds.fabric.selvage * 1000), margin: Math.round(p.margin * 1000) }; return p.lz; }
+  function pnLaizeHtml(p){
+    const lz = pnLz(p); let res = null;
+    try {
+      const deps = { Unfold, Toile, Export: CoverExport }, labels = pnNodeLabels(), memo = new Map();
+      res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); }, { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin });
+      if (!isFinite(res.widthMm)) res = null;
+    } catch (err) { res = null; }
+    return Panneaux.laizeBox(p, lz, res);
+  }
   function updatePanelsReadout(){
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel);
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml);
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
@@ -1823,7 +1834,9 @@
   }
   document.getElementById('pnList').addEventListener('change', e => {
     const t = e.target, byId = id => panels.find(p => p.id === +id);
-    if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
+    if (t.dataset.pnLz) {
+      const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; updatePanelsReadout(); } }
+    else if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
     else if (t.dataset.pnMargin) { const p = byId(t.dataset.pnMargin); if (p) { p.margin = Math.max(0, Math.min(0.2, (+t.value || 0) / 1000)); p.marginAuto = false; updatePanelsReadout(); } }
     else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
   });
@@ -1831,6 +1844,8 @@
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
+    if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
+    if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
     if (d.pnSel) { const [id, k] = d.pnSel.split(':').map(Number), p = panels.find(x => x.id === id); if (!p || !p.copies[k]) return; pnSel = d.pnSel; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); return; }
     if (d.pnMove) { const [id, k, dir] = d.pnMove.split(':').map(Number), p = panels.find(x => x.id === id); if (!p) return; p.copies = Panneaux.move(ds.dome, p.copies, k, pnCands(p), dir); pnSel = id + ':' + k; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); }
@@ -2126,7 +2141,7 @@
     return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
       floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
       panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
-        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })) })) } };
+        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null })) } };
   }
   // Reprend une photo : champs en silence, UNE seule régénération, puis ouvertures/portes/plancher, puis panneaux.
   // Retourne la liste des réglages qui n'ont pas pu être repris (rien n'est caché).
@@ -2154,6 +2169,7 @@
       const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
       if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
       const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
+      if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched }; }
       const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
       panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
     });

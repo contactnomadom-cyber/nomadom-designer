@@ -249,6 +249,14 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Demande de Nathan (10/12/2026) : les points des fiches se suivent par rapport à l'axe X (modification déjà demandée une fois, introuvable dans l'historique Git : probablement perdue avant le dépôt). Décidé ✅ : étapes de traçage de gauche à droite, panneaux et pièces de toile.
 - Question ouverte ❓ : renuméroter aussi les repères P1, P2… par X (aujourd'hui : le contour d'abord, puis l'intérieur) ?
 
+## 14. Panneaux : essayer un gabarit sur un rouleau (laize, lisière, marge) — 🛠 fait (0.9.34, 10/12/2026)
+- Demande de Nathan (10/12/2026) : dans « Créer panneau », jouer avec laize et marge de couture pour savoir si le gabarit entre dans la laize d'un rouleau d'une autre couleur ou d'une autre matière (ex. PVC cristal).
+- Décidé ✅ : essai par panneau, indépendant de Cover+, avec nom de rouleau libre ; verdict, laize minimale, marge maximale, tableau des marges ; bouton pour appliquer la marge au panneau.
+- Questions ouvertes ❓
+  1. Garder une liste de rouleaux réutilisables (laize et lisière du PVC cristal, de la toile bleue…) à choisir d'un clic ?
+  2. Tester plusieurs panneaux ensemble sur un même rouleau (placement côte à côte, longueur de rouleau) ?
+  3. Marges différentes selon les côtés (couture d'un côté, soudure de l'autre) ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

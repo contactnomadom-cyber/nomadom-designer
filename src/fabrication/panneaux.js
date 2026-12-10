@@ -125,7 +125,7 @@
   function make(id, faceIndices, margin) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, margin: margin == null ? 0.02 : margin, copies: [faceIndices.slice()], cands: null }; }
 
   // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
-  function html(panels, dome, selectedKey) {
+  function html(panels, dome, selectedKey, lzHtml) {
     if (!panels.length) return '';
     let tot = { toile: 0, pvc: 0 };
     const rows = panels.map(p => {
@@ -140,12 +140,45 @@
         '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
         '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label></div>' +
-        '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button></div>' +
+        '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
         '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des panneaux</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
     return rows + sum;
+  }
+
+  // ----- test de laize et de marge : le gabarit tient-il dans CE rouleau ? -----
+  // widthAt(margeEnMètres) → largeur de coupe du gabarit (m), orientée au plus étroit ; croissante avec la marge.
+  // o = { laizeMm, selvageMm (chaque côté), marginMm }. Rien n'est modifié dans les réglages de Cover+.
+  const MARGIN_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50];
+  function laizeTest(widthAt, o) {
+    const lz = Math.max(0, +o.laizeMm || 0), sv = Math.max(0, +o.selvageMm || 0), usableMm = Math.max(0, lz - 2 * sv);
+    const wMm = mg => widthAt(Math.max(0, mg) / 1000) * 1000;
+    const width = wMm(+o.marginMm || 0);
+    const fitsAt = mg => wMm(mg) <= usableMm + 1e-6;
+    let maxMargin = null;
+    if (fitsAt(0)) { let lo = 0, hi = 200; if (fitsAt(hi)) lo = hi; else while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAt(mid)) lo = mid; else hi = mid; } maxMargin = lo; }
+    const table = MARGIN_STEPS.map(mg => { const w = wMm(mg); return { marginMm: mg, widthMm: w, minLaizeMm: w + 2 * sv, fits: w <= usableMm + 1e-6 }; });
+    return { usableMm, widthMm: width, fits: width <= usableMm + 1e-6, overMm: width - usableMm, minLaizeMm: width + 2 * sv, maxMarginMm: maxMargin, table };
+  }
+  const nMm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  // bloc interactif d'un panneau ; res = laizeTest(...) calculé par l'appli
+  function laizeBox(p, lz, res) {
+    const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
+    let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" placeholder="ex. PVC cristal 1400, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
+      '<div class="pn-row">' + inp('laize', 'Laize (mm)', lz.laize) + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
+    if (!res) return h + '<div class="ds-warn">Calcul impossible pour ce gabarit.</div></div>';
+    h += '<div class="pn-verdict ' + (res.fits ? 'ok' : 'bad') + '" style="font-weight:700;margin:6px 0">' + (res.fits
+      ? '✅ Le gabarit rentre : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
+      : '⛔ Ne rentre pas : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (dépasse de ' + nMm(res.overMm) + ' mm)') + '</div>' +
+      '<div>Laize minimale avec cette marge et cette lisière : <b>' + nMm(res.minLaizeMm) + ' mm</b>. ' +
+      (res.maxMarginMm === null ? 'Même sans marge, le gabarit ne rentre pas dans cette laize.' : res.maxMarginMm >= 200 ? 'Toutes les marges testées (jusqu\'à 200 mm) rentrent.' : 'Marge maximale possible dans cette laize : <b>' + res.maxMarginMm + ' mm</b>.') + '</div>' +
+      '<table class="pn-lztab"><tr><th>Marge (mm)</th><th>Largeur de coupe (mm)</th><th>Laize minimale (mm)</th><th>Rentre ?</th></tr>' +
+      res.table.map(r => '<tr><td>' + r.marginMm + '</td><td>' + nMm(r.widthMm) + '</td><td>' + nMm(r.minLaizeMm) + '</td><td>' + (r.fits ? '✅' : '⛔') + '</td></tr>').join('') + '</table>' +
+      '<div class="pn-row"><button type="button" data-pn-lzapply="' + p.id + '" title="Reprend cette marge comme marge de coupe du panneau (fiche de traçage)">Appliquer cette marge au panneau</button></div>' +
+      '<div class="muted">Test indépendant : les réglages de Cover+ ne changent pas. Gabarit tourné au plus étroit ; 🟠 à vérifier en atelier.</div>';
+    return h + '</div>';
   }
 
   // Gabarit à plat d'un panneau (mètres) : triangles dépliés, bords extérieurs (couture) et bords intérieurs (plis), boîte englobante.
@@ -168,7 +201,7 @@
     return { tris, edges, minx, miny, w: Math.max(...xs) - minx, h: Math.max(...ys) - miny, placed: r.placements.length, wanted: faces.length };
   }
 
-  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html };
+  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html, laizeTest, laizeBox, MARGIN_STEPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = Panneaux;
   else global.Panneaux = Panneaux;
 })(typeof window !== 'undefined' ? window : globalThis);
