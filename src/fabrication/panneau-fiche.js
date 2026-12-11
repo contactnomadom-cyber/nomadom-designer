@@ -161,19 +161,10 @@
 
     h += `<h2>2. Tracer le panneau — deux méthodes croisées</h2>`;
     h += `<div class="tip"><b>Corde</b> : corde fixée sur un point, tendue à la longueur indiquée → arc ; même chose depuis le second point ; le point est au croisement des deux arcs, du côté indiqué. ` +
-      `<b>Équerre</b> : mesurer <b>X</b> le long du bord de référence depuis K1, puis <b>Y</b> perpendiculairement. Faire les deux : les marques doivent tomber au même endroit (écart ≤ 5 mm).</div>`;
-    h += `<table class="steps-x${steps.length > 16 ? ' long' : ''}"><tr><th>Point</th><th>Méthode corde (2 arcs)</th><th>Méthode équerre (depuis K1)</th></tr>`;
-    h += `<tr><td>K1, K2</td><td colspan="2">Les deux coins le long du bord de référence : K1 à gauche (X = 0, Y = 0), K2 à droite, à ${mm(L)} mm.</td></tr>`;
-    steps.forEach(st => {
-      if (st.kind === 'base') { const A = onCoupon(st.a), B = onCoupon(st.b);
-        h += `<tr><td><b>${st.a.label}</b></td><td><b>${mm(d2(K1, A))}</b> de K1 · <b>${mm(d2(K2, A))}</b> de K2</td><td>${XY(st.a)}</td></tr>`;
-        h += `<tr><td><b>${st.b.label}</b></td><td><b>${mm(d2(K1, B))}</b> de K1 · <b>${mm(d2(K2, B))}</b> de K2 <span class="muted">· contrôle ${st.a.label}–${st.b.label} = ${mm(st.len)}</span></td><td>${XY(st.b)}</td></tr>`;
-      } else if (st.kind === 'point') {
-        const side = st.opp ? 'opposé à ' + st.opp.label : (st.sideText || '').replace('du côté ', '');
-        h += `<tr><td><b>${st.p.label}</b></td><td><b>${mm(st.from[0][1])}</b> de ${st.from[0][0].label} · <b>${mm(st.from[1][1])}</b> de ${st.from[1][0].label} <span class="muted">→ ${side}</span></td><td>${XY(st.p)}</td></tr>`;
-      } else h += `<tr class="muted"><td>△#${st.tri}</td><td colspan="2">déjà tracé — contrôle ${st.a.label}–${st.b.label} = ${mm(d2(st.a, st.b))}</td></tr>`;
-    });
-    h += `</table><div class="cols"><div>`;
+      `<b>Équerre</b> : <b>tous les X d'un coup</b> avec le mètre posé le long du bord de référence depuis K1 (points triés par X croissant), puis <b>Y</b> perpendiculairement. Faire les deux : les marques doivent tomber au même endroit (écart ≤ 5 mm).</div>`;
+    h += X.cordeTable(steps, onCoupon, K1, K2, L, 'Les deux coins le long du bord de référence : K1 à gauche (X = 0, Y = 0), K2 à droite, à ' + mm(L) + ' mm.');
+    h += X.equerreTable(steps, onCoupon, 'le bord de référence');
+    h += `<div class="cols"><div>`;
     h += `<div class="tip">Relier les points du contour au cordeau (corde tendue) : c'est la ligne de couture / de pose. Les points intérieurs servent de contrôle (ou de repères de plis).</div>`;
     h += `<h3>Contrôles des longueurs</h3><table>` + ctrl.map(c => `<tr><td>${c.a.label} – ${c.b.label}</td><td><b>${mm(c.len)} mm</b></td><td class="muted">${c.why}</td></tr>`).join('') + `</table>`;
     const angRows = sh.points.slice(0, sh.nOut).filter(q => Math.abs(q.angle - 180) > 10);

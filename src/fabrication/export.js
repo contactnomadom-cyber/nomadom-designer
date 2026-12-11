@@ -158,6 +158,40 @@
   const CHORD_R = 0.3; // contrôle d'angle : marques à 300 mm du sommet sur chaque bord
   function couponLength(sheet) { return Math.ceil(sheet.cutLength * 100 + 1e-9) / 100; } // arrondi au cm supérieur
 
+  // ---- ligne de couture : les deux méthodes en deux tableaux ----
+  // Corde : dans l'ordre de construction (chaque point dépend de deux points déjà tracés).
+  function cordeTable(steps, onCoupon, K1, K2, L, coinsTxt) {
+    let h = `<h3>Méthode corde — dans cet ordre</h3><table class="steps-x${steps.length > 16 ? ' long' : ''}"><tr><th>Point</th><th>Méthode corde (2 arcs)</th></tr>`;
+    h += `<tr><td>K1, K2</td><td>${coinsTxt}</td></tr>`;
+    steps.forEach(st => {
+      if (st.kind === 'base') {
+        const A = onCoupon(st.a), B = onCoupon(st.b);
+        h += `<tr><td><b>${st.a.label}</b></td><td><b>${mm(d2(K1, A))}</b> de K1 · <b>${mm(d2(K2, A))}</b> de K2 <span class="muted">(dans la toile)</span></td></tr>`;
+        h += `<tr><td><b>${st.b.label}</b></td><td><b>${mm(d2(K1, B))}</b> de K1 · <b>${mm(d2(K2, B))}</b> de K2 <span class="muted">· contrôle ${st.a.label}–${st.b.label} = ${mm(st.len)}</span></td></tr>`;
+      } else if (st.kind === 'point') {
+        const side = st.opp ? 'opposé à ' + st.opp.label : (st.sideText || '').replace('du côté ', '');
+        h += `<tr><td><b>${st.p.label}</b></td><td><b>${mm(st.from[0][1])}</b> de ${st.from[0][0].label} · <b>${mm(st.from[1][1])}</b> de ${st.from[1][0].label} <span class="muted">→ ${side}</span></td></tr>`;
+      } else h += `<tr class="muted"><td>△#${st.tri}</td><td>déjà tracé — contrôle ${st.a.label}–${st.b.label} = ${mm(d2(st.a, st.b))}</td></tr>`;
+    });
+    return h + `</table>`;
+  }
+  // Équerre : TOUS les points triés par X croissant (abscisse le long du bord de référence) : on pose le mètre
+  // une fois, on marque tous les X d'un coup en avançant, puis on monte les Y.
+  function equerreRows(steps, onCoupon) {
+    const pts = [];
+    steps.forEach(st => { if (st.kind === 'base') { pts.push(st.a, st.b); } else if (st.kind === 'point') pts.push(st.p); });
+    return pts.map(p => ({ label: p.label, x: onCoupon(p).x, y: onCoupon(p).y })).sort((a, b) => a.x - b.x || a.y - b.y || String(a.label).localeCompare(String(b.label), 'fr', { numeric: true }));
+  }
+  function equerreTable(steps, onCoupon, refTxt) {
+    const rows = equerreRows(steps, onCoupon);
+    let h = `<h3>Méthode équerre — tous les X d'un coup, de gauche à droite</h3>` +
+      `<div class="tip"><b>Passe 1</b> : mètre posé le long de ${refTxt} depuis K1 (X = 0), marquer d'un trait chaque X, dans l'ordre du tableau, sans déplacer le mètre. ` +
+      `<b>Passe 2</b> : à chaque trait, mesurer <b>Y</b> perpendiculairement avec l'équerre et marquer le point.</div>`;
+    h += `<table class="steps-x${rows.length > 16 ? ' long' : ''}"><tr><th>N°</th><th>Point</th><th>X (mm, le long de ${refTxt})</th><th>Y (mm, perpendiculaire)</th></tr>`;
+    rows.forEach((r, i) => { h += `<tr><td class="muted">${i + 1}</td><td><b>${r.label}</b></td><td><b>${mm(r.x)}</b></td><td><b>${mm(r.y)}</b></td></tr>`; });
+    return h + `</table>`;
+  }
+
   function piecePage(sheet, meta, group) {
     const steps = triangulationSteps(sheet);
     const ctrl = controlMeasures(sheet);
@@ -190,21 +224,10 @@
     const XY = p => { const q = onCoupon(p); return `X <b>${mm(q.x)}</b> · Y <b>${mm(q.y)}</b>`; };
     h += `<h2>2. Tracer la ligne de couture — deux méthodes croisées</h2>`;
     h += `<div class="tip"><b>Corde</b> : corde fixée sur un point, tendue à la longueur indiquée → arc ; même chose depuis le second point ; le point est au croisement des deux arcs, du côté indiqué. ` +
-      `<b>Équerre</b> : mesurer <b>X</b> le long de la lisière depuis K1, puis <b>Y</b> perpendiculairement à la lisière. ` +
+      `<b>Équerre</b> : <b>tous les X d'un coup</b> avec le mètre posé le long de la lisière depuis K1 (tableau « Équerre », points triés par X croissant), puis <b>Y</b> perpendiculairement à chaque trait. ` +
       `Faire les deux : les deux marques doivent tomber au même endroit (écart ≤ 5 mm). Sinon, voir « En cas d'écart ».</div>`;
-    h += `<table class="steps-x${steps.length > 16 ? ' long' : ''}"><tr><th>Point</th><th>Méthode corde (2 arcs)</th><th>Méthode équerre (depuis K1)</th></tr>`;
-    h += `<tr><td>K1, K2</td><td colspan="2">Les deux coins du coupon le long de la lisière du bas : K1 à gauche, K2 à droite, à ${mm(L)} mm. K1 est l'origine (X = 0, Y = 0).</td></tr>`;
-    steps.forEach(st => {
-      if (st.kind === 'base') {
-        const A = onCoupon(st.a), B = onCoupon(st.b);
-        h += `<tr><td><b>${st.a.label}</b></td><td><b>${mm(d2(K1, A))}</b> de K1 · <b>${mm(d2(K2, A))}</b> de K2 <span class="muted">(dans la toile)</span></td><td>${XY(st.a)}</td></tr>`;
-        h += `<tr><td><b>${st.b.label}</b></td><td><b>${mm(d2(K1, B))}</b> de K1 · <b>${mm(d2(K2, B))}</b> de K2 <span class="muted">· contrôle ${st.a.label}–${st.b.label} = ${mm(st.len)}</span></td><td>${XY(st.b)}</td></tr>`;
-      } else if (st.kind === 'point') {
-        const side = st.opp ? 'opposé à ' + st.opp.label : (st.sideText || '').replace('du côté ', '');
-        h += `<tr><td><b>${st.p.label}</b></td><td><b>${mm(st.from[0][1])}</b> de ${st.from[0][0].label} · <b>${mm(st.from[1][1])}</b> de ${st.from[1][0].label} <span class="muted">→ ${side}</span></td><td>${XY(st.p)}</td></tr>`;
-      } else h += `<tr class="muted"><td>△#${st.tri}</td><td colspan="2">déjà tracé — contrôle ${st.a.label}–${st.b.label} = ${mm(d2(st.a, st.b))}</td></tr>`;
-    });
-    h += `</table>`;
+    h += cordeTable(steps, onCoupon, K1, K2, L, "Les deux coins du coupon le long de la lisière du bas : K1 à gauche, K2 à droite, à " + mm(L) + " mm. K1 est l'origine (X = 0, Y = 0).");
+    h += equerreTable(steps, onCoupon, 'la lisière');
 
     h += `<div class="cols"><div>`;
     h += `<h3>En cas d'écart entre les deux marques</h3><div class="tip">` +
@@ -338,7 +361,7 @@
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
   }
 
-  const Export = { couponLength, tracingDocument, triangulationSteps, controlMeasures, pieceSvg, CSS };
+  const Export = { couponLength, tracingDocument, triangulationSteps, controlMeasures, pieceSvg, cordeTable, equerreTable, equerreRows, CSS };
   if (typeof module !== 'undefined' && module.exports) module.exports = Export;
   else global.CoverExport = Export;
 })(typeof window !== 'undefined' ? window : globalThis);

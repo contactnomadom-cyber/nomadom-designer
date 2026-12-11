@@ -93,6 +93,12 @@ const meta = { title: 'Fiches', dome: '3V Kruschke 7/12', structure: 'nœud à n
 const pt = PN.make(1, pair, 0.02); pt.qty = 3; pt.copies = pl;
 const html = PF.document([pt], dome, deps, meta);
 check(html.includes('Panneau #1') && html.includes('Méthode corde') && html.includes('Où va chaque exemplaire') && html.includes('K1') && html.includes('<svg') && html.includes('Contrôle des angles'), 'document : page de traçage complète (coupon, corde + équerre, contrôles, exemplaires)');
+// équerre : tous les points triés par X croissant (le mètre posé une fois), corde dans l'ordre de construction
+const eq = html.slice(html.indexOf("Méthode équerre — tous les X d'un coup")), eqRows = [...eq.slice(0, eq.indexOf('</table>')).matchAll(/<tr><td class="muted">(\d+)<\/td><td><b>([^<]+)<\/b><\/td><td><b>(-?\d+)<\/b><\/td><td><b>(-?\d+)<\/b><\/td><\/tr>/g)].map(m => ({ n: +m[1], p: m[2], x: +m[3], y: +m[4] }));
+check(eqRows.length >= 3 && eqRows.every((r, i) => r.n === i + 1 && (i === 0 || r.x >= eqRows[i - 1].x)), 'fiche : tableau équerre trié par X croissant (' + eqRows.length + ' points, X = ' + eqRows.map(r => r.x).join(' ≤ ') + ')');
+check(eqRows.length === new Set(eqRows.map(r => r.p)).size && html.includes('Méthode corde — dans cet ordre') && html.includes('Passe 1') && html.includes('Passe 2'), 'fiche : chaque point une seule fois dans l\'équerre ; corde séparée, dans l\'ordre de construction ; passes 1 et 2 expliquées');
+const unsorted = deps.Export.equerreRows([{ kind: 'base', a: { label: 'P1', x: 300, y: 0 }, b: { label: 'P2', x: 100, y: 5 } }, { kind: 'point', p: { label: 'P3', x: 200, y: 40 } }, { kind: 'point', p: { label: 'P4', x: 100, y: 2 } }], q => q);
+check(unsorted.map(r => r.label).join() === 'P4,P2,P3,P1', 'equerreRows : tri par X puis par Y (P4,P2,P3,P1) : ' + unsorted.map(r => r.label).join());
 check(html.includes('soit <b>') && html.includes('de rouleau'), 'toile : longueur de coupon pour tous les exemplaires');
 const pp = PN.make(2, pair, 0.02); pp.material = 'pvc'; pp.copies = [pair];
 const htmlP = PF.document([pp], dome, deps, meta);

@@ -247,6 +247,7 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 
 ## 13. Fiches de traçage : points dans l'ordre de l'axe X — 🛠 fait (0.9.32, 10/12/2026)
 - Demande de Nathan (10/12/2026) : les points des fiches se suivent par rapport à l'axe X (modification déjà demandée une fois, introuvable dans l'historique Git : probablement perdue avant le dépôt). Décidé ✅ : étapes de traçage de gauche à droite, panneaux et pièces de toile.
+- Précision de Nathan (11/12/2026) ✅ : dans « Tracer la ligne de couture », la **méthode équerre** liste tous les points triés par X (abscisse) pour marquer tous les X d'un coup avec le mètre, puis les Y — fait en 0.9.37 (tableau équerre séparé du tableau corde).
 - Question ouverte ❓ : renuméroter aussi les repères P1, P2… par X (aujourd'hui : le contour d'abord, puis l'intérieur) ?
 
 ## 14. Panneaux : essayer un gabarit sur un rouleau (laize, lisière, marge) — 🛠 fait (0.9.34, 10/12/2026)

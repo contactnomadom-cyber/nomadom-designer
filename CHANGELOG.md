@@ -7,6 +7,11 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.37 — 11/12/2026 (fiches de traçage : méthode équerre triée par X)
+- **Tracer la ligne de couture, méthode équerre** : un tableau à part, avec **tous les points triés de gauche à droite (X croissant)**. Passe 1 : le mètre posé une fois le long du bord de référence, on marque tous les X à la suite ; passe 2 : à chaque trait, on mesure Y. Valable pour les fiches de pièces et les fiches de panneaux.
+- **Méthode corde** : tableau séparé, toujours dans l'ordre de construction (rien ne change pour elle).
+- Tests : tri vérifié sur les fiches réelles (Node `panneaux`, navigateur `t_equerre_x`).
+
 ## 0.9.36 — 11/12/2026 (sens du tuilage par étage, mission NOMAD-2026-0XX)
 - **Nouveau réglage « Sens du tuilage »** dans Cover+ (une case par étage : Sommet, Étage 1, 2…). Case cochée = on inverse, pour cet étage, quel côté est **bleu (A, recouvrant)** et lequel est **orange (B, recouvert)** sur ses **coutures montantes** et sa **fermeture**. Non coché = règle d'origine (sortie identique à avant).
 - **La couture entre deux étages reste imposée** : le haut recouvre le bas (écoulement des eaux). L'ourlet (H) n'est pas touché.
