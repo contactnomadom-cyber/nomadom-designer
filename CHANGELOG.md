@@ -7,6 +7,11 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.35 — 11/12/2026 (vue aplatie : le menu « Type d'ouverture » ne disparaît plus sans explication)
+- Avec une découpe qui permet la pelure d'orange, le menu **reste affiché même si le type choisi se recouvre à plat** : on peut en essayer un autre (avant, il disparaissait avec la pelure).
+- Avec « Moins de morceaux » ou « Moins de toile », la vue aplatie explique que le choix du type d'ouverture n'existe qu'avec « Moins de gabarits », « Triangle par triangle » ou « Gabarits alignés sur les axes ».
+- Contrôles : `t_panneaux` (2 vérifications de plus).
+
 ## 0.9.34 — 10/12/2026 (« Créer panneau » : test de laize et de marges sur un rouleau)
 - **Nouveau bouton « 📏 Tester laize / marges »** sur chaque panneau : on indique le rouleau (nom libre : « PVC cristal 1400 », « toile bleue »…), sa **laize**, la **lisière par côté** et la **marge de couture**. L'appli dit tout de suite si le gabarit rentre (✅ / ⛔ avec le reste ou le dépassement en mm), donne la **laize minimale**, la **marge maximale possible** dans cette laize et un **tableau marge → largeur de coupe → laize minimale** (0 à 50 mm).
 - C'est un essai indépendant : les réglages de Cover+ ne bougent pas. « Appliquer cette marge au panneau » reprend la marge essayée pour la fiche de traçage. Les essais sont gardés dans le projet enregistré.

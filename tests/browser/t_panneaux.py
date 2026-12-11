@@ -71,6 +71,11 @@ with sync_playwright() as p:
     pg.click('[data-pn-lzapply="1"]'); pg.wait_for_timeout(300)
     check(pg.input_value('[data-pn-margin="1"]') == '45' and mg0 != '45', 'Appliquer : la marge de coupe du panneau passe à 45 mm')
     check(pg.input_value('#paramFabricW') != '1400', 'le test ne change pas la laize de Cover+')
+    # ----- vue aplatie : le choix du type d'ouverture est expliqué quand il n'existe pas
+    pg.select_option('#paramCutStrategy', 'pieces'); pg.click('#btnFlat'); pg.wait_for_timeout(1500)
+    check('Type d\'ouverture' in pg.inner_text('#panelsReadout') and not pg.is_visible('#peelTypeBox'), 'découpe « Moins de morceaux » : explication du menu « Type d\'ouverture »')
+    pg.select_option('#paramCutStrategy', 'gabarits'); pg.click('#btnFlat'); pg.wait_for_timeout(1800)
+    check(pg.is_visible('#peelTypeBox'), 'découpe « Moins de gabarits » : menu « Type d\'ouverture » visible')
     pg.click('#modeTriangle'); pg.wait_for_timeout(300)
     pg.click('[data-pn-del="1"]'); pg.wait_for_timeout(200)
     check(pg.evaluate("getComputedStyle(document.getElementById('pnList')).display") == 'none', 'supprimer le panneau vide la liste')

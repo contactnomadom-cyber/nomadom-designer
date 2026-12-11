@@ -470,9 +470,10 @@
       document.getElementById('peelTypeBox').style.display = peel ? '' : 'none';
       let peelOk = peel;
       if (peel) { syncPeelMenu(); const L = buildPeelLayout(); if (L.overlap > 0.001) peelOk = false; }
-      document.getElementById('peelTypeBox').style.display = peelOk ? '' : 'none';
+      // le menu reste visible tant que la découpe permet la pelure : si le type choisi se recouvre, on peut en essayer un autre
+      document.getElementById('peelTypeBox').style.display = peel ? '' : 'none';
       if (peelOk) { render2DPeel(); if (env.panelShapes && env.panelShapes().length) document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="margin-bottom:6px">Les gabarits de panneaux ne sont pas encore montrés dans la pelure d\'orange : choisir la découpe « Moins de morceaux » pour les voir dans la vue aplatie.</div>'); }
-      else { render2DFlatRows(); if (peel) document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="color:#b23a2f;margin-bottom:6px">Pour ce dôme, la pelure d\'orange se recouvrirait à plat (étages trop refermés sous l\'équateur) : affichage par rangée.</div>'); }
+      else { render2DFlatRows(); if (peel) document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="color:#b23a2f;margin-bottom:6px">Pour ce dôme, la pelure d\'orange se recouvrirait à plat (étages trop refermés sous l\'équateur) : affichage par rangée. <b>Essaie un autre « Type d\'ouverture »</b> (menu en haut à gauche de la vue).</div>'); else document.getElementById('panelsReadout').insertAdjacentHTML('afterbegin', '<div class="ds-warn" style="margin-bottom:6px">Le choix du « Type d\'ouverture » (pelure d\'orange) n\'existe qu\'avec la découpe <b>Moins de gabarits</b>, <b>Triangle par triangle</b> ou <b>Gabarits alignés sur les axes</b> (menu « Découpe des étages »). Découpe actuelle : affichage par rangée.</div>'); }
     }
 
     return {
