@@ -40,6 +40,7 @@
         }
         if (s.app.floor !== undefined && s.app.floor !== null && !isObj(s.app.floor)) errors.push('plancher illisible');
         if (isObj(o) && isObj(o.doors) && !Object.keys(o.doors).every(k => isObj(o.doors[k]) && ['width', 'height', 'offset', 'setback'].every(f => typeof o.doors[k][f] === 'number' && isFinite(o.doors[k][f])))) errors.push('portes illisibles');
+        if (s.app.flip !== undefined && !(Array.isArray(s.app.flip) && s.app.flip.length <= 40 && s.app.flip.every(l => Number.isInteger(l) && l >= 0 && l < 100))) errors.push('sens du tuilage illisible');
         if (s.app.panels !== undefined && (!Array.isArray(s.app.panels) || s.app.panels.length > 200)) errors.push('panneaux illisibles');
       }
     }
@@ -56,6 +57,7 @@
     const nOp = a.openings && a.openings.labels ? a.openings.labels.length : 0, nDoor = a.openings && a.openings.doors ? Object.keys(a.openings.doors).length : 0;
     if (nOp || nDoor) L.push('Ouvertures : ' + nOp + ' montant(s) retiré(s)' + (nDoor ? ', ' + nDoor + ' porte(s)' : ''));
     if (a.floor) L.push('Plancher et soubassement : réglé');
+    if (a.flip && a.flip.length) L.push('Sens du tuilage inversé : ' + a.flip.map(l => l === 0 ? 'sommet' : 'étage ' + l).join(', '));
     if (a.panels && a.panels.length) L.push('Panneaux : ' + a.panels.length + ' (' + a.panels.reduce((t, p) => t + (p.qty || 1), 0) + ' exemplaire(s))');
     if (s && s.design && Array.isArray(s.design.items)) L.push('Design : ' + s.design.items.length + ' élément(s) d\'aménagement');
     if (s && s.design && s.modelsSkipped) L.push('⚠ modèles 3D importés non gardés (trop lourds) : à réimporter');

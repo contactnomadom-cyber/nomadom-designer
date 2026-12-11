@@ -7,6 +7,13 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.36 — 11/12/2026 (sens du tuilage par étage, mission NOMAD-2026-0XX)
+- **Nouveau réglage « Sens du tuilage »** dans Cover+ (une case par étage : Sommet, Étage 1, 2…). Case cochée = on inverse, pour cet étage, quel côté est **bleu (A, recouvrant)** et lequel est **orange (B, recouvert)** sur ses **coutures montantes** et sa **fermeture**. Non coché = règle d'origine (sortie identique à avant).
+- **La couture entre deux étages reste imposée** : le haut recouvre le bas (écoulement des eaux). L'ourlet (H) n'est pas touché.
+- Les marges A/B, les fiches de traçage, la pelure d'orange (coupes ajoutées), les couleurs bleu/orange en 2D et en 3D suivent le réglage. Le plan de coupe et la tenue dans la laize sont recalculés. Le réglage est **enregistré dans le projet** (onglet Projet).
+- Non fait, en attente de décision de Nathan : séparer l'ourlet de la rangée du bas de ses marges A/B (case « Marges propres »).
+- Contrôles : `tuilage_sens` (40 vérifications : non-régression, un seul étage change, seules les coutures montantes/fermetures, A face à B, plat, laize, écoulement), `t_tuilage_sens` (case, effet, projet, retour exact).
+
 ## 0.9.35 — 11/12/2026 (vue aplatie : le menu « Type d'ouverture » ne disparaît plus sans explication)
 - Avec une découpe qui permet la pelure d'orange, le menu **reste affiché même si le type choisi se recouvre à plat** : on peut en essayer un autre (avant, il disparaissait avec la pelure).
 - Avec « Moins de morceaux » ou « Moins de toile », la vue aplatie explique que le choix du type d'ouverture n'existe qu'avec « Moins de gabarits », « Triangle par triangle » ou « Gabarits alignés sur les axes ».

@@ -144,6 +144,7 @@
     if (infoVisible()) renderInfo();
     if (window.CoverDesign) window.CoverDesign.domeChanged();
     $id('headDome').textContent = domeLabel();
+    renderFlipBox();
     renderStatus();
     if ($id('viewBase').style.display !== 'none') renderBase();
     updateSelectionReadout();
@@ -800,6 +801,24 @@
   let gabGroups = [];         // gabarits : [{ id:'G1', members:[{sheet, mirrored}], ref }]
   let view2d = { zoom: 1, panX: 0, panY: 0 };   // zoom/déplacement de la vue détaillée
 
+  // Sens du tuilage par étage : niveaux (0 = sommet) dont les coutures montantes et fermetures sont inversées (A ↔ B)
+  let flipLevels = [], flipLevelsList = null;
+  function newEtages(){ const t = makeEtages(ds.dome); t.setTuilageFlip(flipLevels); return t; }
+  function renderFlipBox(){
+    const box = document.getElementById('tuilageFlipBox'); if (!box || !ds.dome) return;
+    if (!flipLevelsList || flipLevelsList.gen !== ds.gen) flipLevelsList = { gen: ds.gen, list: makeEtages(ds.dome).levels() };
+    const lv = flipLevelsList.list; flipLevels = flipLevels.filter(l => lv.includes(l));
+    box.innerHTML = lv.map(l => '<label style="flex-direction:row;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-flip="' + l + '"' + (flipLevels.includes(l) ? ' checked' : '') + '> ' + (l === 0 ? 'Sommet' : 'Étage ' + l) + '</label>').join('');
+  }
+  function setFlipLevels(arr){
+    flipLevels = [...new Set(arr)].filter(Number.isInteger).sort((a, b) => a - b);
+    etagesCache = null; nestCache = null; compareState = null; views.resetPeel();
+    renderFlipBox(); render(); render2D(); if (infoVisible()) renderInfo();
+  }
+  document.getElementById('tuilageFlipBox').addEventListener('change', e => {
+    const l = e.target && e.target.dataset && e.target.dataset.flip; if (l === undefined) return;
+    setFlipLevels(e.target.checked ? flipLevels.concat([+l]) : flipLevels.filter(x => x !== +l));
+  });
   let optimState = null;      // recherche « moins de toile » : { key, tool, result, progress, text }
   // Clé de découpe : identité complète du dôme (base, fréquence, méthode, symétrie, coupe, base alignée,
   // diamètre, structure) + numéro de génération (change à chaque recalcul) + paramètres de toile.
@@ -807,10 +826,10 @@
   function readCutParams(){
     ds.cut = { strategy: document.getElementById('paramCutStrategy').value, baseRow: document.getElementById('paramBaseRow').value };
   }
-  function cutKey(){ seamWeight(); return DomeState.key(ds); }
+  function cutKey(){ seamWeight(); return DomeState.key(ds) + (flipLevels.length ? '|sens' + flipLevels.join(',') : ''); }
   function seamWeight(){ return (ds.seamWeight = DomeState.seamWeightFromInput(document.getElementById('paramSeamWeight').value)); }
   function startOptim(){
-    const key = cutKey(), tool = makeEtages(ds.dome), myDome = ds.dome;
+    const key = cutKey(), tool = newEtages(), myDome = ds.dome;
     optimState = { key, tool, result: null, progress: 0, text: 'Démarrage…' };
     const st = optimState;
     Optim.optimizeFabric(tool, ds.fabric.usable, ds.fabric.seam, ds.fabric.overlapTol, seamWeight(), (f, t) => {
@@ -850,7 +869,7 @@
       etagesTool = optimState.tool;
       res = optimState.result;
     } else {
-      etagesTool = makeEtages(ds.dome);
+      etagesTool = newEtages();
       res = Toile.planFabric(etagesTool, ds.fabric.usable, ds.fabric.seam, ds.fabric.overlapTol,
         { strategy, base: ds.cut.baseRow });
     }
@@ -2031,7 +2050,7 @@
         while (!os.result) { await new Promise(r => setTimeout(r, 150)); if (compareState !== st || optimState !== os) return; renderInfo(); }
         tool = os.tool; res = os.result;
       } else {
-        tool = makeEtages(ds.dome);
+        tool = newEtages();
         res = Toile.planFabric(tool, ds.fabric.usable, ds.fabric.seam, ds.fabric.overlapTol, { strategy: sg.id, base: ds.cut.baseRow });
       }
       st.rows.set(sg.id, measurePlan(tool, res));
@@ -2138,7 +2157,7 @@
     const fields = {};
     Projets.BASE_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.type === 'checkbox' ? el.checked : String(el.value); });
     const o = ds.openings;
-    return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
+    return { fields, tuilage: tuilageOn, app: { flip: flipLevels.slice(), openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
       floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
       panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
         copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null })) } };
@@ -2159,6 +2178,7 @@
     Projets.BASE_FIELDS.filter(id => !done.has(id)).forEach(id => { if (id !== 'paramSeamType') setF(id); });
     setF('paramSeamType'); setF('paramSeamA'); setF('paramSeamB');   // le type de couture impose A/B : on remet les valeurs enregistrées après
     const a = snap.app || {}, o = a.openings;
+    flipLevels = Array.isArray(a.flip) ? a.flip.filter(Number.isInteger) : [];
     regenerate();
     if (o) { ds.openings.labels = o.labels.map(p => p.slice().sort()); ds.openings.doors = JSON.parse(JSON.stringify(o.doors || {})); }
     ds.floor = a.floor ? JSON.parse(JSON.stringify(a.floor)) : null;
@@ -2179,7 +2199,7 @@
   }
   window.CoverApp = { dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
-    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
+    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp, sheetSides: n => { if (!ensureEtages()) return null; const sh = sheetOf(n); return sh ? sh.edges.map(e => e.kind + ':' + e.side) : null; } };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante
   Object.keys(CoverInfo.HELP_FOR).forEach(id => {
     const input = document.getElementById(id);

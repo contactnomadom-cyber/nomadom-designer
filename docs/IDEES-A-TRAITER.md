@@ -257,6 +257,11 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   2. Tester plusieurs panneaux ensemble sur un même rouleau (placement côte à côte, longueur de rouleau) ?
   3. Marges différentes selon les côtés (couture d'un côté, soudure de l'autre) ?
 
+## 15. Sens du tuilage par étage (fiche NOMAD-2026-0XX) — 🛠 fait (0.9.36, 11/12/2026), reste un point à trancher
+- Décidé ✅ (Nathan, 11/12/2026) : réglage **par étage** ; la couture entre deux étages reste imposée (le haut recouvre le bas) ; le réglage ne touche que les coutures montantes et les fermetures ; enregistré avec le projet.
+- À trancher ❓ : le couplage « Rangée du bas — Marges propres » (change A, B et ourlet des morceaux du bas sur tous leurs bords) prête à confusion. Séparer le réglage de l'ourlet de celui des marges A/B ? Proposition : deux cases distinctes (« Ourlet propre » / « Marges A/B propres »). Rien codé en attendant ta décision.
+- Numéro de la fiche : à confirmer (suite de NOMAD-2026-009) ; NOMAD-2026-012 est déjà pris par l'onglet Projet.
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

@@ -307,7 +307,7 @@
 <body>
 
 <header>
-  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.35 du 11/12/2026">BETA</span></h1>
+  <h1>NOMAD'OM <span style="font-weight:400;opacity:.75">DESIGNER</span> <span class="beta-badge" title="Version bêta 0.9.36 du 11/12/2026">BETA</span></h1>
   <nav class="tabs">
     <button id="tabBase">Base</button>
     <button id="tabCover" class="active">Cover+</button>
@@ -484,6 +484,12 @@
     <span class="seam-note" id="seamNote"></span>
   </div>
 
+  <div class="toolbar" id="tuilageFlipBar">
+    <span class="group-title" title="Réglage par étage. La couture ENTRE deux étages reste imposée : le haut recouvre le bas (écoulement des eaux).">Sens du tuilage</span>
+    <span id="tuilageFlipBox" style="display:flex;flex-wrap:wrap;align-items:center"></span>
+    <span class="seam-note">Case cochée = on inverse, pour cet étage, quel côté est bleu (A, recouvrant) et lequel est orange (B, recouvert) sur ses <b>coutures montantes</b> et sa <b>fermeture</b>. Non coché = règle d'origine.</span>
+  </div>
+
   <div class="toolbar">
     <span class="group-title">Rangée du bas</span>
     <label style="flex-direction:row;align-items:center;gap:5px" title="Les morceaux qui portent l'ourlet (bord du dôme) prennent ces marges sur tous leurs bords — utile quand ils ne tiennent pas dans la laize">
@@ -603,7 +609,7 @@
 </main>
 
 <footer>
-  Nomad'Om Designer Beta · version bêta 0.9.35 du 11/12/2026 · Bibliothèque de couture (fiches de coutures, patrons sur fond millimétré) · Mode tuilage · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
+  Nomad'Om Designer Beta · version bêta 0.9.36 du 11/12/2026 · Bibliothèque de couture (fiches de coutures, patrons sur fond millimétré) · Mode tuilage · étanchéité avant tout · Quadrisphère · moteur géométrique porté d'ACIDOME CALC 221027 et validé contre lui (571 combinaisons identiques)
 </footer>
 <script id="threekit-src">{{MODULE:threekit-src}}</script>
 <script id="dome-engine-src">{{MODULE:dome-engine-src}}</script>

@@ -84,8 +84,10 @@
           const k = ek(t.pointIds[u], t.pointIds[v]);
           if (cnt.get(k) > 1) return;
           let side = sideOf.get(k), cut = false;
-          if (cutAfter.get('start' + pi) === k) { side = 'A'; cut = true; }
-          else if (cutAfter.get('end' + pi) === k) { side = 'B'; cut = true; }
+          // la coupe ajoutée suit le sens du tuilage de l'étage (réglage inversé : A ↔ B)
+          const sw = x => bp.sh.tuilageFlipped ? (x === 'A' ? 'B' : 'A') : x;
+          if (cutAfter.get('start' + pi) === k) { side = sw('A'); cut = true; }
+          else if (cutAfter.get('end' + pi) === k) { side = sw('B'); cut = true; }
           if (!side) return; // pli intérieur d'un autre morceau : pas un bord
           edges.push({ A: t.pts[u], B: t.pts[v], side, cut, ids: [t.pointIds[u], t.pointIds[v]] });
         });

@@ -4,6 +4,11 @@
 // telle quelle dans acidome-cover-plus.html)
 // ---------------------------------------------------------
 function makeEtages(dome){
+  // sens du tuilage par étage (NOMAD-2026-0XX) : niveaux dont les coutures montantes et les fermetures
+  // sont inversées (A ↔ B). Vide = règle d'origine. La couture ENTRE deux étages n'est jamais inversée.
+  let flip = new Set();
+  const setTuilageFlip = levels => { flip = new Set((levels || []).filter(l => Number.isInteger(l))); };
+  const swapAB = (side, inv) => inv ? (side === 'A' ? 'B' : side === 'B' ? 'A' : side) : side;
   const dist3 = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
 
   // 1) anneaux de nœuds : distance (en arêtes) depuis le sommet du dôme
@@ -474,13 +479,13 @@ function makeEtages(dome){
         const op = pof.get(adj.neighbor);
         if (op === pc) {
           type = 'fermeture : se recoud sur l\'autre extrémité de la bande'; kind = 'fermeture';
-          side = face === first ? 'A' : 'B';
+          side = swapAB(face === first ? 'A' : 'B', flip.has(planRes[pc.bandIndex].level));
         } else {
           other = op.name;
           const sameBand = op.bandIndex === pc.bandIndex, lvA = planRes[pc.bandIndex].level, lvB = planRes[op.bandIndex].level;
           const sameLevel = !sameBand && lvA === lvB; // deux chaînes d'un même étage (Triad / Cross)
           type = (sameBand || sameLevel ? 'coupe montante' : 'couture d\'étage') + ' ↔ ' + op.name; kind = sameBand || sameLevel ? 'montante' : 'etage';
-          if (sameLevel) side = pc.bandIndex < op.bandIndex ? 'A' : 'B';
+          if (sameLevel) side = swapAB(pc.bandIndex < op.bandIndex ? 'A' : 'B', flip.has(lvA));
           else if (!sameBand) side = lvA < lvB ? 'A' : 'B';
           else {
             const oFirst = op.chain[0], oLast = op.chain[op.chain.length - 1];
@@ -489,6 +494,7 @@ function makeEtages(dome){
             else if (isStart && !isEnd) side = 'A';
             else if (!planRes[pc.bandIndex].band.closed) side = op.pieceIndex > pc.pieceIndex ? 'B' : 'A'; // chaîne ouverte : pas de bouclage
             else { const nP = planRes[pc.bandIndex].pieces.length; side = op.pieceIndex === (pc.pieceIndex + 1) % nP ? 'B' : 'A'; }
+            side = swapAB(side, flip.has(lvA));
           }
         }
       }
@@ -535,7 +541,7 @@ function makeEtages(dome){
       !dome.lines.some(l => l.selvage && l.pointIds.includes(id)));
 
     return {
-      name: pc.name, chain: pc.chain, closedRing: pc.closedRing,
+      name: pc.name, chain: pc.chain, closedRing: pc.closedRing, tuilageFlipped: flip.has(planRes[pc.bandIndex].level),
       triangles, points, edges, folds,
       width: widthY, length: lengthX, area, bboxArea: widthY * lengthX,
       check: { maxLengthError: maxErr, interiorNodes: interiorNodes.length, overlap: pc.overlap,
@@ -543,7 +549,9 @@ function makeEtages(dome){
     };
   }
 
+  // étages du dôme (0 = sommet) pour le réglage du sens du tuilage
+  const levels = () => buildBands().map(b => b.level);
   return { vertexRings, buildBands, unfoldChain, minWidth, pieceInfo, splitBand, plan,
-           pieceOfFace, seamStats, nodeLabels, pieceSheet };
+           pieceOfFace, seamStats, nodeLabels, pieceSheet, setTuilageFlip, levels };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeEtages;
