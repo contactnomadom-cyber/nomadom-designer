@@ -1614,7 +1614,7 @@
   $id('paramDiameter').addEventListener('change', regenerate);
   document.getElementById('modeTriangle').addEventListener('click', function(){ setMode('triangle'); render(); render2D(); });
   document.getElementById('btnDevelop').addEventListener('click', function(){
-    if (selection.size === 0) return;
+    if (selection.size === 0) { document.getElementById('selectionReadout').innerHTML = '<span class="muted">⚠ Rien à développer : cliquez d\'abord des triangles connectés sur le dôme, puis « Développer ».</span>'; return; }
     setMode('group'); render(); render2D();
   });
   // ----- « Créer panneau » : mode de sélection de triangles, puis bouton « Gabarit » -----
@@ -1642,8 +1642,7 @@
 
   document.getElementById('btnDevelopEtages').addEventListener('click', function(){
     readFabricParams();
-    etagesCache = null;
-    selection.clear(); updateSelectionReadout();
+    etagesCache = null; // la sélection de triangles est conservée : « Développer » reste possible au retour
     setMode('etages'); selectPiece(null);
   });
 
