@@ -251,7 +251,7 @@
         });
       });
       const nP = allPieces().length;
-      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts' + (L.pg.length ? ' + ' + L.pg.length + ' panneau' + (L.pg.length > 1 ? 'x' : '') : '');
+      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts' + (L.pg.length ? ' + ' + L.pg.length + ' gabarit' + (L.pg.length > 1 ? 's' : '') : '');
       const hint = document.getElementById('hint2d');
       hint.textContent = 'Morceaux exacts (sans vague) de la découpe choisie, sommet en haut · cotes nettes en mm, de nœud à nœud · molette = zoom (plus de détails en zoomant) · glisser = déplacer · double-clic = recadrer · clic sur un morceau = sa fiche';
       hint.style.color = '';

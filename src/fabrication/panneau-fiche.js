@@ -143,7 +143,7 @@
     const onCoupon = q => ({ x: q.x, y: q.y + sel }), K1 = { x: 0, y: 0 }, K2 = { x: L, y: 0 };
     const XY = q => { const c = onCoupon(q); return `X <b>${mm(c.x)}</b> · Y <b>${mm(c.y)}</b>`; };
     const matLabel = meta.materials[p.material].label;
-    let h = `<section class="page"><header><div><h1>Panneau #${p.id} <span class="times">× ${n}</span></h1>` +
+    let h = `<section class="page"><header><div><h1>Gabarit #${p.id} <span class="times">× ${n}</span></h1>` +
       `<div class="sub">${esc(matLabel)} · ${esc(meta.dome)} · ${esc(meta.structure)}</div></div>` +
       `<div class="kpi"><div>Coupe ${mm(sh.cutLength)} × ${mm(sh.cutWidth)} mm · ${sh.triangles.length} △</div><div>Surface nette ${(Math.round(sh.area * 100) / 100).toString().replace('.', ',')} m² · marge ${mm(sh.margin)} mm</div></div></header>`;
     if (sh.holes) h += `<div class="tip" style="color:#b23a2f"><b>⚠ Panneau percé ou pincé</b> : un trou intérieur ou un point de contact ne sont pas tracés ; seul le contour extérieur l'est.</div>`;

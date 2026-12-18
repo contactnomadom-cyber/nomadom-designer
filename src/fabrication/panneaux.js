@@ -135,15 +135,15 @@
       const copies = p.copies.map((c, k) => '<div class="pn-copy' + (selectedKey === p.id + ':' + k ? ' sel' : '') + '"><button type="button" data-pn-sel="' + p.id + ':' + k + '" title="Montrer cette copie sur le dôme (sélectionne ses triangles)">' + (k === 0 ? 'Modèle' : 'Copie ' + (k + 1)) + '</button> triangles ' + c.join(', ') + (c.mirrored ? ' <span title="Gabarit retourné (miroir) : tracer côté envers de la fiche">⇋ retournée</span>' : '') +
         (k > 0 ? ' <button type="button" data-pn-move="' + p.id + ':' + k + ':-1" title="Emplacement précédent">◀</button><button type="button" data-pn-move="' + p.id + ':' + k + ':1" title="Emplacement suivant">▶</button>' : '') + '</div>').join('');
       const miss = p.qty > p.copies.length ? '<div class="ds-warn">Seulement ' + p.copies.length + ' emplacement(s) identique(s) libre(s) sur ce dôme pour ' + p.qty + ' exemplaire(s) demandé(s).</div>' : '';
-      return '<div class="pn-card"><b>Panneau #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
-        ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce panneau">✕</button><div class="pn-row">' +
+      return '<div class="pn-card"><b>Gabarit #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
+        ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce gabarit">✕</button><div class="pn-row">' +
         '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
         '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label></div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
         '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
     }).join('');
-    const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des panneaux</button></div>' : '';
+    const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
     return rows + sum;
   }

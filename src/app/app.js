@@ -25,7 +25,7 @@
     if (pnShapeCache && pnShapeCache.sig === sig) return pnShapeCache.list;
     const list = panels.map(p => {
       const shape = Panneaux.gabarit(ds.dome, p.faceIndices, Unfold), M = Panneaux.MATERIALS[p.material];
-      return shape && { shape, rgb: M.rgb, label: 'Panneau #' + p.id + ' · ' + M.label + ' · ×' + p.qty, detail: Math.round(shape.w * 1000) + ' × ' + Math.round(shape.h * 1000) + ' mm hors tout · ' + p.faceIndices.length + ' △ · ' + (Math.round(Panneaux.area(ds.dome, p.faceIndices) * 100) / 100).toString().replace('.', ',') + ' m²' };
+      return shape && { shape, rgb: M.rgb, label: 'Gabarit #' + p.id + ' · ' + M.label + ' · ×' + p.qty, detail: Math.round(shape.w * 1000) + ' × ' + Math.round(shape.h * 1000) + ' mm hors tout · ' + p.faceIndices.length + ' △ · ' + (Math.round(Panneaux.area(ds.dome, p.faceIndices) * 100) / 100).toString().replace('.', ',') + ' m²' };
     }).filter(Boolean);
     pnShapeCache = { sig, list };
     return list;
@@ -700,7 +700,7 @@
     const overlaps = Unfold.detectOverlaps(result.placements, result.placedPts, ds.fabric.overlapTol);
 
     const pnP = pnOfSelection();
-    info.textContent = ids.length + ' triangles → panneau' + (pnP ? ' #' + pnP.id + ' · ' + Panneaux.MATERIALS[pnP.material].label + ' · ' + pnP.qty + ' exemplaire(s)' : '');
+    info.textContent = ids.length + ' triangles → gabarit' + (pnP ? ' #' + pnP.id + ' · ' + Panneaux.MATERIALS[pnP.material].label + ' · ' + pnP.qty + ' exemplaire(s)' : '');
     let hintMsg = 'Groupe déplié (' + result.placements.length + '/' + ids.length + ' faces placées)';
     if (result.unreached.length) hintMsg += ' — ⚠ non connecté au groupe : #' + result.unreached.join(', #');
     if (overlaps.length) hintMsg += ' — ⚠ chevauchement au-delà de la tolérance (' + (ds.fabric.overlapTol*1000).toFixed(0) + 'mm) : ' +
@@ -1808,13 +1808,13 @@
     const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
     if (!list.length) return;
     readFabricParams();
-    const meta = tracingMeta('Fiches de traçage — panneaux');
+    const meta = tracingMeta('Fiches de traçage — gabarits');
     meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS;
     const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
-    if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce panneau.</div>'; return; }
+    if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
     const w = window.open('', '_blank');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'fiches_panneaux.html'; document.body.appendChild(a); a.click(); a.remove(); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'fiches_gabarits.html'; document.body.appendChild(a); a.click(); a.remove(); }
   }
   function pnCands(p){
     if (!p.cands || p.cands.gen !== ds.gen) { p.cands = Panneaux.candidates(ds.dome, p.faceIndices); p.cands.gen = ds.gen; }
@@ -2172,7 +2172,7 @@
       const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
       panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
     });
-    if (lost) skipped.push('panneaux (' + lost + ')');
+    if (lost) skipped.push('gabarits (' + lost + ')');
     pnSel = panels.length ? panels[0].id + ':0' : null; updatePanelsReadout(); render(); render2D();
     return skipped;
   }
