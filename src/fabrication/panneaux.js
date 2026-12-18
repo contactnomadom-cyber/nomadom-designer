@@ -145,7 +145,7 @@
         '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
-    const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
+    const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²' + (ui && ui.metres ? ui.metres(k) : '')).join(' · ') + ' · statut 🟠</div>';
     return rows + sum;
   }
 

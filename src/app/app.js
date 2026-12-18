@@ -1886,7 +1886,16 @@
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml });
+    // mètres linéaires par matière : longueur du rouleau dédié (toile sur le rouleau principal : partagé avec les Étages)
+    const nrM = ensureNest();
+    const metres = m => {
+      if (!nrM) return '';
+      const ex = nrM.extra.filter(r => r.material === m);
+      if (ex.length) return ' · ' + ex.reduce((s, r) => s + r.nest.length, 0).toFixed(2).replace('.', ',') + ' m linéaires (rouleau dédié)';
+      if (m === 'toile' && nrM.placed.some(pl => pl.name.startsWith('G'))) return ' · ' + nrM.length.toFixed(2).replace('.', ',') + ' m linéaires (rouleau principal, avec les Étages)';
+      return '';
+    };
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml, metres });
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)

@@ -38,6 +38,8 @@ with sync_playwright() as p:
     pg.click('[data-pn-lzreset="1"]') if pg.query_selector('[data-pn-lzreset="1"]') else None; pg.wait_for_timeout(300)
     pg.select_option('[data-pn-mat="1"]', 'pvc'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
+    tot = ' '.join(pg.eval_on_selector_all('.muted', 'els => els.map(e => e.innerText)'))
+    check('m linéaires (rouleau dédié)' in tot, 'total : mètres linéaires du rouleau dédié affichés à côté des m²')
     check('Rouleau PVC cristal' in rt() and 'G1·1' in rt() and 'G1·1' not in rt().split('Rouleau PVC cristal')[0], 'matière PVC : le gabarit passe sur son rouleau PVC, pas sur le rouleau toile')
     pg.evaluate("document.querySelector('[data-pn-lzreset=\"1\"]') && document.querySelector('[data-pn-lzreset=\"1\"]').click()")
     pg.wait_for_timeout(300)
