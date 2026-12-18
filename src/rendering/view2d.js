@@ -77,7 +77,7 @@
           const minX = Math.min(...pl.poly.map(q => q.x)), maxX = Math.max(...pl.poly.map(q => q.x));
           if (maxX < x0 || minX > x0 + seg) return;
           const pc = pieceByName(pl.name);
-          const col = pieceColor(pc);
+          const col = pc ? pieceColor(pc) : [201, 180, 138];  // gabarit (pas un morceau des Étages) : couleur bois
           ctx2d.beginPath(); pl.poly.forEach((q, i) => { const v = S(q); if (i) ctx2d.lineTo(v.x, v.y); else ctx2d.moveTo(v.x, v.y); }); ctx2d.closePath();
           ctx2d.fillStyle = 'rgba(' + col.join(',') + ',0.55)'; ctx2d.fill();
           ctx2d.strokeStyle = '#1c1f22'; ctx2d.lineWidth = 1*dpr; ctx2d.stroke();
@@ -115,7 +115,7 @@
         h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(ds.fabric.selvage + pl.y) +
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
-      el.innerHTML = h + '</table>';
+      el.innerHTML = h + '</table>' + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus dans ce rouleau : laize différente ou ne tient pas. Rouleau séparé : à venir.</div>' : '');
       if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));
     }
 

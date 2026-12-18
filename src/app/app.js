@@ -1062,8 +1062,10 @@
     if (!nestCache) {
       const items = allPieces().map(pc => { const sh = sheetOf(pc.name);
         return { name: pc.name, poly: sh.cut, L: sh.cutLength, W: sh.cutWidth, area: sh.cutArea }; });
-      nestCache = Nesting.nest(items, ds.fabric.usable, { row: 0.01, tries: 8 });
-      nestCache.naive = items.reduce((a, i) => a + i.L, 0);
+      const gab = pnRollItems(), all = items.concat(gab.items);
+      nestCache = Nesting.nest(all, ds.fabric.usable, { row: 0.01, tries: 8 });
+      nestCache.naive = all.reduce((a, i) => a + i.L, 0);
+      nestCache.excludedGab = gab.excluded;
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
     }
     return nestCache;
@@ -1658,7 +1660,7 @@
     const r = canvas2d.getBoundingClientRect();
     const pt = { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
     const hit = views.rollHits().find(hh => pointInPoly(pt, hh.poly));
-    if (hit) { setMode('etages'); selectPiece(hit.name); }
+    if (hit && pieceByName(hit.name)) { setMode('etages'); selectPiece(hit.name); }
   });
 
   // ----- interactions de la vue 2D (mode Étages) -----
@@ -1674,7 +1676,7 @@
     const trT = e.target.closest('tr[data-type]');
     if (trT && mode2D === 'triangle') { const id = trT.getAttribute('data-type'); hlType = hlType === id ? null : id; render(); render2D(); return; }
     const tr = e.target.closest('[data-piece]');
-    if (tr && (mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat')) { if (mode2D !== 'etages') setMode('etages'); selectPiece(tr.getAttribute('data-piece')); }
+    if (tr && (mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat')) { if (mode2D !== 'etages') setMode('etages'); if (pieceByName(tr.getAttribute('data-piece'))) selectPiece(tr.getAttribute('data-piece')); }
   });
   let drag2d = null;
   canvas2d.addEventListener('mousedown', e => {
@@ -1709,7 +1711,7 @@
     const r = canvas2d.getBoundingClientRect();
     const pt = { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
     const hit = views.flatHits().find(hh => pointInPoly(pt, hh.poly));
-    if (hit) { setMode('etages'); selectPiece(hit.name); }
+    if (hit && pieceByName(hit.name)) { setMode('etages'); selectPiece(hit.name); }
   });
   canvas2d.addEventListener('dblclick', () => { if (panZoomActive()) { view2d = { zoom: 1, panX: 0, panY: 0 }; render2D(); } });
   canvas2d.addEventListener('click', e => {
@@ -1858,7 +1860,24 @@
     n.splitMsg = 'A reçu une bande du gabarit #' + p.id + ' : largeur ' + Math.round(nm.width) + ' mm (laize utile ' + Math.round(nU) + ' mm).';
     updatePanelsReadout(); render(); render2D();
   }
+  // Gabarits dans le plan de coupe (étape 5) : même laize que le rouleau, un élément par exemplaire.
+  // Une autre laize ne rentre pas dans ce rouleau : elle est signalée (rouleau séparé à venir).
+  function pnRollItems(){
+    const items = [], excluded = [], U = ds.fabric.usable, laizeG = Math.round(ds.fabric.laize * 1000);
+    panels.forEach(p => {
+      if (Math.round(pnLz(p).laize) !== laizeG) { excluded.push('#' + p.id); return; }
+      const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
+      if (!sh || sh.cutWidth > U + 1e-6) { excluded.push('#' + p.id); return; }
+      const c = sh.cut; let a = 0;
+      for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
+      for (let k = 1; k <= p.qty; k++) items.push({ name: 'G' + p.id + '·' + k, poly: c, L: sh.cutLength, W: sh.cutWidth, area: Math.abs(a) / 2 });
+    });
+    return { items, excluded };
+  }
+  let pnSigCache = null;
   function updatePanelsReadout(){
+    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
+    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; }  // le plan de coupe suit les gabarits
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
