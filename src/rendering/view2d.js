@@ -117,7 +117,7 @@
       });
       // rouleaux séparés (autre matière ou autre laize) : plan de coupe et métrage propres à chacun
       const extraHtml = (nr.extra || []).map(r => {
-        let t = '<div class="sheet-head"><b>Rouleau ' + r.name + ' — laize ' + mm(r.laize) + ' mm (utile ' + mm(r.U) + ' mm)</b></div>';
+        let t = '<div class="sheet-head"><b>Rouleau « ' + r.name + ' » : ' + r.nest.length.toFixed(2) + ' m</b> — laize ' + mm(r.laize) + ' mm (utile ' + mm(r.U) + ' mm)</div>';
         t += '<div class="sheet-kpis"><span>Métrage <b>' + r.nest.length.toFixed(2) + ' m</b></span><span>Gabarits : ' + r.names.join(', ') + '</span>' +
           (r.complete ? '' : '<span class="ds-warn">⚠ incomplet</span>') + '</div>';
         t += '<table><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';

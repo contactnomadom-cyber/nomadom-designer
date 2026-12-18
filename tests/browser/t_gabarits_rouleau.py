@@ -1,5 +1,6 @@
-# Gabarits étape 5 bis — un gabarit à la laize du rouleau entre dans le plan de coupe principal ; une autre laize
-# a son rouleau séparé (laize, métrage, gabarits). Avertissement seulement si le gabarit ne tient pas dans sa laize.
+# Gabarits — plan de coupe par rouleau. Un gabarit sans référence va sur le rouleau général (toile à la laize
+# globale) ou sur un rouleau séparé (autre laize / matière). Une référence de rouleau (matière + laize, créée hors
+# gabarit) est attribuée à des gabarits : ils s'ajoutent tous à ce rouleau, et leur laize/matière sont imposées.
 import sys, os
 from playwright.sync_api import sync_playwright
 APP = 'file://' + os.path.abspath(sys.argv[1])
@@ -14,51 +15,65 @@ with sync_playwright() as p:
     pg.goto(APP); pg.wait_for_timeout(2000)
     pg.click('#tabCover') if pg.query_selector('#tabCover') else pg.click('text=Cover+'); pg.wait_for_timeout(600)
     box = pg.locator('#viewer3d').bounding_box()
-    pg.click('#btnCreatePanel'); pg.wait_for_timeout(200)
     cx, cy = box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.55
+    # gabarit 1 (deux triangles voisins)
+    pg.click('#btnCreatePanel'); pg.wait_for_timeout(200)
     pg.mouse.click(cx, cy); pg.wait_for_timeout(200)
     pg.mouse.click(cx + 40, cy + 8); pg.wait_for_timeout(200)
     pg.click('#btnPnGabarit'); pg.wait_for_timeout(400)
+    # gabarit 2 : une autre paire de triangles voisins, libre (cherchée, car le dôme peut être occupé)
+    n0 = pg.evaluate("document.querySelectorAll('[data-pn-mat]').length")
+    for dx, dy in [(-160, -60), (-120, -20), (120, 60), (160, 20), (-200, 40), (200, -40)]:
+        pg.click('#btnCreatePanel'); pg.wait_for_timeout(150)
+        pg.mouse.click(cx + dx, cy + dy); pg.wait_for_timeout(150); pg.mouse.click(cx + dx + 40, cy + dy + 8); pg.wait_for_timeout(150)
+        if pg.is_enabled('#btnPnGabarit'): pg.evaluate("document.getElementById('btnPnGabarit').click()"); pg.wait_for_timeout(300)
+        if pg.evaluate("document.querySelectorAll('[data-pn-mat]').length") > n0: break
+    check(pg.evaluate("document.querySelectorAll('[data-pn-mat]').length") == 2, 'deux gabarits créés')
     pg.click('#btnRoll'); pg.wait_for_timeout(1500)
     rt = lambda: pg.inner_text('#panelsReadout') if pg.query_selector('#panelsReadout') else ''
-    check('G1·1' in rt(), 'gabarit à la laize du rouleau : présent dans le plan de coupe (G1·1)')
-    check('non inclus' not in rt(), 'gabarit à la laize du rouleau : pas d\'avertissement d\'exclusion')
-    # laize différente : hors de ce rouleau, signalé
+    check('G1·1' in rt() and 'G2·1' in rt(), 'gabarits sans référence : présents sur le rouleau général')
+    check('non inclus' not in rt(), 'gabarits à la laize globale : pas d\'avertissement d\'exclusion')
+    # laize différente pour le gabarit 1 : rouleau séparé à sa laize
     pg.evaluate("document.querySelector('[data-pn-lzopen=\"1\"]') && document.querySelector('[data-pn-lzopen=\"1\"]').click()")
     pg.wait_for_timeout(300)
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '1100'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    check('Rouleau Toile' in rt() and 'laize 1100' in rt(), 'laize 1100 mm : rouleau séparé affiché à la laize 1100')
+    check('Rouleau « Toile » : ' in rt() and 'laize 1100' in rt(), 'laize 1100 mm : rouleau séparé « Toile » affiché à la laize 1100')
     check('G1·1' in rt() and 'non inclus' not in rt(), 'laize 1100 mm : le gabarit est dans son rouleau séparé, sans avertissement')
-    # laize trop étroite pour le gabarit lui-même : avertissement, pas de rouleau séparé
+    # laize trop étroite pour le gabarit lui-même : avertissement, pas de rouleau
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '900'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    check('non inclus' in rt() and 'Rouleau Toile' not in rt(), 'laize 900 mm (trop étroite pour le gabarit) : avertissement, pas de rouleau')
-    # matière PVC : gabarit remis à la laize globale, puis passé en PVC → son propre rouleau PVC, plus sur le rouleau toile
-    pg.click('[data-pn-lzreset="1"]') if pg.query_selector('[data-pn-lzreset="1"]') else None; pg.wait_for_timeout(300)
-    pg.select_option('[data-pn-mat="1"]', 'pvc'); pg.wait_for_timeout(500)
-    pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    tot = ' '.join(pg.eval_on_selector_all('.muted', 'els => els.map(e => e.innerText)'))
-    check('m linéaires (rouleau dédié)' in tot, 'total : mètres linéaires du rouleau dédié affichés à côté des m²')
-    # référence rouleau : deux gabarits PVC sous la même référence → un seul rouleau, métrage additionné
-    pg.fill('[data-pn-lz="1:label"]', 'PVC cristal 1820'); pg.dispatch_event('[data-pn-lz="1:label"]', 'change'); pg.wait_for_timeout(500)
-    check(pg.query_selector('#pnRefList option') is not None, 'référence : proposée dans la liste des références')
-    pg.click('#btnCreatePanel'); pg.wait_for_timeout(200)
-    pg.mouse.click(cx - 160, cy - 60); pg.wait_for_timeout(200); pg.mouse.click(cx - 120, cy - 52); pg.wait_for_timeout(200)
-    pg.click('#btnPnGabarit'); pg.wait_for_timeout(400)
-    pg.select_option('[data-pn-mat="2"]', 'pvc')
-    pg.evaluate("document.querySelector('[data-pn-lzopen=\"2\"]') && document.querySelector('[data-pn-lzopen=\"2\"]').click()"); pg.wait_for_timeout(300)
-    pg.fill('[data-pn-lz="2:label"]', 'PVC cristal 1820'); pg.dispatch_event('[data-pn-lz="2:label"]', 'change'); pg.wait_for_timeout(500)
-    pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    sec = rt().split('Rouleau PVC cristal 1820')
-    check(len(sec) == 2 and 'G1·1' in sec[1] and 'G2·1' in sec[1], 'deux gabarits de la même référence : un seul rouleau « PVC cristal 1820 » les contient tous les deux')
-    check('Rouleau PVC cristal' in rt() and 'G1·1' in rt() and 'G1·1' not in rt().split('Rouleau PVC cristal')[0], 'matière PVC : le gabarit passe sur son rouleau PVC, pas sur le rouleau toile')
+    check('non inclus' in rt() and 'Rouleau « Toile »' not in rt(), 'laize 900 mm (trop étroite pour le gabarit) : avertissement, pas de rouleau')
     pg.evaluate("document.querySelector('[data-pn-lzreset=\"1\"]') && document.querySelector('[data-pn-lzreset=\"1\"]').click()")
     pg.wait_for_timeout(300)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    check('G1·1' in rt(), 'laize globale reprise : le gabarit revient dans le plan de coupe')
+    tot = ' '.join(pg.eval_on_selector_all('.muted', 'els => els.map(e => e.innerText)'))
+    check('m linéaires' in tot, 'total : mètres linéaires affichés à côté des m²')
+
+    # 1) créer une référence hors gabarit : PVC cristal 1820
+    pg.click('[data-pn-refadd="1"]'); pg.wait_for_timeout(400)
+    pg.fill('[data-pn-refname="R1"]', 'PVC cristal 1820'); pg.dispatch_event('[data-pn-refname="R1"]', 'change'); pg.wait_for_timeout(300)
+    pg.select_option('[data-pn-refmat="R1"]', 'pvc'); pg.wait_for_timeout(300)
+    pg.fill('[data-pn-reflaize="R1"]', '1820'); pg.dispatch_event('[data-pn-reflaize="R1"]', 'change'); pg.wait_for_timeout(500)
+    check(pg.query_selector('[data-pn-refsel="1"] option[value="R1"]') is not None, 'référence créée : proposée sur chaque gabarit')
+    # 2) attribuer au gabarit 1 : laize et matière imposées
+    pg.select_option('[data-pn-refsel="1"]', 'R1'); pg.wait_for_timeout(500)
+    check('Laize imposée par la référence' in pg.inner_text('#pnList') and pg.query_selector('[data-pn-lz="1:laize"]') is None, 'gabarit avec référence : laize imposée, plus de champ laize')
+    check(pg.is_disabled('[data-pn-mat="1"]'), 'gabarit avec référence : matière imposée (verrouillée)')
+    # 3) gabarit 2, même référence : un seul rouleau qui les contient tous les deux
+    pg.evaluate("document.querySelector('[data-pn-lzopen=\"2\"]') && document.querySelector('[data-pn-lzopen=\"2\"]').click()"); pg.wait_for_timeout(300)
+    pg.select_option('[data-pn-refsel="2"]', 'R1'); pg.wait_for_timeout(500)
+    pg.click('#btnRoll'); pg.wait_for_timeout(1200)
+    sec = rt().split('Rouleau « PVC cristal 1820 »')
+    check(len(sec) == 2 and 'G1·1' in sec[1] and 'G2·1' in sec[1], 'deux gabarits de la référence : un seul rouleau « PVC cristal 1820 » les contient tous les deux')
+    check('G1·1' not in sec[0] and 'G2·1' not in sec[0], 'les gabarits de la référence ne sont plus sur le rouleau général')
+    # 4) retirer la référence : le gabarit 1 repasse en toile générale
+    pg.select_option('[data-pn-refsel="1"]', ''); pg.wait_for_timeout(400)
+    pg.select_option('[data-pn-mat="1"]', 'toile'); pg.wait_for_timeout(400)
+    pg.click('#btnRoll'); pg.wait_for_timeout(1200)
+    check('G1·1' in rt() and 'PVC cristal 1820' in rt(), 'référence retirée : le gabarit 1 repasse sur le rouleau général, le gabarit 2 reste sur la référence')
     # découpe personnalisée : bandeau automatique, retour au standard, reprise des gabarits
-    check('Découpe personnalisée' in pg.inner_text('#pnList'), 'gabarit présent : bandeau « Découpe personnalisée » affiché')
+    check('Découpe personnalisée' in pg.inner_text('#pnList'), 'gabarits présents : bandeau « Découpe personnalisée » affiché')
     pg.click('#btnCutStd'); pg.wait_for_timeout(800)
     check('Découpage standard' in pg.inner_text('#pnList') and 'Découpe personnalisée' not in pg.inner_text('#pnList'), 'retour au standard : bandeau standard, plus de découpe personnalisée')
     pg.click('#btnCutCustom'); pg.wait_for_timeout(800)
