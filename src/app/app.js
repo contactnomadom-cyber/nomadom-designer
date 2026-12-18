@@ -1756,6 +1756,7 @@
     etagesCache = null;
     nestCache = null;
     readFabricParams();
+    if (panels.length) updatePanelsReadout(); // les gabarits non saisis suivent la laize globale
     if (infoVisible()) renderInfo(); else { render2D(); render(); }
   }
   ['paramFabricW','paramSelvage','paramOverlapTol','paramHem','paramCutStrategy','paramBaseRow','paramSeamWeight','paramBottomOn','paramBotA','paramBotB','paramBotHem'].forEach(id => document.getElementById(id).addEventListener('change', fabricChanged));
@@ -1782,7 +1783,12 @@
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
 
   // test de laize / marges d'un panneau (réglages propres au panneau : p.lz, sans toucher à Cover+)
-  function pnLz(p){ if (!p.lz) p.lz = { label: '', laize: Math.round(ds.fabric.laize * 1000), selvage: Math.round(ds.fabric.selvage * 1000), margin: Math.round(p.margin * 1000) }; return p.lz; }
+  // Laize du gabarit : suit la laize globale tant que Nathan ne l'a pas saisie (lz.laizeTouched), puis reste la sienne.
+  function pnLz(p){
+    if (!p.lz) p.lz = { label: '', laize: 0, selvage: Math.round(ds.fabric.selvage * 1000), margin: Math.round(p.margin * 1000), laizeTouched: false };
+    if (!p.lz.laizeTouched) p.lz.laize = Math.round(ds.fabric.laize * 1000);
+    return p.lz;
+  }
   function pnLaizeHtml(p){
     const lz = pnLz(p); let res = null;
     try {
@@ -1834,7 +1840,7 @@
   document.getElementById('pnList').addEventListener('change', e => {
     const t = e.target, byId = id => panels.find(p => p.id === +id);
     if (t.dataset.pnLz) {
-      const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; updatePanelsReadout(); } }
+      const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; if (k === 'laize') lz.laizeTouched = true; updatePanelsReadout(); } }
     else if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
     else if (t.dataset.pnMargin) { const p = byId(t.dataset.pnMargin); if (p) { p.margin = Math.max(0, Math.min(0.2, (+t.value || 0) / 1000)); p.marginAuto = false; updatePanelsReadout(); } }
     else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
@@ -1844,6 +1850,7 @@
     const d = b.dataset;
     if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
     if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
+    if (d.pnLzreset) { const p = panels.find(x => x.id === +d.pnLzreset); if (p) { pnLz(p).laizeTouched = false; updatePanelsReadout(); } return; }
     if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
     if (d.pnSel) { const [id, k] = d.pnSel.split(':').map(Number), p = panels.find(x => x.id === id); if (!p || !p.copies[k]) return; pnSel = d.pnSel; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); return; }
@@ -2168,7 +2175,7 @@
       const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
       if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
       const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
-      if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched }; }
+      if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched, laizeTouched: !!z.laizeTouched }; }
       const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
       panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
     });

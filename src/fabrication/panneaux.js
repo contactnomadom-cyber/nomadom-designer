@@ -167,7 +167,9 @@
   function laizeBox(p, lz, res) {
     const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
     let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" placeholder="ex. PVC cristal 1400, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
-      '<div class="pn-row">' + inp('laize', 'Laize (mm)', lz.laize) + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
+      '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
+        (lz.laizeTouched ? ' <button type="button" data-pn-lzreset="' + p.id + '" title="Reprendre la laize globale de Cover+">↺ Laize globale</button> <span class="muted">propre à ce gabarit</span>' : ' <span class="muted">= laize globale de Cover+ (saisir une valeur la rend propre au gabarit)</span>') +
+        '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
     if (!res) return h + '<div class="ds-warn">Calcul impossible pour ce gabarit.</div></div>';
     h += '<div class="pn-verdict ' + (res.fits ? 'ok' : 'bad') + '" style="font-weight:700;margin:6px 0">' + (res.fits
       ? '✅ Le gabarit rentre : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
