@@ -115,10 +115,18 @@
         h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(ds.fabric.selvage + pl.y) +
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
-      // rouleaux séparés (gabarits d'une autre laize), un bloc par laize
-      const extraHtml = (nr.extra || []).map(r => '<div class="ds-roll-extra"><b>Rouleau séparé — laize ' + mm(r.laize) +
-        ' mm (utile ' + mm(r.U) + ' mm) : métrage ' + (r.nest.length || 0).toFixed(2) + ' m</b> · ' + r.names.join(', ') +
-        (r.complete ? '' : ' <span class="ds-warn">⚠ incomplet</span>') + '</div>').join('');
+      // rouleaux séparés (autre matière ou autre laize) : plan de coupe et métrage propres à chacun
+      const extraHtml = (nr.extra || []).map(r => {
+        let t = '<div class="sheet-head"><b>Rouleau ' + r.matLabel + ' — laize ' + mm(r.laize) + ' mm (utile ' + mm(r.U) + ' mm)</b></div>';
+        t += '<div class="sheet-kpis"><span>Métrage <b>' + r.nest.length.toFixed(2) + ' m</b></span><span>Gabarits : ' + r.names.join(', ') + '</span>' +
+          (r.complete ? '' : '<span class="ds-warn">⚠ incomplet</span>') + '</div>';
+        t += '<table><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';
+        r.nest.placed.slice().sort((a, b) => a.x - b.x).forEach(pl => {
+          t += '<tr><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(r.selvage + pl.y) +
+            '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
+        });
+        return t + '</table>';
+      }).join('');
       // avertissement seulement pour les gabarits qui ne tiennent pas dans leur propre laize
       el.innerHTML = h + '</table>' + extraHtml + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus : ne tiennent pas dans leur laize.</div>' : '');
       if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));

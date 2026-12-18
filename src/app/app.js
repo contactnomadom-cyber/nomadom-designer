@@ -1066,8 +1066,8 @@
       nestCache = Nesting.nest(all, ds.fabric.usable, { row: 0.01, tries: 8 });
       nestCache.naive = all.reduce((a, i) => a + i.L, 0);
       nestCache.excludedGab = gab.excluded;
-      // rouleaux séparés : une laize différente = un rouleau à part, avec son propre métrage
-      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
+      // rouleaux séparés (matière ou laize différente) : plan de coupe et métrage propres à chacun
+      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { material: g.material, matLabel: g.matLabel, laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
     }
     return nestCache;
@@ -1862,15 +1862,15 @@
     n.splitMsg = 'A reçu une bande du gabarit #' + p.id + ' : largeur ' + Math.round(nm.width) + ' mm (laize utile ' + Math.round(nU) + ' mm).';
     updatePanelsReadout(); render(); render2D();
   }
-  // Gabarits dans le plan de coupe (étape 5) : même laize que le rouleau, un élément par exemplaire.
-  // Une autre laize a son propre rouleau (retourné dans extra, un par laize).
+  // Gabarits dans le plan de coupe : un rouleau par matière et par laize.
+  // Le rouleau principal = toile à la laize globale ; tout le reste (PVC cristal, autre laize) a son rouleau à part (extra).
   function pnRollItems(){
-    const excluded = [], groups = new Map(), laizeG = Math.round(ds.fabric.laize * 1000), selG = Math.round(ds.fabric.selvage * 1000);
+    const excluded = [], groups = new Map(), globalKey = Math.round(ds.fabric.laize * 1000) + '|' + Math.round(ds.fabric.selvage * 1000);
     panels.forEach(p => {
-      const lz = pnLz(p), key = Math.round(lz.laize) + '|' + Math.round(lz.selvage), Uw = (lz.laize - 2 * lz.selvage) / 1000;
+      const lz = pnLz(p), lzKey = Math.round(lz.laize) + '|' + Math.round(lz.selvage), key = p.material + '|' + lzKey, Uw = (lz.laize - 2 * lz.selvage) / 1000;
       const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
       if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
-      if (!groups.has(key)) groups.set(key, { laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: key === laizeG + '|' + selG });
+      if (!groups.has(key)) groups.set(key, { material: p.material, matLabel: Panneaux.MATERIALS[p.material].label, laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: p.material === 'toile' && lzKey === globalKey });
       const g = groups.get(key);
       const c = sh.cut; let a = 0;
       for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
