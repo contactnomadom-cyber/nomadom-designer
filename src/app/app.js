@@ -1066,6 +1066,8 @@
       nestCache = Nesting.nest(all, ds.fabric.usable, { row: 0.01, tries: 8 });
       nestCache.naive = all.reduce((a, i) => a + i.L, 0);
       nestCache.excludedGab = gab.excluded;
+      // rouleaux séparés : une laize différente = un rouleau à part, avec son propre métrage
+      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
     }
     return nestCache;
@@ -1861,18 +1863,21 @@
     updatePanelsReadout(); render(); render2D();
   }
   // Gabarits dans le plan de coupe (étape 5) : même laize que le rouleau, un élément par exemplaire.
-  // Une autre laize ne rentre pas dans ce rouleau : elle est signalée (rouleau séparé à venir).
+  // Une autre laize a son propre rouleau (retourné dans extra, un par laize).
   function pnRollItems(){
-    const items = [], excluded = [], U = ds.fabric.usable, laizeG = Math.round(ds.fabric.laize * 1000);
+    const excluded = [], groups = new Map(), laizeG = Math.round(ds.fabric.laize * 1000), selG = Math.round(ds.fabric.selvage * 1000);
     panels.forEach(p => {
-      if (Math.round(pnLz(p).laize) !== laizeG) { excluded.push('#' + p.id); return; }
+      const lz = pnLz(p), key = Math.round(lz.laize) + '|' + Math.round(lz.selvage), Uw = (lz.laize - 2 * lz.selvage) / 1000;
       const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
-      if (!sh || sh.cutWidth > U + 1e-6) { excluded.push('#' + p.id); return; }
+      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
+      if (!groups.has(key)) groups.set(key, { laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: key === laizeG + '|' + selG });
+      const g = groups.get(key);
       const c = sh.cut; let a = 0;
       for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
-      for (let k = 1; k <= p.qty; k++) items.push({ name: 'G' + p.id + '·' + k, poly: c, L: sh.cutLength, W: sh.cutWidth, area: Math.abs(a) / 2 });
+      for (let k = 1; k <= p.qty; k++) g.items.push({ name: 'G' + p.id + '·' + k, poly: c, L: sh.cutLength, W: sh.cutWidth, area: Math.abs(a) / 2 });
     });
-    return { items, excluded };
+    const all = [...groups.values()], main = all.find(g => g.main);
+    return { items: main ? main.items : [], extra: all.filter(g => !g.main), excluded };
   }
   let pnSigCache = null;
   function updatePanelsReadout(){

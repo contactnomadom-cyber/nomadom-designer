@@ -115,7 +115,12 @@
         h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(ds.fabric.selvage + pl.y) +
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
-      el.innerHTML = h + '</table>' + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus dans ce rouleau : laize différente ou ne tient pas. Rouleau séparé : à venir.</div>' : '');
+      // rouleaux séparés (gabarits d'une autre laize), un bloc par laize
+      const extraHtml = (nr.extra || []).map(r => '<div class="ds-roll-extra"><b>Rouleau séparé — laize ' + mm(r.laize) +
+        ' mm (utile ' + mm(r.U) + ' mm) : métrage ' + (r.nest.length || 0).toFixed(2) + ' m</b> · ' + r.names.join(', ') +
+        (r.complete ? '' : ' <span class="ds-warn">⚠ incomplet</span>') + '</div>').join('');
+      // avertissement seulement pour les gabarits qui ne tiennent pas dans leur propre laize
+      el.innerHTML = h + '</table>' + extraHtml + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus : ne tiennent pas dans leur laize.</div>' : '');
       if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));
     }
 

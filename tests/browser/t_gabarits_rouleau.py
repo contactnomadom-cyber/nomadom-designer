@@ -1,5 +1,5 @@
-# Gabarits étape 5 — un gabarit à la laize du rouleau entre dans le plan de coupe (rouleau) ; une autre laize
-# est signalée (rouleau séparé à venir). Le métrage du rouleau inclut les gabarits.
+# Gabarits étape 5 bis — un gabarit à la laize du rouleau entre dans le plan de coupe principal ; une autre laize
+# a son rouleau séparé (laize, métrage, gabarits). Avertissement seulement si le gabarit ne tient pas dans sa laize.
 import sys, os
 from playwright.sync_api import sync_playwright
 APP = 'file://' + os.path.abspath(sys.argv[1])
@@ -26,9 +26,14 @@ with sync_playwright() as p:
     # laize différente : hors de ce rouleau, signalé
     pg.evaluate("document.querySelector('[data-pn-lzopen=\"1\"]') && document.querySelector('[data-pn-lzopen=\"1\"]').click()")
     pg.wait_for_timeout(300)
+    pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '1100'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
+    pg.click('#btnRoll'); pg.wait_for_timeout(1200)
+    check('Rouleau séparé' in rt() and 'laize 1100' in rt(), 'laize 1100 mm : rouleau séparé affiché à la laize 1100')
+    check('G1·1' in rt() and 'non inclus' not in rt(), 'laize 1100 mm : le gabarit est dans son rouleau séparé, sans avertissement')
+    # laize trop étroite pour le gabarit lui-même : avertissement, pas de rouleau séparé
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '900'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    check('non inclus' in rt() and 'G1·1' not in rt(), 'laize 900 mm : gabarit signalé, absent de ce rouleau')
+    check('non inclus' in rt() and 'Rouleau séparé' not in rt(), 'laize 900 mm (trop étroite pour le gabarit) : avertissement, pas de rouleau')
     pg.evaluate("document.querySelector('[data-pn-lzreset=\"1\"]') && document.querySelector('[data-pn-lzreset=\"1\"]').click()")
     pg.wait_for_timeout(300)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
