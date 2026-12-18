@@ -77,7 +77,7 @@
           const minX = Math.min(...pl.poly.map(q => q.x)), maxX = Math.max(...pl.poly.map(q => q.x));
           if (maxX < x0 || minX > x0 + seg) return;
           const pc = pieceByName(pl.name);
-          const col = pieceColor(pc);
+          const col = pc ? pieceColor(pc) : [201, 180, 138];  // gabarit (pas un morceau des Étages) : couleur bois
           ctx2d.beginPath(); pl.poly.forEach((q, i) => { const v = S(q); if (i) ctx2d.lineTo(v.x, v.y); else ctx2d.moveTo(v.x, v.y); }); ctx2d.closePath();
           ctx2d.fillStyle = 'rgba(' + col.join(',') + ',0.55)'; ctx2d.fill();
           ctx2d.strokeStyle = '#1c1f22'; ctx2d.lineWidth = 1*dpr; ctx2d.stroke();
@@ -115,7 +115,12 @@
         h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(ds.fabric.selvage + pl.y) +
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
-      el.innerHTML = h + '</table>';
+      // rouleaux séparés (gabarits d'une autre laize), un bloc par laize
+      const extraHtml = (nr.extra || []).map(r => '<div class="ds-roll-extra"><b>Rouleau séparé — laize ' + mm(r.laize) +
+        ' mm (utile ' + mm(r.U) + ' mm) : métrage ' + (r.nest.length || 0).toFixed(2) + ' m</b> · ' + r.names.join(', ') +
+        (r.complete ? '' : ' <span class="ds-warn">⚠ incomplet</span>') + '</div>').join('');
+      // avertissement seulement pour les gabarits qui ne tiennent pas dans leur propre laize
+      el.innerHTML = h + '</table>' + extraHtml + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus : ne tiennent pas dans leur laize.</div>' : '');
       if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));
     }
 
@@ -251,7 +256,7 @@
         });
       });
       const nP = allPieces().length;
-      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts' + (L.pg.length ? ' + ' + L.pg.length + ' panneau' + (L.pg.length > 1 ? 'x' : '') : '');
+      document.getElementById('dev2dInfo').textContent = 'Vue aplatie — ' + nP + ' morceaux exacts' + (L.pg.length ? ' + ' + L.pg.length + ' gabarit' + (L.pg.length > 1 ? 's' : '') : '');
       const hint = document.getElementById('hint2d');
       hint.textContent = 'Morceaux exacts (sans vague) de la découpe choisie, sommet en haut · cotes nettes en mm, de nœud à nœud · molette = zoom (plus de détails en zoomant) · glisser = déplacer · double-clic = recadrer · clic sur un morceau = sa fiche';
       hint.style.color = '';

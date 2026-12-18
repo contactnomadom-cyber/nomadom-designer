@@ -125,7 +125,8 @@
   function make(id, faceIndices, margin) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, margin: margin == null ? 0.02 : margin, copies: [faceIndices.slice()], cands: null }; }
 
   // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
-  function html(panels, dome, selectedKey, lzHtml) {
+  // ui (facultatif) = { seam(p) : champs A / B / ourlet (toile), sides(p) : liste des bords }, fournis par l'appli
+  function html(panels, dome, selectedKey, lzHtml, ui) {
     if (!panels.length) return '';
     let tot = { toile: 0, pvc: 0 };
     const rows = panels.map(p => {
@@ -135,15 +136,15 @@
       const copies = p.copies.map((c, k) => '<div class="pn-copy' + (selectedKey === p.id + ':' + k ? ' sel' : '') + '"><button type="button" data-pn-sel="' + p.id + ':' + k + '" title="Montrer cette copie sur le dôme (sélectionne ses triangles)">' + (k === 0 ? 'Modèle' : 'Copie ' + (k + 1)) + '</button> triangles ' + c.join(', ') + (c.mirrored ? ' <span title="Gabarit retourné (miroir) : tracer côté envers de la fiche">⇋ retournée</span>' : '') +
         (k > 0 ? ' <button type="button" data-pn-move="' + p.id + ':' + k + ':-1" title="Emplacement précédent">◀</button><button type="button" data-pn-move="' + p.id + ':' + k + ':1" title="Emplacement suivant">▶</button>' : '') + '</div>').join('');
       const miss = p.qty > p.copies.length ? '<div class="ds-warn">Seulement ' + p.copies.length + ' emplacement(s) identique(s) libre(s) sur ce dôme pour ' + p.qty + ' exemplaire(s) demandé(s).</div>' : '';
-      return '<div class="pn-card"><b>Panneau #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
-        ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce panneau">✕</button><div class="pn-row">' +
+      return '<div class="pn-card"><b>Gabarit #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
+        ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce gabarit">✕</button><div class="pn-row">' +
         '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
-        '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label></div>' +
+        (p.material === 'toile' && ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
-        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
+        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
     }).join('');
-    const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des panneaux</button></div>' : '';
+    const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
     return rows + sum;
   }
@@ -167,7 +168,9 @@
   function laizeBox(p, lz, res) {
     const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
     let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" placeholder="ex. PVC cristal 1400, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
-      '<div class="pn-row">' + inp('laize', 'Laize (mm)', lz.laize) + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
+      '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
+        (lz.laizeTouched ? ' <button type="button" data-pn-lzreset="' + p.id + '" title="Reprendre la laize globale de Cover+">↺ Laize globale</button> <span class="muted">propre à ce gabarit</span>' : ' <span class="muted">= laize globale de Cover+ (saisir une valeur la rend propre au gabarit)</span>') +
+        '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
     if (!res) return h + '<div class="ds-warn">Calcul impossible pour ce gabarit.</div></div>';
     h += '<div class="pn-verdict ' + (res.fits ? 'ok' : 'bad') + '" style="font-weight:700;margin:6px 0">' + (res.fits
       ? '✅ Le gabarit rentre : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
@@ -201,7 +204,42 @@
     return { tris, edges, minx, miny, w: Math.max(...xs) - minx, h: Math.max(...ys) - miny, placed: r.placements.length, wanted: faces.length };
   }
 
-  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html, laizeTest, laizeBox, MARGIN_STEPS };
+  // ----- laize manquante (étape 4) -----
+  // Le gabarit trop large est coupé le long d'arêtes de triangles : on retire, un par un, le triangle le plus haut
+  // (dans le sens de la largeur) qui laisse le reste connecté, jusqu'à ce que la largeur tienne dans la laize utile.
+  // measure(faces) → { width (mm), tops: Map(triangle → hauteur max dans la coupe, mm) } : fourni par l'appli.
+  function connectedWithout(dome, S, f) {
+    const T = new Set(S); T.delete(f); if (!T.size) return false;
+    const start = [...T][0], seen = new Set([start]), q = [start];
+    while (q.length) { const c = q.pop(); (dome.faceAdjacency[c] || []).forEach(a => { if (T.has(a.neighbor) && !seen.has(a.neighbor)) { seen.add(a.neighbor); q.push(a.neighbor); } }); }
+    return seen.size === T.size;
+  }
+  function splitToFit(dome, faces, measure, usableMm) {
+    const keep = new Set(faces), band = [];
+    let m = measure([...keep]); const widthBefore = m.width;
+    if (!(m.width > usableMm + 1e-6)) return { ok: true, keep: [...keep], band, widthBefore, widthAfter: m.width };
+    while (m.width > usableMm + 1e-6) {
+      if (keep.size <= 1) return { ok: false, reason: 'un seul triangle ne tient pas dans la laize', widthBefore };
+      const cands = [...keep].filter(f => connectedWithout(dome, keep, f)).sort((a, b) => (m.tops.get(b) || 0) - (m.tops.get(a) || 0));
+      if (!cands.length) return { ok: false, reason: 'aucune arête de triangle ne permet de couper sans séparer le gabarit', widthBefore };
+      keep.delete(cands[0]); band.push(cands[0]);
+      m = measure([...keep]);
+    }
+    return { ok: true, keep: [...keep], band, widthBefore, widthAfter: m.width };
+  }
+  // Voisin qui reprend la bande : le gabarit qui partage le plus d'arêtes avec elle (null si aucun).
+  // others = [{ id, faces }]
+  function neighbourFor(dome, band, others) {
+    let best = null, bestN = 0;
+    others.forEach(o => {
+      const S = new Set(o.faces); let n = 0;
+      band.forEach(b => (dome.faceAdjacency[b] || []).forEach(a => { if (S.has(a.neighbor)) n++; }));
+      if (n > bestN) { bestN = n; best = o.id; }
+    });
+    return best;
+  }
+
+  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html, laizeTest, laizeBox, MARGIN_STEPS, splitToFit, neighbourFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = Panneaux;
   else global.Panneaux = Panneaux;
 })(typeof window !== 'undefined' ? window : globalThis);

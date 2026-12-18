@@ -48,7 +48,7 @@ check(back.ok && back.snap.fields.paramDiameter === '5' && back.name === e.name,
 check(JSON.stringify(back.snap.app) === JSON.stringify(e.snap.app), 'export puis import : mêmes ouvertures, portes et panneaux');
 check(!P.importFile('pas du json').ok && !P.importFile('{"kind":"x"}').ok && !P.importFile(JSON.stringify({ kind: P.KIND, version: 1 })).ok, 'fichiers faux : refusés en entier');
 check(!P.importFile('x'.repeat(P.LIMITS.fileBytes + 1)).ok, 'fichier trop gros : refusé');
-check(P.summary(snap()).length >= 3 && P.summary(snap()).some(l => /Panneaux : 1 \(2/.test(l)), 'résumé : dôme, couture, ouvertures, panneaux');
+check(P.summary(snap()).length >= 3 && P.summary(snap()).some(l => /Gabarits : 1 \(2/.test(l)), 'résumé : dôme, couture, ouvertures, gabarits');
 check(P.BASE_FIELDS.indexOf('paramDetail') < P.BASE_FIELDS.indexOf('paramMethod') && P.BASE_FIELDS.indexOf('paramSeamType') < P.BASE_FIELDS.indexOf('paramSeamA'), 'ordre des réglages : géométrie puis type de couture avant A/B');
 
 console.log(fails.length ? '\n' + fails.length + ' ÉCHEC(S) sur ' + n : '\nOK ' + n + '/' + n);

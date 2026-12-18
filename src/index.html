@@ -408,13 +408,13 @@
   <div class="split-opts" id="coverSplitOpts">
   <div class="btnrow">
     <button id="modeTriangle" class="on">Triangle</button>
-    <button id="btnCreatePanel">Créer panneau</button>
+    <button id="btnCreatePanel">Créer gabarit</button>
     <button id="btnDevelop">Développer</button>
     <button id="btnDevelopEtages" title="Une bande par rangée de triangles, découpée en un minimum de morceaux qui tiennent dans la laize utile">Étages (par rangée)</button>
     <button id="btnRoll" title="Placement des morceaux du mode Étages sur le rouleau (rotation 0/180°, sans retournement)">Plan de coupe (rouleau)</button>
     <div class="sep"></div>
     <button id="btnFlat" title="Tous les morceaux exacts de la découpe choisie, posés à plat étage par étage, avec toutes les cotes (molette = zoom)">⇊ Vue aplatie (cotes)</button>
-    <label class="img-btn" id="optFlatPanelsBox" title="Vue aplatie : ajouter à la suite les gabarits des panneaux créés avec « Créer panneau » (toile ou PVC cristal)"><input type="checkbox" id="optFlatPanels"> Panneaux dans la vue aplatie</label>
+    <label class="img-btn" id="optFlatPanelsBox" title="Vue aplatie : ajouter à la suite les gabarits créés avec « Créer gabarit » (toile ou PVC cristal)"><input type="checkbox" id="optFlatPanels"> Gabarits dans la vue aplatie</label>
     <button id="btnTuilage" title="Tuilage : sens d'écoulement de l'eau sur chaque face, et pour chaque couture le bord qui passe DESSUS (bleu, recouvre) ou DESSOUS (orange, recouvert) — dôme 3D, patrons et fiches">💧 Tuilage</button>
     <label class="img-btn" title="Plaquer une image (JPG, PNG, GIF) sur le dôme 3D">🖼 Image sur le dôme
       <input type="file" id="paramDomeImage" accept="image/jpeg,image/png,image/gif,image/webp">
@@ -505,7 +505,7 @@
 
 
   <div class="selection-readout" id="pnPickBar" style="display:none">
-    <b>Mode panneau</b> : clique les triangles du dôme (un clic ajoute, un autre clic retire), puis « Gabarit ».
+    <b>Mode gabarit</b> : clique les triangles du dôme (un clic ajoute, un autre clic retire), puis « Gabarit ».
     <div class="pn-row"><button type="button" id="btnPnGabarit" class="primary">Gabarit</button><button type="button" id="btnPnClear">Vider la sélection</button><button type="button" id="btnPnCancel">Annuler</button></div>
     <div id="pnPickMsg" class="ds-warn"></div>
   </div>

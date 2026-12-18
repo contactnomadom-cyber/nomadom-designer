@@ -257,6 +257,15 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   2. Tester plusieurs panneaux ensemble sur un même rouleau (placement côte à côte, longueur de rouleau) ?
   3. Marges différentes selon les côtés (couture d'un côté, soudure de l'autre) ?
 
+## 15. Onglet « Gabarits » (remplace « Panneaux ») : laize, marges et laize manquante par gabarit — 🛠 en cours (18/12/2026)
+- Demande de Nathan (18/12/2026) : travailler gabarit par gabarit. Libellés « Panneaux » → « Gabarits » ; laize saisie en mm par gabarit (défaut = laize globale) ; marges de couture par gabarit avec exception par côté (défaut = réglages globaux) ; « laize manquante » : coupe à la largeur max sur une arête, voisines agrandies, marges recalculées, avertissements ; intégration au plan de coupe et au métrage des Étages.
+- Décidé ✅ (18/12/2026) : plan en 6 étapes, une étape testable à la fois. Étape 0 faite : « Développer » garde la sélection après « Étages (par rangée) » et affiche un message quand rien n'est sélectionné. Plusieurs laizes : un plan de coupe par laize. Voisines : option A (la voisine s'élargit pour prendre la bande manquante).
+- Étapes faites : 0 (retour « Développer »), 1 (libellés « Gabarit #n »), 2 (laize par gabarit), 3 (marges A/B/ourlet par gabarit, exception par côté), 4 (laize manquante : découpe, voisine, avertissements), 5 (gabarits dans le plan de coupe), 5 bis (un rouleau séparé par laize, avec son métrage ; avertissement seulement si le gabarit ne tient pas dans sa propre laize).
+- Reste à faire : test navigateur du cas « réussi » de l'étape 4 ; export CSV et fiches de traçage sans les gabarits du rouleau ; défaut connu : premier clic perdu après modification de la laize globale (la liste se redessine au blur) ; vérifier visuellement la règle A/B (gabarit plus haut que la voisine).
+- Questions ouvertes ❓
+  1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
+  2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

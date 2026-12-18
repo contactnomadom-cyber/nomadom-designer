@@ -16,7 +16,7 @@ with sync_playwright() as p:
     for gone in ['Dôme complet', 'Fleur', 'Bandes/Gores', 'Symétrie', 'Marge', 'Couture', 'Export SVG', 'Export PDF', 'Export DXF', 'Export CSV']:
         check(not any(gone in l for l in labels), 'bouton « ' + gone + ' » retiré')
     check(pg.locator('.btnrow button[disabled]').count() == 0, 'plus aucun bouton inactif dans la barre')
-    for keep in ['Triangle', 'Créer panneau', 'Développer', 'Étages', 'Plan de coupe', 'Vue aplatie']:
+    for keep in ['Triangle', 'Créer gabarit', 'Développer', 'Étages', 'Plan de coupe', 'Vue aplatie']:
         check(any(keep in l for l in labels), 'bouton « ' + keep + ' » présent')
     # mode manuel : clic sur une face du dôme 3D, puis Développer
     box = pg.query_selector('#viewer3d').bounding_box(); cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2

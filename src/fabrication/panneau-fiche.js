@@ -61,9 +61,22 @@
     if (loop.length < 3) return null;
 
     // c) marge de coupe uniforme, puis orientation : plus petite largeur de coupe, sommet du dôme en haut, origine bas-gauche
-    const m = Math.max(0, Number(margin) || 0);
+    // marge PAR BORD : nombre (uniforme) ou fonction({key, side}) → mètres.
+    // Côté : A si le gabarit passe DESSUS son voisin (bord plus haut), B s'il est recouvert, H (ourlet) sans voisin.
+    const inSet = new Set(faces), eMap = new Map();
+    dome.faces.forEach((f, fi) => { for (let k = 0; k < 3; k++) { const key = ek(f.pointIds[k], f.pointIds[(k + 1) % 3]); if (!eMap.has(key)) eMap.set(key, []); eMap.get(key).push(fi); } });
+    const hOf = id => P3(id).y;
+    const info = loop.map(e => {
+      const key = ek(e.fromId, e.toId), nb = (eMap.get(key) || []).filter(fi => !inSet.has(fi));
+      if (!nb.length) return { key, side: 'H' };
+      const hN = dome.faces[nb[0]].pointIds.reduce((s, id) => s + hOf(id), 0) / 3, hE = (hOf(e.fromId) + hOf(e.toId)) / 2;
+      return { key, side: hN < hE - 1e-9 ? 'A' : 'B' };
+    });
+    const mOf = typeof margin === 'function' ? margin : () => Math.max(0, Number(margin) || 0);
+    const margins = info.map(x => Math.max(0, Number(mOf(x)) || 0));
+    const m = Math.max(0, ...margins);
     const outline = loop.map(e => ({ x: e.from.x, y: e.from.y }));
-    const cut0 = T.cutOutline(outline, outline.map(() => m));
+    const cut0 = T.cutOutline(outline, margins);
     const mw = T.minWidthPoly(cut0), ca = Math.cos(-mw.angle), sa = Math.sin(-mw.angle);
     const allPts = [...pl.flatMap(p => p.pts), ...outline, ...cut0];
     const seen = new Set(); // chaque point d'objet n'est transformé qu'une fois
@@ -99,7 +112,7 @@
     const xs = points.map(p => p.x), ys = points.map(p => p.y);
     const cutLength = Math.max(...cut.map(v => v.x)), cutWidth = Math.max(...cut.map(v => v.y));
     let a = 0; pl.forEach(p => { const P = p.pts; a += Math.abs((P[1].x - P[0].x) * (P[2].y - P[0].y) - (P[1].y - P[0].y) * (P[2].x - P[0].x)) / 2; });
-    return { triangles, points, nOut, edges, cut, cutLength, cutWidth, length: Math.max(...xs) - Math.min(...xs), width: Math.max(...ys) - Math.min(...ys), area: a, margin: m, holes, mirrored: (s2 > 0) !== ccwOut };
+    return { triangles, points, nOut, edges, cut, cutLength, cutWidth, length: Math.max(...xs) - Math.min(...xs), width: Math.max(...ys) - Math.min(...ys), area: a, margin: m, margins, sides: info.map(x => x.side), keys: info.map(x => x.key), holes, mirrored: (s2 > 0) !== ccwOut };
   }
 
   // ---------- schéma SVG (pas à l'échelle 1:1) ----------
@@ -143,7 +156,7 @@
     const onCoupon = q => ({ x: q.x, y: q.y + sel }), K1 = { x: 0, y: 0 }, K2 = { x: L, y: 0 };
     const XY = q => { const c = onCoupon(q); return `X <b>${mm(c.x)}</b> · Y <b>${mm(c.y)}</b>`; };
     const matLabel = meta.materials[p.material].label;
-    let h = `<section class="page"><header><div><h1>Panneau #${p.id} <span class="times">× ${n}</span></h1>` +
+    let h = `<section class="page"><header><div><h1>Gabarit #${p.id} <span class="times">× ${n}</span></h1>` +
       `<div class="sub">${esc(matLabel)} · ${esc(meta.dome)} · ${esc(meta.structure)}</div></div>` +
       `<div class="kpi"><div>Coupe ${mm(sh.cutLength)} × ${mm(sh.cutWidth)} mm · ${sh.triangles.length} △</div><div>Surface nette ${(Math.round(sh.area * 100) / 100).toString().replace('.', ',')} m² · marge ${mm(sh.margin)} mm</div></div></header>`;
     if (sh.holes) h += `<div class="tip" style="color:#b23a2f"><b>⚠ Panneau percé ou pincé</b> : un trou intérieur ou un point de contact ne sont pas tracés ; seul le contour extérieur l'est.</div>`;
@@ -180,7 +193,11 @@
     h += `<h3>Contrôle des angles (à la corde)</h3><div class="tip">Depuis le point, marquer ${mm(CHORD_R)} mm sur chacun des deux bords : l'écart entre les marques doit faire la valeur indiquée.</div>`;
     h += `<table class="small"><tr><th>Point</th><th>Angle</th><th>Écart à ${mm(CHORD_R)} mm</th></tr>` + angRows.map(q => `<tr><td>${q.label}</td><td>${q.angle.toFixed(1)}°${q.angle > 180 ? ' (rentrant)' : ''}</td><td><b>${mm(2 * CHORD_R * Math.sin(q.angle * Math.PI / 360))} mm</b></td></tr>`).join('') + `</table>`;
     h += `</div><div>`;
-    h += `<h2>3. Marge et trait de coupe</h2><div class="tip">Marge uniforme de <b>${mm(sh.margin)} mm</b> tout autour de la ligne de couture` + (toile ? ' (réglage de coupe de Cover+ par défaut, modifiable sur le panneau).' : ' (recouvrement de pose, à valider).') + `</div>`;
+    // marges par bord : une valeur par famille de bord (A dessus, B dessous, H ourlet), ou une seule si uniforme
+    const famTxt = k => { const vs = [...new Set(sh.sides.map((s, i) => s === k ? mm(sh.margins[i]) : null).filter(v => v !== null))]; return vs.length ? vs.map(v => '<b>' + v + ' mm</b>').join(' / ') : null; };
+    const parts = [['A', 'dessus (A, recouvrant)'], ['B', 'dessous (B, recouvert)'], ['H', 'ourlet']].map(([k, t]) => [t, famTxt(k)]).filter(x => x[1]).map(x => x[0] + ' : ' + x[1]);
+    const marginTxt = toile && parts.length ? 'Marges par bord — ' + parts.join(' · ') : 'Marge uniforme de <b>' + mm(sh.margin) + ' mm</b>';
+    h += `<h2>3. Marge et trait de coupe</h2><div class="tip">${marginTxt} tout autour de la ligne de couture` + (toile ? ' (réglages de coupe de Cover+ par défaut, modifiables sur le gabarit).' : ' (recouvrement de pose, à valider).') + `</div>`;
     h += `<table class="small"><tr><th>Point</th><th>Corde (dehors du bord)</th><th>Équerre</th></tr>`;
     const P = sh.points, nP = sh.nOut;
     sh.cut.forEach((c, i) => {
@@ -200,7 +217,7 @@
   // Document complet (une page par panneau). panels = liste des panneaux ; renvoie le HTML ou '' si rien à tracer.
   function document_(panels, dome, deps, meta, labels) {
     const X = deps.Export;
-    const pages = panels.map(p => { const sh = sheet(dome, p.faceIndices, deps, p.margin, labels); return sh ? page(p, sh, meta, X) : ''; }).join('');
+    const pages = panels.map(p => { const sh = sheet(dome, p.faceIndices, deps, meta.marginOf ? meta.marginOf(p) : p.margin, labels); return sh ? page(p, sh, meta, X) : ''; }).join('');
     if (!pages) return '';
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>${X.CSS}</style></head><body>${pages}</body></html>`;
   }

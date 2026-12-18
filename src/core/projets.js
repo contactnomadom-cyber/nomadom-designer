@@ -56,7 +56,7 @@
     const nOp = a.openings && a.openings.labels ? a.openings.labels.length : 0, nDoor = a.openings && a.openings.doors ? Object.keys(a.openings.doors).length : 0;
     if (nOp || nDoor) L.push('Ouvertures : ' + nOp + ' montant(s) retiré(s)' + (nDoor ? ', ' + nDoor + ' porte(s)' : ''));
     if (a.floor) L.push('Plancher et soubassement : réglé');
-    if (a.panels && a.panels.length) L.push('Panneaux : ' + a.panels.length + ' (' + a.panels.reduce((t, p) => t + (p.qty || 1), 0) + ' exemplaire(s))');
+    if (a.panels && a.panels.length) L.push('Gabarits : ' + a.panels.length + ' (' + a.panels.reduce((t, p) => t + (p.qty || 1), 0) + ' exemplaire(s))');
     if (s && s.design && Array.isArray(s.design.items)) L.push('Design : ' + s.design.items.length + ' élément(s) d\'aménagement');
     if (s && s.design && s.modelsSkipped) L.push('⚠ modèles 3D importés non gardés (trop lourds) : à réimporter');
     if (f.qdNu || f.qdSide) L.push('Quadrisphère : réglée');
