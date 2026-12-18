@@ -146,7 +146,10 @@
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²' + (ui && ui.metres ? ui.metres(k) : '')).join(' · ') + ' · statut 🟠</div>';
-    return rows + sum;
+    // références de rouleau déjà saisies : proposées à tous les gabarits (liste déroulante du champ « Rouleau »)
+    const refs = [...new Set(panels.map(p => ((p.lz && p.lz.label) || '').trim()).filter(Boolean))];
+    const dl = '<datalist id="pnRefList">' + refs.map(r => '<option value="' + esc(r) + '">').join('') + '</datalist>';
+    return dl + rows + sum;
   }
 
   // ----- test de laize et de marge : le gabarit tient-il dans CE rouleau ? -----
@@ -167,7 +170,7 @@
   // bloc interactif d'un panneau ; res = laizeTest(...) calculé par l'appli
   function laizeBox(p, lz, res) {
     const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
-    let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" placeholder="ex. PVC cristal 1400, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
+    let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" list="pnRefList" placeholder="ex. PVC cristal 1820, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
       '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
         (lz.laizeTouched ? ' <button type="button" data-pn-lzreset="' + p.id + '" title="Reprendre la laize globale de Cover+">↺ Laize globale</button> <span class="muted">propre à ce gabarit</span>' : ' <span class="muted">= laize globale de Cover+ (saisir une valeur la rend propre au gabarit)</span>') +
         '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';

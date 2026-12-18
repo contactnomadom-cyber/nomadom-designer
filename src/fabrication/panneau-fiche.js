@@ -219,7 +219,13 @@
     const X = deps.Export;
     const pages = panels.map(p => { const sh = sheet(dome, p.faceIndices, deps, meta.marginOf ? meta.marginOf(p) : p.margin, labels); return sh ? page(p, sh, meta, X) : ''; }).join('');
     if (!pages) return '';
-    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>${X.CSS}</style></head><body>${pages}</body></html>`;
+    // en tête : matière à commander, une ligne par référence de rouleau (plan de coupe, marges comprises)
+    const tots = meta.refTotals || [];
+    const summary = tots.length ? `<section class="page"><header><div><h1>Matière à commander</h1></div></header>` +
+      `<table><tr><th>Référence rouleau</th><th>Matière</th><th>Laize (mm)</th><th>Utile (mm)</th><th>Longueur (m)</th><th>Gabarits</th></tr>` +
+      tots.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.material)}</td><td>${Math.round(t.laize * 1000)}</td><td>${Math.round(t.U * 1000)}</td><td><b>${t.metres.toFixed(2).replace('.', ',')}</b></td><td>${esc(t.names.join(', '))}</td></tr>`).join('') +
+      `</table><p class="muted">Longueur = plan de coupe de chaque rouleau (marges et placement compris).</p></section>` : '';
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>${X.CSS}</style></head><body>${summary}${pages}</body></html>`;
   }
 
   const PanneauFiche = { sheet, svg, page, document: document_, couponLength };

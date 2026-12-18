@@ -49,7 +49,7 @@ with sync_playwright() as p:
         pg.click('[data-pn-fiche="1"]')
     fw = pop.value; fw.wait_for_load_state(); ft = fw.content()
     check('Gabarit #1' in ft and 'Méthode corde' in ft and 'Où va chaque exemplaire' in ft and 'Marge uniforme de <b>30 mm</b>' in ft and 'PVC cristal' in ft, 'fiche de traçage ouverte : tracé corde + équerre, marge 30 mm, matière, exemplaires')
-    check('<svg' in ft and ft.count('<section class="page">') == 1, 'fiche : schéma et une page pour ce panneau')
+    check('<svg' in ft and ft.count('<section class="page">') == 2 and 'Matière à commander' in ft, 'fiche : schéma, une page pour ce gabarit, et la page « Matière à commander » en tête (référence de rouleau)')
     fw.close()
     pg.click('#btnFlat'); pg.wait_for_timeout(1500)
     check('gabarit' in pg.inner_text('#dev2dInfo') and pg.is_checked('#optFlatPanels'), 'vue aplatie : le gabarit du panneau est ajouté (option cochée par défaut)')

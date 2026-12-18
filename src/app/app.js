@@ -1076,7 +1076,7 @@
       nestCache.naive = all.reduce((a, i) => a + i.L, 0);
       nestCache.excludedGab = gab.excluded;
       // rouleaux séparés (matière ou laize différente) : plan de coupe et métrage propres à chacun
-      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { material: g.material, matLabel: g.matLabel, laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
+      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { name: g.name, ref: g.ref, material: g.material, matLabel: g.matLabel, laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
     }
     return nestCache;
@@ -1876,10 +1876,12 @@
   function pnRollItems(){
     const excluded = [], groups = new Map(), globalKey = Math.round(ds.fabric.laize * 1000) + '|' + Math.round(ds.fabric.selvage * 1000);
     panels.forEach(p => {
-      const lz = pnLz(p), lzKey = Math.round(lz.laize) + '|' + Math.round(lz.selvage), key = p.material + '|' + lzKey, Uw = (lz.laize - 2 * lz.selvage) / 1000;
+      // référence rouleau (champ « Rouleau » du gabarit) : tous les gabarits d'une même référence = un seul rouleau
+      const lz = pnLz(p), ref = (lz.label || '').trim(), lzKey = Math.round(lz.laize) + '|' + Math.round(lz.selvage);
+      const key = ref ? 'ref|' + ref + '|' + p.material + '|' + lzKey : p.material + '|' + lzKey, Uw = (lz.laize - 2 * lz.selvage) / 1000;
       const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
       if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
-      if (!groups.has(key)) groups.set(key, { material: p.material, matLabel: Panneaux.MATERIALS[p.material].label, laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: p.material === 'toile' && lzKey === globalKey });
+      if (!groups.has(key)) groups.set(key, { name: ref || Panneaux.MATERIALS[p.material].label, ref: ref || null, material: p.material, matLabel: Panneaux.MATERIALS[p.material].label, laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: p.material === 'toile' && lzKey === globalKey });
       const g = groups.get(key);
       const c = sh.cut; let a = 0;
       for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
@@ -1890,7 +1892,7 @@
   }
   let pnSigCache = null;
   function updatePanelsReadout(){
-    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.copies, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
+    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.copies, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage, pnLz(p).label]));
     if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; etagesCache = null; }  // le plan de coupe et les Étages suivent les gabarits
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
@@ -1926,6 +1928,9 @@
     readFabricParams();
     const meta = tracingMeta('Fiches de traçage — gabarits');
     meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS; meta.marginOf = pnMarginFn;
+    // matière à commander : une ligne par référence de rouleau (page de synthèse en tête de fiches)
+    const nrT = ensureNest();
+    meta.refTotals = nrT ? nrT.extra.map(r => ({ name: r.name, material: r.matLabel, laize: r.laize, U: r.U, metres: r.nest.length, names: r.names })) : [];
     const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
     if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
     const w = window.open('', '_blank');
