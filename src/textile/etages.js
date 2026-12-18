@@ -3,7 +3,8 @@
 // Mode « Étages » — logique pure (testable sous Node, recopiée
 // telle quelle dans acidome-cover-plus.html)
 // ---------------------------------------------------------
-function makeEtages(dome){
+// excluded (optionnel) : triangles couverts par des gabarits ; ils ne sont pas découpés en étages.
+function makeEtages(dome, excluded){
   const dist3 = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
 
   // 1) anneaux de nœuds : distance (en arêtes) depuis le sommet du dôme
@@ -27,6 +28,7 @@ function makeEtages(dome){
     const ring = vertexRings();
     const byBand = new Map();
     dome.faces.forEach(f => {
+      if (excluded && excluded.has(f.index)) return;
       const rs = f.pointIds.map(id => ring.get(id));
       const b = Math.min(...rs);
       if (!byBand.has(b)) byBand.set(b, []);
@@ -472,7 +474,9 @@ function makeEtages(dome){
       else if (!adj) { type = 'bord bas du dôme (ourlet)'; kind = 'ourlet'; side = 'H'; }
       else {
         const op = pof.get(adj.neighbor);
-        if (op === pc) {
+        if (!op) {   // voisin = triangle d'un gabarit (hors étages) : couture à faire avec le gabarit
+          type = 'couture avec gabarit'; kind = 'etage'; side = 'H'; other = 'gabarit';
+        } else if (op === pc) {
           type = 'fermeture : se recoud sur l\'autre extrémité de la bande'; kind = 'fermeture';
           side = face === first ? 'A' : 'B';
         } else {

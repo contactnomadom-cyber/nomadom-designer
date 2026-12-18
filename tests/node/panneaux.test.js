@@ -117,5 +117,17 @@ check(sT && sT.cut.length === 3 && Math.abs(sT.cutLength * sT.cutWidth) > 0.01, 
   check(PN.neighbourFor(dome, r.band, [{ id: 7, faces: nb }, { id: 8, faces: [] }]) === 7, 'voisin : le gabarit qui touche la bande est choisi');
   check(PN.neighbourFor(dome, r.band, [{ id: 8, faces: [] }]) === null, 'aucun voisin touchant la bande : pas de voisin choisi');
 }
+// découpe personnalisée : les triangles d'un gabarit sortent des étages ; sans exclusion, rien ne change
+{
+  const makeEt = req('etages.js', 'src/textile');
+  const plain = makeEt(dome), same = makeEt(dome, new Set());
+  const count = et => et.plan(0.5, 0.01, {}).reduce((a, b) => a + b.pieces.length, 0);
+  check(count(plain) === count(same), 'découpe sans gabarit : même nombre de morceaux qu\'avant');
+  const gab = new Set(c1.map(c => c.faces[0]).concat([one[0]]));
+  const cust = makeEt(dome, gab);
+  const used = cust.plan(0.5, 0.01, {}).flatMap(b => b.pieces.flatMap(pc => pc.chain));
+  check(used.length > 0 && used.every(i => !gab.has(i)), 'découpe personnalisée : aucun triangle de gabarit dans les étages');
+  check(used.length === F.length - gab.size, 'découpe personnalisée : tous les autres triangles restent découpés (' + used.length + ')');
+}
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ' contrôles)'));
 process.exit(fails.length ? 1 : 0);

@@ -45,6 +45,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
     check('G1·1' in rt(), 'laize globale reprise : le gabarit revient dans le plan de coupe')
+    # découpe personnalisée : bandeau automatique, retour au standard, reprise des gabarits
+    check('Découpe personnalisée' in pg.inner_text('#pnList'), 'gabarit présent : bandeau « Découpe personnalisée » affiché')
+    pg.click('#btnCutStd'); pg.wait_for_timeout(800)
+    check('Découpage standard' in pg.inner_text('#pnList') and 'Découpe personnalisée' not in pg.inner_text('#pnList'), 'retour au standard : bandeau standard, plus de découpe personnalisée')
+    pg.click('#btnCutCustom'); pg.wait_for_timeout(800)
+    check('Découpe personnalisée' in pg.inner_text('#pnList'), 'reprise des gabarits : découpe personnalisée à nouveau active')
     check(not errs, 'aucune erreur JavaScript' + (' : ' + str(errs[:2]) if errs else ''))
     b.close()
 print('RÉSULTAT : ' + ('OK' if not fails else 'ÉCHEC (' + str(len(fails)) + ')'))

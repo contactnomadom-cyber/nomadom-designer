@@ -793,6 +793,13 @@
   // 27/10 : marges A/B + ourlet, contour de coupe, mode GoodKarma (toile.js).
   // ---------------------------------------------------------
   let etagesCache = null;     // plan de découpe courant
+  let cutIgnoreGab = false;   // true : l'utilisateur a choisi le découpage standard malgré les gabarits (non sauvegardé)
+  // triangles couverts par des gabarits : ils sortent des étages (découpe personnalisée)
+  function gabExcluded(){
+    const s = new Set();
+    if (!cutIgnoreGab) panels.forEach(p => (p.copies || []).forEach(c => c.forEach(i => s.add(i))));
+    return s;
+  }
   let etagesTool = null;      // fonctions etages.js liées au dôme courant
   let selectedPiece = null;   // nom de la pièce sélectionnée (ex. 'E2-1') ou null
   let sheetCache = new Map(); // nom -> fiche patron (avec marges)
@@ -842,7 +849,9 @@
   // renvoie false tant que la découpe n'est pas prête (recherche en cours)
   function ensureEtages(){
     if (etagesCache) return true;
-    const strategy = ds.cut.strategy;
+    const excl = gabExcluded();
+    // découpe personnalisée : pas de recherche « moins de toile » (repli sur « moins de morceaux »)
+    const strategy = excl.size && ds.cut.strategy === 'toile' ? 'pieces' : ds.cut.strategy;
     let res;
     if (strategy === 'toile') {
       if (!optimState || optimState.key !== cutKey()) { startOptim(); return false; }
@@ -850,7 +859,7 @@
       etagesTool = optimState.tool;
       res = optimState.result;
     } else {
-      etagesTool = makeEtages(ds.dome);
+      etagesTool = makeEtages(ds.dome, excl);
       res = Toile.planFabric(etagesTool, ds.fabric.usable, ds.fabric.seam, ds.fabric.overlapTol,
         { strategy, base: ds.cut.baseRow });
     }
@@ -1881,11 +1890,15 @@
   }
   let pnSigCache = null;
   function updatePanelsReadout(){
-    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
-    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; }  // le plan de coupe suit les gabarits
+    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.copies, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
+    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; etagesCache = null; }  // le plan de coupe et les Étages suivent les gabarits
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
+    // bandeau : découpe personnalisée (les triangles des gabarits sortent des Étages)
+    const customHtml = gabExcluded().size > 0
+      ? '<div class="ds-warn">Découpe personnalisée : les triangles des gabarits ne sont plus découpés en étages. <button type="button" id="btnCutStd">Revenir au découpage standard</button></div>'
+      : (cutIgnoreGab && panels.length ? '<div class="muted">Découpage standard (gabarits ignorés). <button type="button" id="btnCutCustom">Reprendre les gabarits</button></div>' : '');
     // mètres linéaires par matière : longueur du rouleau dédié (toile sur le rouleau principal : partagé avec les Étages)
     const nrM = ensureNest();
     const metres = m => {
@@ -1895,7 +1908,11 @@
       if (m === 'toile' && nrM.placed.some(pl => pl.name.startsWith('G'))) return ' · ' + nrM.length.toFixed(2).replace('.', ',') + ' m linéaires (rouleau principal, avec les Étages)';
       return '';
     };
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml, metres });
+    el.innerHTML = customHtml + Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml, metres });
+    const bStd = document.getElementById('btnCutStd'), bCus = document.getElementById('btnCutCustom');
+    const toggleCut = v => { cutIgnoreGab = v; etagesCache = null; nestCache = null; updatePanelsReadout(); render(); render2D(); };
+    if (bStd) bStd.addEventListener('click', () => toggleCut(true));
+    if (bCus) bCus.addEventListener('click', () => toggleCut(false));
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
