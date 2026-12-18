@@ -100,5 +100,22 @@ check(htmlP.includes('PVC cristal') && htmlP.includes('à valider en atelier') &
 check(PF.document([], dome, deps, meta) === '' && PF.sheet(dome, [], deps, 0.02) === null, 'aucun panneau : pas de document ; groupe vide : pas de fiche');
 const tiny = PN.make(3, one, 0); const sT = PF.sheet(dome, one, deps, 0);
 check(sT && sT.cut.length === 3 && Math.abs(sT.cutLength * sT.cutWidth) > 0.01, 'un seul triangle, marge 0 : fiche triangulaire');
+// ----- laize manquante (étape 4) : coupe sur arêtes de triangles, bande reprise par le voisin -----
+{
+  const adj = dome.faceAdjacency;
+  const grow = (start, n) => { const S = [start], seen = new Set(S); for (let i = 0; i < S.length && S.length < n; i++) (adj[S[i]] || []).forEach(a => { if (S.length < n && !seen.has(a.neighbor)) { seen.add(a.neighbor); S.push(a.neighbor); } }); return S; };
+  const measure = faces => { const sh = PF.sheet(dome, faces, deps, 0, null); if (!sh) return { width: Infinity, tops: new Map() }; const tops = new Map(); sh.triangles.forEach(t => tops.set(t.idx, Math.max(...t.pts.map(q => q.y)))); return { width: sh.cutWidth, tops }; };
+  const group = grow(0, 30);
+  const w0 = measure(group).width, U = w0 * 0.6;
+  const r = PN.splitToFit(dome, group, measure, U);
+  check(r.ok && r.widthAfter <= U + 1e-9, 'laize manquante : la partie gardée tient dans la laize utile (' + (r.ok ? (r.widthAfter).toFixed(3) : r.reason) + ' ≤ ' + U.toFixed(3) + ')');
+  check(r.ok && r.band.length > 0 && r.keep.length + r.band.length === group.length && r.keep.every(f => group.includes(f)), 'laize manquante : bande = triangles retirés, rien perdu ni inventé');
+  check(r.ok && PN.connected(dome, r.keep), 'laize manquante : la partie gardée reste d\'un seul morceau (coupe sur arêtes)');
+  const rFit = PN.splitToFit(dome, group, measure, w0 + 1);
+  check(rFit.ok && rFit.band.length === 0, 'gabarit qui tient : aucune bande retirée');
+  const nb = grow(r.band[0], 12).filter(f => !group.includes(f) && !r.band.includes(f)).slice(0, 12);
+  check(PN.neighbourFor(dome, r.band, [{ id: 7, faces: nb }, { id: 8, faces: [] }]) === 7, 'voisin : le gabarit qui touche la bande est choisi');
+  check(PN.neighbourFor(dome, r.band, [{ id: 8, faces: [] }]) === null, 'aucun voisin touchant la bande : pas de voisin choisi');
+}
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ' contrôles)'));
 process.exit(fails.length ? 1 : 0);

@@ -1826,11 +1826,43 @@
       return '<div class="pn-row"><span>Bord ' + (i + 1) + ' — ' + name[s] + '</span> <label>marge (mm) <input type="number" min="0" max="200" step="1" value="' + (ov != null ? ov : '') + '" placeholder="' + Math.round(sh.margins[i] * 1000) + '" data-pn-ov="' + p.id + ':' + sh.keys[i] + '" style="width:70px"></label></div>';
     }).join('') + '</details>';
   }
+  // Laize manquante (étape 4) : mesure d'un gabarit (largeur de coupe et hauteur de chaque triangle), laize utile du gabarit.
+  function pnDeps(){ return { Unfold, Toile, Export: CoverExport }; }
+  function pnMeasure(p, faces){
+    const sh = PanneauFiche.sheet(ds.dome, faces, pnDeps(), pnMarginFn(p), pnNodeLabels());
+    if (!sh) return { width: Infinity, tops: new Map() };
+    const tops = new Map(); sh.triangles.forEach(t => tops.set(t.idx, Math.max(...t.pts.map(q => q.y)) * 1000));
+    return { width: sh.cutWidth * 1000, tops };
+  }
+  function pnUsable(p){ const lz = pnLz(p); return lz.laize - 2 * lz.selvage; }
+  function pnSplitHtml(p){
+    let h = '';
+    const U = pnUsable(p), m = pnMeasure(p, p.faceIndices);
+    if (m.width > U + 1e-6) h += '<div class="ds-warn">⚠ Laize manquante : <b>' + Math.round(m.width - U) + ' mm</b> de trop (largeur de coupe ' + Math.round(m.width) + ' mm, laize utile ' + Math.round(U) + ' mm). <button type="button" data-pn-split="' + p.id + '">Couper à la laize et reprendre la bande au voisin</button></div>';
+    if (p.splitMsg) h += '<div class="muted">' + p.splitMsg + '</div>';
+    return h;
+  }
+  // Coupe à la laize : retire la bande en trop, la donne au voisin qui partage le plus d'arêtes, vérifie qu'il tient.
+  function pnSplit(p){
+    if (!p) return;
+    const r = Panneaux.splitToFit(ds.dome, p.faceIndices, faces => pnMeasure(p, faces), pnUsable(p));
+    if (!r.ok) { p.splitMsg = 'Impossible : ' + r.reason + '. Rien n\'a été changé.'; updatePanelsReadout(); return; }
+    const nid = Panneaux.neighbourFor(ds.dome, r.band, panels.filter(o => o !== p).map(o => ({ id: o.id, faces: o.faceIndices })));
+    if (nid == null) { p.splitMsg = 'Aucun gabarit voisin ne touche la bande (' + r.band.length + ' △) : rien n\'a été changé.'; updatePanelsReadout(); return; }
+    const n = panels.find(o => o.id === nid), nFaces = n.faceIndices.concat(r.band), nm = pnMeasure(n, nFaces), nU = pnUsable(n);
+    if (nm.width > nU + 1e-6) { p.splitMsg = 'Le voisin #' + n.id + ' serait trop large (' + Math.round(nm.width) + ' mm pour ' + Math.round(nU) + ' mm utiles) : il faudrait le couper aussi. Rien n\'a été changé.'; updatePanelsReadout(); return; }
+    p.faceIndices = r.keep.slice(); p.copies = [p.faceIndices.slice()]; p.cands = null;
+    n.faceIndices = nFaces; n.copies = [nFaces.slice()]; n.cands = null;
+    pnResize(p); pnResize(n);
+    p.splitMsg = 'Bande de ' + r.band.length + ' △ reprise par le gabarit #' + n.id + '. Largeur ' + Math.round(r.widthBefore) + ' → ' + Math.round(r.widthAfter) + ' mm (laize utile ' + Math.round(pnUsable(p)) + ' mm). Marges des bords recalculées selon le sens dessus/dessous.';
+    n.splitMsg = 'A reçu une bande du gabarit #' + p.id + ' : largeur ' + Math.round(nm.width) + ' mm (laize utile ' + Math.round(nU) + ' mm).';
+    updatePanelsReadout(); render(); render2D();
+  }
   function updatePanelsReadout(){
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml });
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml });
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
@@ -1880,6 +1912,7 @@
     const d = b.dataset;
     if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
     if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
+    if (d.pnSplit) { pnSplit(panels.find(x => x.id === +d.pnSplit)); return; }
     if (d.pnSeamreset) { const p = panels.find(x => x.id === +d.pnSeamreset); if (p) { p.seam = null; updatePanelsReadout(); } return; }
     if (d.pnLzreset) { const p = panels.find(x => x.id === +d.pnLzreset); if (p) { pnLz(p).laizeTouched = false; updatePanelsReadout(); } return; }
     if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }

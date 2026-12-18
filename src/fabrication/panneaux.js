@@ -142,7 +142,7 @@
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
         (p.material === 'toile' && ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
-        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + copies + miss + '</div>';
+        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
@@ -204,7 +204,42 @@
     return { tris, edges, minx, miny, w: Math.max(...xs) - minx, h: Math.max(...ys) - miny, placed: r.placements.length, wanted: faces.length };
   }
 
-  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html, laizeTest, laizeBox, MARGIN_STEPS };
+  // ----- laize manquante (étape 4) -----
+  // Le gabarit trop large est coupé le long d'arêtes de triangles : on retire, un par un, le triangle le plus haut
+  // (dans le sens de la largeur) qui laisse le reste connecté, jusqu'à ce que la largeur tienne dans la laize utile.
+  // measure(faces) → { width (mm), tops: Map(triangle → hauteur max dans la coupe, mm) } : fourni par l'appli.
+  function connectedWithout(dome, S, f) {
+    const T = new Set(S); T.delete(f); if (!T.size) return false;
+    const start = [...T][0], seen = new Set([start]), q = [start];
+    while (q.length) { const c = q.pop(); (dome.faceAdjacency[c] || []).forEach(a => { if (T.has(a.neighbor) && !seen.has(a.neighbor)) { seen.add(a.neighbor); q.push(a.neighbor); } }); }
+    return seen.size === T.size;
+  }
+  function splitToFit(dome, faces, measure, usableMm) {
+    const keep = new Set(faces), band = [];
+    let m = measure([...keep]); const widthBefore = m.width;
+    if (!(m.width > usableMm + 1e-6)) return { ok: true, keep: [...keep], band, widthBefore, widthAfter: m.width };
+    while (m.width > usableMm + 1e-6) {
+      if (keep.size <= 1) return { ok: false, reason: 'un seul triangle ne tient pas dans la laize', widthBefore };
+      const cands = [...keep].filter(f => connectedWithout(dome, keep, f)).sort((a, b) => (m.tops.get(b) || 0) - (m.tops.get(a) || 0));
+      if (!cands.length) return { ok: false, reason: 'aucune arête de triangle ne permet de couper sans séparer le gabarit', widthBefore };
+      keep.delete(cands[0]); band.push(cands[0]);
+      m = measure([...keep]);
+    }
+    return { ok: true, keep: [...keep], band, widthBefore, widthAfter: m.width };
+  }
+  // Voisin qui reprend la bande : le gabarit qui partage le plus d'arêtes avec elle (null si aucun).
+  // others = [{ id, faces }]
+  function neighbourFor(dome, band, others) {
+    let best = null, bestN = 0;
+    others.forEach(o => {
+      const S = new Set(o.faces); let n = 0;
+      band.forEach(b => (dome.faceAdjacency[b] || []).forEach(a => { if (S.has(a.neighbor)) n++; }));
+      if (n > bestN) { bestN = n; best = o.id; }
+    });
+    return best;
+  }
+
+  const Panneaux = { MATERIALS, TOL, gabarit, area, centroid, connected, candidates, place, move, make, html, laizeTest, laizeBox, MARGIN_STEPS, splitToFit, neighbourFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = Panneaux;
   else global.Panneaux = Panneaux;
 })(typeof window !== 'undefined' ? window : globalThis);
