@@ -125,7 +125,8 @@
   function make(id, faceIndices, margin) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, margin: margin == null ? 0.02 : margin, copies: [faceIndices.slice()], cands: null }; }
 
   // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
-  function html(panels, dome, selectedKey, lzHtml) {
+  // ui (facultatif) = { seam(p) : champs A / B / ourlet (toile), sides(p) : liste des bords }, fournis par l'appli
+  function html(panels, dome, selectedKey, lzHtml, ui) {
     if (!panels.length) return '';
     let tot = { toile: 0, pvc: 0 };
     const rows = panels.map(p => {
@@ -139,9 +140,9 @@
         ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce gabarit">✕</button><div class="pn-row">' +
         '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
-        '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label></div>' +
+        (p.material === 'toile' && ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
-        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + copies + miss + '</div>';
+        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';

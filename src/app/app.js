@@ -1798,11 +1798,39 @@
     } catch (err) { res = null; }
     return Panneaux.laizeBox(p, lz, res);
   }
+  // Marges de couture par gabarit (étape 3). Toile : A dessus (recouvrant), B dessous (recouvert), ourlet H.
+  // p.seam = {A,B,H} en mm, absent = réglages globaux de Cover+ ; p.ov = { 'idA-idB': mm } = exception sur un bord.
+  // PVC cristal : une marge unique (p.margin), recouvrement de pose.
+  function pnSeam(p){
+    if (p.seam) return p.seam;
+    const s = ds.fabric.seam; return { A: Math.round(s.A * 1000), B: Math.round(s.B * 1000), H: Math.round(s.hem * 1000) };
+  }
+  function pnMarginFn(p){
+    return info => {
+      if (p.material === 'pvc') return p.margin;
+      const ov = p.ov && p.ov[info.key]; if (ov != null) return ov / 1000;
+      const s = pnSeam(p); return (info.side === 'A' ? s.A : info.side === 'B' ? s.B : s.H) / 1000;
+    };
+  }
+  function pnSeamInputs(p){
+    const s = pnSeam(p), inp = (k, t) => '<label>' + t + ' <input type="number" min="0" max="200" step="1" value="' + s[k] + '" data-pn-seam="' + p.id + ':' + k + '" style="width:64px"></label>';
+    return inp('A', 'Marge A, dessus (mm)') + inp('B', 'Marge B, dessous (mm)') + inp('H', 'Ourlet (mm)') +
+      (p.seam ? ' <button type="button" data-pn-seamreset="' + p.id + '" title="Reprendre les réglages généraux de Cover+">↺ Réglages Cover+</button>' : ' <span class="muted">= réglages Cover+</span>');
+  }
+  function pnSidesHtml(p){
+    const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, { Unfold, Toile, Export: CoverExport }, pnMarginFn(p), pnNodeLabels());
+    if (!sh) return '';
+    const name = { A: 'dessus (A)', B: 'dessous (B)', H: 'ourlet' };
+    return '<details class="pn-sides"><summary>Marge bord par bord (' + sh.sides.length + ' bords) — laisser vide = réglage général</summary>' + sh.sides.map((s, i) => {
+      const ov = p.ov && p.ov[sh.keys[i]];
+      return '<div class="pn-row"><span>Bord ' + (i + 1) + ' — ' + name[s] + '</span> <label>marge (mm) <input type="number" min="0" max="200" step="1" value="' + (ov != null ? ov : '') + '" placeholder="' + Math.round(sh.margins[i] * 1000) + '" data-pn-ov="' + p.id + ':' + sh.keys[i] + '" style="width:70px"></label></div>';
+    }).join('') + '</details>';
+  }
   function updatePanelsReadout(){
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml);
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml });
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
@@ -1815,7 +1843,7 @@
     if (!list.length) return;
     readFabricParams();
     const meta = tracingMeta('Fiches de traçage — gabarits');
-    meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS;
+    meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS; meta.marginOf = pnMarginFn;
     const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
     if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
     const w = window.open('', '_blank');
@@ -1841,6 +1869,8 @@
     const t = e.target, byId = id => panels.find(p => p.id === +id);
     if (t.dataset.pnLz) {
       const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; if (k === 'laize') lz.laizeTouched = true; updatePanelsReadout(); } }
+    else if (t.dataset.pnSeam) { const [id, k] = t.dataset.pnSeam.split(':'), p = byId(id); if (p) { p.seam = Object.assign({}, pnSeam(p)); p.seam[k] = Math.max(0, Math.min(200, +t.value || 0)); p.marginAuto = false; updatePanelsReadout(); } }
+    else if (t.dataset.pnOv) { const [id, key] = t.dataset.pnOv.split(':'), p = byId(id); if (p) { p.ov = p.ov || {}; if (t.value === '') delete p.ov[key]; else p.ov[key] = Math.max(0, Math.min(200, +t.value || 0)); updatePanelsReadout(); } }
     else if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
     else if (t.dataset.pnMargin) { const p = byId(t.dataset.pnMargin); if (p) { p.margin = Math.max(0, Math.min(0.2, (+t.value || 0) / 1000)); p.marginAuto = false; updatePanelsReadout(); } }
     else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
@@ -1850,6 +1880,7 @@
     const d = b.dataset;
     if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
     if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
+    if (d.pnSeamreset) { const p = panels.find(x => x.id === +d.pnSeamreset); if (p) { p.seam = null; updatePanelsReadout(); } return; }
     if (d.pnLzreset) { const p = panels.find(x => x.id === +d.pnLzreset); if (p) { pnLz(p).laizeTouched = false; updatePanelsReadout(); } return; }
     if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
@@ -2147,7 +2178,7 @@
     return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
       floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
       panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
-        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null })) } };
+        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null, seam: p.seam ? Object.assign({}, p.seam) : null, ov: Object.assign({}, p.ov || {}) })) } };
   }
   // Reprend une photo : champs en silence, UNE seule régénération, puis ouvertures/portes/plancher, puis panneaux.
   // Retourne la liste des réglages qui n'ont pas pu être repris (rien n'est caché).
@@ -2175,6 +2206,8 @@
       const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
       if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
       const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
+      if (q.seam && typeof q.seam === 'object') { const n = v => Math.max(0, Math.min(200, +v || 0)); p.seam = { A: n(q.seam.A), B: n(q.seam.B), H: n(q.seam.H) }; }
+      if (q.ov && typeof q.ov === 'object') { p.ov = {}; Object.keys(q.ov).forEach(k => { if (/^\d+-\d+$/.test(k)) p.ov[k] = Math.max(0, Math.min(200, +q.ov[k] || 0)); }); }
       if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched, laizeTouched: !!z.laizeTouched }; }
       const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
       panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
