@@ -1116,7 +1116,7 @@
   // traçage ni CSV de fabrication n'est fourni pour elle.
   function tracingBlocked(){ return ds.cut.strategy === 'axes'; }
   const AXES_BLOCK_HTML = '<span class="axes-block">⛔ Fiches de traçage non fournies : découpe déconseillée (coutures montantes alignées → étanchéité)</span>';
-  function printTracing(sheets, withSummary, title){
+  function printTracing(sheets, withSummary, title, withGabarits){
     if (tracingBlocked()) return;
     if (laizeFailures().length || fabricationStatus().level === 'red') { render2D(); return; }   // étapes 3 et 5 : export refusé
     const meta = tracingMeta(title);
@@ -1127,7 +1127,12 @@
     meta.roll = nr;
     meta.placements = new Map(nr.placed.map(p => [p.name, p]));
     if (withSummary) meta.gabarits = gabGroups;
-    const html = CoverExport.tracingDocument(sheets, meta, withSummary);
+    let html = CoverExport.tracingDocument(sheets, meta, withSummary);
+    // « tout exporter » : fiches de TOUS les gabarits (groupées par rouleau) à la suite des morceaux des Étages
+    if (withGabarits && panels.length) {
+      const g = panelFichesHtml(panels), m = g && g.match(/<body[^>]*>([\s\S]*)<\/body>/);
+      if (m) html = html.replace('</body>', () => '<div style="page-break-before:always"></div>' + m[1] + '</body>');
+    }
     const w = window.open('', '_blank');
     if (w) {
       w.document.open(); w.document.write(html); w.document.close();
@@ -1946,16 +1951,21 @@
   let pnLabels = null;
   function pnNodeLabels(){ if (!pnLabels || pnLabels.gen !== ds.gen) { pnLabels = makeEtages(ds.dome).nodeLabels(); pnLabels.gen = ds.gen; } return pnLabels; }
   // fiches de traçage des panneaux : page imprimable (même méthode que les morceaux : deux arcs à la corde + équerre)
-  function printPanelFiches(which){
-    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
-    if (!list.length) return;
+  // document de fiches de traçage des gabarits de la liste (page « Matière à commander » en tête)
+  function panelFichesHtml(list){
+    if (!list.length) return '';
     readFabricParams();
     const meta = tracingMeta('Fiches de traçage — gabarits');
     meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS; meta.marginOf = pnMarginFn;
     // matière à commander : une ligne par référence de rouleau (page de synthèse en tête de fiches)
     const nrT = ensureNest();
     meta.refTotals = nrT ? nrT.extra.map(r => ({ name: r.name, material: r.matLabel, laize: r.laize, U: r.U, metres: r.nest.length, names: r.names })) : [];
-    const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+    return PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+  }
+  function printPanelFiches(which){
+    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
+    if (!list.length) return;
+    const html = panelFichesHtml(list);
     if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
     const w = window.open('', '_blank');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); }

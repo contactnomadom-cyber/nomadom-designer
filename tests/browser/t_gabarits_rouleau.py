@@ -97,6 +97,14 @@ with sync_playwright() as p:
     check('Découpage standard' in pg.inner_text('#pnList') and 'Découpe personnalisée' not in pg.inner_text('#pnList'), 'retour au standard : bandeau standard, plus de découpe personnalisée')
     pg.click('#btnCutCustom'); pg.wait_for_timeout(800)
     check('Découpe personnalisée' in pg.inner_text('#pnList'), 'reprise des gabarits : découpe personnalisée à nouveau active')
+    # « Tout exporter » : morceaux des Étages + fiches de TOUS les gabarits + matière à commander, dans un même document
+    pg.click('#btnRoll'); pg.wait_for_timeout(800)
+    check(pg.query_selector('#btnPrintAll2') is not None, 'bouton « Tout exporter » présent')
+    if pg.query_selector('#btnPrintAll2'):
+        with pg.expect_popup() as pop: pg.click('#btnPrintAll2')
+        pg.wait_for_timeout(800)
+        ph = pop.value.content()
+        check('Matière à commander' in ph and 'Gabarit G1' in ph and 'Gabarit G2' in ph and 'Traçage' in ph, 'tout exporter : fiches de tous les gabarits et matière à commander dans le même document')
     check(not errs, 'aucune erreur JavaScript' + (' : ' + str(errs[:2]) if errs else ''))
     b.close()
 print('RÉSULTAT : ' + ('OK' if not fails else 'ÉCHEC (' + str(len(fails)) + ')'))

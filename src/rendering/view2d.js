@@ -168,7 +168,7 @@
       el.innerHTML = h + '</table>' + stacked + (nr.excludedGab && nr.excludedGab.length ? '<div class="bad">⚠ Gabarit(s) non inclus, trop larges pour leur laize : ' + nr.excludedGab.map(x => x.id + ' (il manque ' + mm(x.miss) + ' mm de laize — voir « laize manquante » dans l\'onglet Gabarits)').join(', ') + '</div>' : '');
       const rollSel = document.getElementById('rollViewSel');
       if (rollSel) rollSel.addEventListener('change', () => { rollView = (rollSel.value === 'main' || rollSel.value === 'all') ? rollSel.value : Number(rollSel.value); render2DRoll(); });
-      if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));
+      if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme', true));
     }
 
     // ---------------------------------------------------------
