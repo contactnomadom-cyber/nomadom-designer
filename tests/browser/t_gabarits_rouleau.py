@@ -75,6 +75,14 @@ with sync_playwright() as p:
     check(pick('PVC cristal 1820') and 'G1·1' in rt() and 'G2·1' in rt(), 'deux gabarits de la référence : un seul rouleau « PVC cristal 1820 » les contient tous les deux')
     pick('principal')
     check('G1·1' not in rt() and 'G2·1' not in rt(), 'les gabarits de la référence ne sont plus sur le rouleau général')
+    # « Tous les rouleaux » : rouleaux empilés, total = somme des métrages affichés
+    pick('Tous les rouleaux'); tt = rt()
+    import re
+    ms = [float(x) for x in re.findall(r'Rouleau (?:principal|« [^»]+ ») : ([\d.]+) m', tt)]
+    tot = re.search(r'Total tous rouleaux ([\d.]+) m', tt)
+    check(tot is not None and len(ms) >= 2 and abs(sum(ms) - float(tot.group(1))) < 0.02, 'tous les rouleaux : total = somme des métrages des rouleaux empilés')
+    check('Rouleau « PVC cristal 1820 »' in tt and 'G1·1' in tt and 'G2·1' in tt, 'tous les rouleaux : le rouleau de référence et ses gabarits sont affichés')
+    pick('principal')
     # 4) retirer la référence : le gabarit 1 repasse en toile générale
     pg.select_option('[data-pn-refsel="1"]', ''); pg.wait_for_timeout(400)
     pg.select_option('[data-pn-mat="1"]', 'toile'); pg.wait_for_timeout(400)
