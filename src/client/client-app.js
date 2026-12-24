@@ -106,7 +106,7 @@
       (o.entryLabel ? '\n- Entrée : ' + o.entryLabel : '') + (o.colorLabel ? '\n- Couleur de toile : ' + o.colorLabel : '');
     if (o.estimate) {
       const e = o.estimate, eu = global.Prix ? global.Prix.euros : (x => Math.round(x) + ' €');
-      body += '\n\nPrix estimatif affiché (' + e.affichage + ') : ' + (e.total > 0 ? eu(e.total) + ' (de ' + eu(e.low) + ' à ' + eu(e.high) + ')' : 'à chiffrer') +
+      body += '\n\nPrix estimatif affiché (' + e.affichage + ') : ' + (e.total > 0 ? (e.presentation === 'a-partir-de' ? 'à partir de ' + eu(e.total) : eu(e.total) + ' (de ' + eu(e.low) + ' à ' + eu(e.high) + ')') : 'à chiffrer') +
         (e.missing ? ' — ' + e.missing + ' poste(s) à chiffrer' : '');
     }
     body += '\n\nConfiguration : ' + params + (o.resumeUrl ? '\nRevoir ma configuration : ' + o.resumeUrl : '') + '\n\nMerci.\n';
@@ -253,7 +253,7 @@
       const cfg = configFor(st.freq, st.D, { windows: [...st.windows], entry: st.entry, color: st.color });
       st.D = cfg.diameter; dRange.value = cfg.diameter; dNum.value = cfg.diameter.toFixed(2); freq.value = cfg.frequency;
       if (!dome || dome.params.detail !== model(cfg.frequency).params.detail || dome.params.radius !== cfg.diameter / 2) dome = buildDome(cfg);
-      const sizes = publicSizes(dome), stt = Status.geometry(dome, cfg.method), est = PX.estimate(cfg, T);
+      const sizes = publicSizes(dome), stt = Status.geometry(dome, cfg.method), est = PX.estimate(cfg, T, { floorDiameter: sizes.floorDiameter });
       current = cfg;
       $('height').textContent = fmt(sizes.height) + ' m';
       $('floorD').textContent = fmt(sizes.floorDiameter) + ' m';
@@ -267,8 +267,9 @@
       doc.querySelectorAll('input[name=color]').forEach(el => { el.checked = el.value === st.color; });
       // devis
       $('quoteTable').innerHTML = est.lines.map(l => '<tr><td>' + esc(l.label) + (l.qty > 1 ? ' × ' + l.qty : '') + '</td><td>' + price(l.amount) + '</td></tr>').join('');
-      $('total').innerHTML = est.total > 0 ? PX.euros(est.total) : '<span class="tbd">à chiffrer</span>';
-      $('range').textContent = est.total > 0 ? 'Fourchette : de ' + PX.euros(est.low) + ' à ' + PX.euros(est.high) + ' (± ' + Math.round(est.marge * 100) + ' %)' : '';
+      const from = est.presentation === 'a-partir-de';
+      $('total').innerHTML = est.total > 0 ? (from ? 'à partir de ' : '') + PX.euros(est.total) : '<span class="tbd">à chiffrer</span>';
+      $('range').textContent = est.total > 0 && !from ? 'Fourchette : de ' + PX.euros(est.low) + ' à ' + PX.euros(est.high) + ' (± ' + Math.round(est.marge * 100) + ' %)' : '';
       $('missing').textContent = est.missing ? est.missing + ' poste(s) à chiffrer : le total ne les comprend pas.' : '';
       $('taxNote').textContent = 'Prix estimatif ' + (est.affichage === 'HTVA' ? 'hors TVA' : 'TVA comprise') + ', hors transport et montage. Le devis définitif vous est envoyé par e-mail.';
       $('quoteWarn').hidden = !cfg.windows.length;

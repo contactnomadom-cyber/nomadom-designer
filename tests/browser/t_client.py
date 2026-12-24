@@ -58,7 +58,7 @@ with sync_playwright() as p:
     pg.check('input[name=entry][value=sas]')
     # étape 4 : couleur
     pg.click('#next'); check(visible() == [3], 'étape 4 (Finition)')
-    check(pg.locator('input[name=color]').count() == 3, '3 couleurs proposées')
+    check(pg.locator('input[name=color]').count() == 5, '5 couleurs proposées (ébène, vert, écru, sable, gris)')
     pg.click('.swatch:has(input[value=gris])')
     check(pg.evaluate("() => clientApp.view.color") == '#a9aaa6', 'couleur grise appliquée au dôme 3D')
     # Retour garde les choix

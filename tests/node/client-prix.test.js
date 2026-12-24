@@ -16,23 +16,32 @@ const E = require(mods['dome-engine']), S = require(mods['status']), T = require
 Object.assign(globalThis, { DomeEngine: E, Status: S, Tarifs: T, Prix: P });
 const C = require(mods['client-app']);
 
-// ---------- 1. Grille livrée : aucun prix inventé ----------
-const kitVals = Object.values(T.kit).flat().map(p => p[1]);
-check(kitVals.every(v => v === null), 'grille livrée : aucun prix de kit inventé (tout à null)');
-check(T.fenetre === null && T.entrees.every(e => e.prix === null) && T.couleurs.every(c => c.supplement === null), 'grille livrée : fenêtre, entrées et couleurs à chiffrer');
+// ---------- 1. Grille livrée : prix publiés sur nomadom.be (24/12/2026), rien d'inventé ----------
+const SITE = [[5, 13450], [6, 14550], [7, 16700], [8, 18600], [9, 22100]];   // page /domes-geodesiques/, dôme avec connecteurs
+check(JSON.stringify(T.kit['3V']) === JSON.stringify(SITE) && JSON.stringify(T.kit['4V']) === JSON.stringify(SITE), 'kit : mêmes points que le simulateur de nomadom.be (Ø au sol 5 à 9 m)');
+check(T.kitDiametre === 'sol' && T.arrondi === 50 && T.presentation === 'a-partir-de', 'kit au diamètre au sol, arrondi à 50 €, présenté « à partir de » (comme le site)');
+check(T.fenetre === null && T.entrees.every(e => e.prix === null), 'fenêtre et entrées : à chiffrer (aucun prix sur le site)');
 check(T.affichage === 'HTVA', 'prix affichés hors TVA (décision du 24/12/2026)');
 check(T.entrees.map(e => e.id).join(',') === 'aplomb,sas,zip', 'entrées : porte d\'aplomb, sas, ouverture zippée');
-check(T.couleurs.map(c => c.id).join(',') === 'ecru,sable,gris' && T.couleurs.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)), 'couleurs : écru, sable, gris (teintes valides)');
-check(Object.keys(T.kit).join(',') === C.CATALOGUE.map(c => c.id).join(','), 'une ligne de kit par fréquence du catalogue');
-C.CATALOGUE.forEach(m => { const ds = T.kit[m.id].map(p => p[0]);
-  check(Math.min(...ds) === m.minD && Math.max(...ds) === m.maxD, m.id + ' : la grille couvre ' + m.minD + ' à ' + m.maxD + ' m'); });
-const e0 = P.estimate(C.configFor('3V', 5, { windows: [1, 2], entry: 'sas', color: 'gris' }), T);
-check(e0.total === 0 && e0.missing === 4 && e0.lines.every(l => l.amount === null), 'grille vide : 4 postes « à chiffrer », total 0');
+check(T.couleurs.map(c => c.id).join(',') === 'ebene,vert,ecru,sable,gris' && T.couleurs.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)), 'couleurs : ébène, vert (prix du site) puis écru, sable, gris');
+check(T.couleurs.filter(c => c.supplement === 0).map(c => c.id).join(',') === 'ebene,vert' && T.couleurs.slice(2).every(c => c.supplement === null), 'ébène et vert sans supplément ; écru, sable, gris à chiffrer');
+// même prix que le site pour un dôme de même diamètre au sol (le site arrondit à 50 €)
+const sitePrice = Db => { for (let i = 0; i < SITE.length - 1; i++) if (Db <= SITE[i + 1][0]) return SITE[i][1] + (SITE[i + 1][1] - SITE[i][1]) * (Db - SITE[i][0]) / (SITE[i + 1][0] - SITE[i][0]); };
+const quote = (f, D, x) => { const c = C.configFor(f, D, x || { color: 'ebene' }), s = C.publicSizes(C.buildDome(c)); return [P.estimate(c, T, { floorDiameter: s.floorDiameter }), s.floorDiameter]; };
+[['4V', 6], ['4V', 7], ['4V', 7.3], ['4V', 8], ['3V', 5.5], ['3V', 6]].forEach(([f, D]) => { const [e, Db] = quote(f, D);
+  check(e.total === Math.round(sitePrice(Db) / 50) * 50, f + ' Ø ' + D + ' m (au sol ' + Db.toFixed(2) + ' m) : à partir de ' + e.total + ' €, comme le site'); });
+const [e5, Db5] = quote('3V', 5);
+check(Db5 < 5 && e5.lines[0].amount === null, '3V Ø 5,00 m : ' + Db5.toFixed(2) + ' m au sol, sous les 5 m du site → kit à chiffrer (« sur devis »)');
+const [eS] = quote('4V', 7, { color: 'vert' });
+check(eS.lines.find(l => l.id === 'couleur').amount === 0 && eS.high === null && eS.low === eS.total, 'couleur vert : 0 € ; « à partir de » sans fourchette');
+const e0 = P.estimate(C.configFor('3V', 5, { windows: [1, 2], entry: 'sas', color: 'gris' }), T, { floorDiameter: Db5 });
+check(e0.total === 0 && e0.missing === 4 && e0.lines.every(l => l.amount === null), '3V Ø 5 m, sas, gris, 2 fenêtres : 4 postes « à chiffrer », total 0');
 
 // ---------- 2. Grille d'essai : le total est la somme des postes ----------
 const G = JSON.parse(JSON.stringify(T));
 G.kit = { '3V': [[3, 6000], [4, 8000], [5, 10000], [6, 13000]], '4V': [[6, 15000], [7, null], [8, 21000]] };
-G.fenetre = 250; G.entrees[0].prix = 1200; G.entrees[1].prix = 2400; G.couleurs[2].supplement = 300; G.marge = 0.1;
+G.kitDiametre = 'sphere'; G.presentation = 'fourchette'; G.arrondi = 0;   // grille d'essai : au diamètre de la sphère, en fourchette
+G.fenetre = 250; G.entrees[0].prix = 1200; G.entrees[1].prix = 2400; G.couleurs = G.couleurs.slice(2); G.couleurs[2].supplement = 300; G.marge = 0.1;
 check(near(P.kitPrice(G.kit['3V'], 5), 10000), 'kit 3V Ø 5,00 m = point de la grille (10 000)');
 check(near(P.kitPrice(G.kit['3V'], 5.5), 11500), 'kit 3V Ø 5,50 m interpolé (11 500)');
 check(near(P.kitPrice(G.kit['3V'], 3.3), 6600), 'kit 3V Ø 3,30 m interpolé (6 600)');

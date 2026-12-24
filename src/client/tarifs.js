@@ -3,7 +3,7 @@
 // SEUL FICHIER À MODIFIER POUR CHANGER LES PRIX. Aucun calcul ici.
 //  - montants en euros, HORS TVA (décision de Nathan du 24/12/2026) ;
 //  - null = « à chiffrer » : le poste s'affiche sans montant et n'entre pas dans le total ;
-//  - aucun prix n'a été inventé : tout est à remplir par Nathan.
+//  - aucun prix inventé : les prix viennent de nomadom.be (24/12/2026), le reste est à chiffrer.
 // Après modification : node scripts/build.mjs --manifest build/manifest.client.json
 // ---------------------------------------------------------
 (function (global) {
@@ -11,13 +11,20 @@
 
   const Tarifs = {
     affichage: 'HTVA',        // prix affichés hors TVA
-    marge: 0.15,              // fourchette affichée : total ± 15 % (à confirmer par Nathan)
+    marge: 0.15,              // utilisé seulement avec presentation 'fourchette' : total ± 15 %
 
-    // kit du dôme : [diamètre de la sphère (m), prix (€)] ; entre deux diamètres,
-    // le prix est interpolé en ligne droite. Un point à null rend le kit « à chiffrer » autour de lui.
+    // présentation du total : 'a-partir-de' (comme nomadom.be) ou 'fourchette' (total ± marge)
+    presentation: 'a-partir-de',
+    arrondi: 50,              // total arrondi à 50 € (comme le simulateur de nomadom.be)
+
+    // kit du dôme « avec connecteurs » (ossature et toile, coloris ébène ou vert) :
+    // [diamètre AU SOL (m), prix « à partir de » (€ HTVA)], entre deux diamètres interpolé en ligne droite.
+    // Source : simulateur de la page https://nomadom.be/domes-geodesiques/ (relevé le 24/12/2026).
+    // Hors 5 à 9 m au sol : « sur devis » (à chiffrer), comme sur le site.
+    kitDiametre: 'sol',
     kit: {
-      '3V': [[3, null], [4, null], [5, null], [6, null]],
-      '4V': [[6, null], [7, null], [8, null]]
+      '3V': [[5, 13450], [6, 14550], [7, 16700], [8, 18600], [9, 22100]],
+      '4V': [[5, 13450], [6, 14550], [7, 16700], [8, 18600], [9, 22100]]
     },
 
     // prix d'un triangle de toile remplacé par une fenêtre en PVC cristal (€ par triangle)
@@ -30,9 +37,12 @@
       { id: 'zip',    label: 'Ouverture zippée', detail: 'porte souple en toile, fermeture éclair', prix: null }
     ],
 
-    // couleurs de toile : teintes PROVISOIRES, à confirmer avec le fournisseur ;
-    // supplement = surcoût éventuel de la couleur (€), null = à chiffrer
+    // couleurs de toile : les prix « à partir de » de nomadom.be s'entendent en ébène ou vert (nuancier Dickson),
+    // donc supplément 0 pour ces deux-là ; écru, sable, gris (choix de Nathan du 24/12/2026) : supplément à chiffrer.
+    // Teintes (hex) PROVISOIRES, à confirmer avec le nuancier Dickson.
     couleurs: [
+      { id: 'ebene', label: 'Ébène', hex: '#3b3632', supplement: 0 },
+      { id: 'vert',  label: 'Vert',  hex: '#55684c', supplement: 0 },
       { id: 'ecru',  label: 'Écru',  hex: '#ece4d0', supplement: null },
       { id: 'sable', label: 'Sable', hex: '#d9c39a', supplement: null },
       { id: 'gris',  label: 'Gris',  hex: '#a9aaa6', supplement: null }

@@ -27,10 +27,12 @@
   const round = x => Math.round(x * 100) / 100;
 
   // cfg : { frequency, diameter, windows: [indices], entry, color }
-  // renvoie { lines: [{ id, label, qty, amount|null }], total, missing, low, high, marge, affichage }
-  function estimate(cfg, T) {
-    const lines = [];
-    const kit = kitPrice(T.kit[cfg.frequency], cfg.diameter);
+  // opts.floorDiameter : diamètre au sol (m), nécessaire si la grille du kit est donnée au sol (kitDiametre 'sol')
+  // renvoie { lines: [{ id, label, qty, amount|null }], total, missing, low, high, marge, affichage, presentation }
+  function estimate(cfg, T, opts) {
+    const lines = [], o = opts || {};
+    const Dkit = T.kitDiametre === 'sol' ? o.floorDiameter : cfg.diameter;
+    const kit = Dkit === undefined || Dkit === null ? null : kitPrice(T.kit[cfg.frequency], Math.round(Dkit * 1000) / 1000);
     lines.push({ id: 'kit', label: 'Dôme ' + cfg.frequency + ' Ø ' + cfg.diameter.toFixed(2).replace('.', ',') + ' m (structure et toile)', qty: 1,
       amount: kit === null ? null : round(kit) });
     const n = (cfg.windows || []).length;
@@ -40,9 +42,11 @@
     const c = T.couleurs.find(x => x.id === cfg.color);
     if (c) lines.push({ id: 'couleur', label: 'Couleur de toile : ' + c.label, qty: 1, amount: c.supplement === null || c.supplement === undefined ? null : round(c.supplement) });
     const known = lines.filter(l => l.amount !== null);
-    const total = round(known.reduce((s, l) => s + l.amount, 0));
-    return { lines, total, missing: lines.length - known.length,
-      low: round(total * (1 - T.marge)), high: round(total * (1 + T.marge)), marge: T.marge, affichage: T.affichage };
+    const step = T.arrondi || 0, sum = known.reduce((s, l) => s + l.amount, 0);
+    const total = round(step ? Math.round(sum / step) * step : sum), fromOnly = T.presentation === 'a-partir-de';
+    return { lines, total, missing: lines.length - known.length, presentation: fromOnly ? 'a-partir-de' : 'fourchette',
+      low: fromOnly ? total : round(total * (1 - T.marge)), high: fromOnly ? null : round(total * (1 + T.marge)),
+      marge: fromOnly ? 0 : T.marge, affichage: T.affichage };
   }
 
   // montant lisible : 12 345 €
