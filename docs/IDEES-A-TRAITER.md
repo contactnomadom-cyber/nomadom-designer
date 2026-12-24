@@ -273,12 +273,14 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   2. Pour l'atelier seulement, ou aussi pour la vitrine publique (ADR-0004) ?
   3. Simple décor (aperçu 3D), ou avec des calculs et des débits (terrasse, auvent) ?
 
-## 17. Simulateur public inspiré de domoschaja.com — ❓ (24/12/2026)
+## 17. Simulateur public inspiré de domoschaja.com — ❓ analyse faite, grille de prix à fournir (24/12/2026)
 - Demande de Nathan (24/12/2026) : « une analyse approfondie de domoschaja.com car je veux le même simulateur ».
 - Décidé : s'en inspirer pour les fonctions (ce que le visiteur choisit et voit), **sans recopier** son code, ses images ni sa marque (droits, même règle que l'idée 10). Base de départ : la vitrine (NOMAD-2026-009, ADR-0004).
+- Analyse faite le 24/12/2026 (fonctions + technique) : parcours en 7 étapes (Usage, Taille, Ouvertures, Entrée, Finition, Chantier, Devis) ; Three.js 0.160 avec ombres, paysage, mobilier intérieur et extérieur, jour/nuit, vue en coupe « 7 couches », vue de l'intérieur ; prix = kit selon la taille + ouvertures × prix unitaire + entrée + finitions extérieure et intérieure, clé en main au m², transport selon la distance (carte OpenStreetMap) ; fin du parcours par un message WhatsApp pré-rempli et un lien qui rouvre la configuration.
+- Décidé : la vitrine affichera un **prix estimatif** (réponse de Nathan, 24/12/2026), le devis définitif restant envoyé par e-mail.
 - Questions ouvertes ❓
-  1. Analyse bloquée le 24/12/2026 : le site n'est pas autorisé dans le réseau de la session cloud.
-  2. Fonctions à reprendre (options, prix affiché ou non, formulaire de devis…) : à décider après l'analyse.
+  1. Grille de prix Nomad'Om à fournir par Nathan : kit par taille, prix par ouverture, entrée, finitions, pose, transport.
+  2. Étapes à reprendre et ordre des fiches (voir le compte rendu du 24/12/2026).
 
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
