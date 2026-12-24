@@ -7,6 +7,12 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.36 — 24/12/2026 (nouvel habillage de l'interface, piste A)
+- Nouvelle apparence : fond crème, barre de titre brun espresso, boutons en pilule, panneaux arrondis avec une ombre légère, accent brun.
+- Nouvelle police de texte : Avenir Next (Mac) ou Trebuchet MS (Windows), avec Segoe UI en secours. Les chiffres et tableaux restent en police à chasse fixe.
+- Aucune fonction, aucun réglage et aucune disposition changés : seul le style a été touché.
+- Contrôle complet : 56 suites OK.
+
 ## 0.9.35 — 11/12/2026 (vue aplatie : le menu « Type d'ouverture » ne disparaît plus sans explication)
 - Avec une découpe qui permet la pelure d'orange, le menu **reste affiché même si le type choisi se recouvre à plat** : on peut en essayer un autre (avant, il disparaissait avec la pelure).
 - Avec « Moins de morceaux » ou « Moins de toile », la vue aplatie explique que le choix du type d'ouverture n'existe qu'avec « Moins de gabarits », « Triangle par triangle » ou « Gabarits alignés sur les axes ».
