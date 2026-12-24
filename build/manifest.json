@@ -17,6 +17,7 @@
     "peel-src":           "src/textile/peel.js",
     "design-src":         "src/products/habitat/design.js",
     "design-import-src":  "src/products/habitat/design-import.js",
+    "modeles-src":        "src/products/habitat/modeles.js",
     "kumiko-src":         "src/products/habitat/kumiko.js",
     "kumiko-layout-src":  "src/products/habitat/kumiko-layout.js",
     "sun-src":            "src/geometry/sun.js",

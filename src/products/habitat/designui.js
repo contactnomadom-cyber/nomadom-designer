@@ -63,6 +63,79 @@
   function changed() { save(); dirty3 = true; drawAll(); }
 
   // ---------------------------------------------------------
+  // Modèles sauvegardés : nom, miniature, fichier .json (logique dans modeles.js)
+  // ---------------------------------------------------------
+  const MDL = window.ModelesDesign;
+  let mdlMsg = '';
+  function mdlStorage() { try { return window.localStorage; } catch (e) { return null; } }
+  // l'aménagement tel quel, sans les fichiers 3D .glb (ils ne sont pas copiés dans un modèle)
+  function designForModel() { const d = JSON.parse(JSON.stringify(st)); delete d.models; return d; }
+  // capture de la vue 3D réduite en petite image ; sans moteur 3D, pas de miniature
+  function snapshotSmall(cb) {
+    const src = eng && eng.isThree && eng.snapshot ? eng.snapshot() : null;
+    if (!src) return cb(null);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const W = 320, H = 200, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+        const k = Math.min(W / img.width, H / img.height);
+        x.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k);
+        cb(c.toDataURL('image/jpeg', 0.7));
+      } catch (e) { cb(null); }
+    };
+    img.onerror = () => cb(null);
+    img.src = src;
+  }
+  function saveModel() {
+    const storage = mdlStorage();
+    if (!storage || !MDL) return alertBox('Sauvegarde impossible : le navigateur refuse le stockage.');
+    const nom = window.prompt('Nom du modèle :', 'Modèle ' + (MDL.load(storage).list.length + 1));
+    if (nom === null) return;
+    snapshotSmall(mini => {
+      const r = MDL.add(storage, nom, designForModel(), mini, Date.now());
+      if (!r.ok) return alertBox(r.error);
+      mdlMsg = '✔ « ' + r.entry.name + ' » sauvegardé' + (mini ? '' : ' (sans miniature : pas de vue 3D)') + (r.dropped > 0 ? ' — les plus anciens ont été retirés (limite ' + MDL.MAX + ')' : '') + '.';
+      renderModeles();
+    });
+  }
+  function renderModeles() {
+    const box = $('dsModeles'); if (!box || !MDL) return;
+    const storage = mdlStorage();
+    const cur = storage ? MDL.load(storage) : { list: [], error: 'mémoire du navigateur inaccessible' };
+    let h = '<h3 style="margin:0 0 6px">Mes modèles sauvegardés</h3>';
+    if (mdlMsg) h += '<div class="muted" style="font-family:var(--mono);font-size:11px;margin-bottom:6px">' + esc(mdlMsg) + '</div>';
+    if (cur.error) h += '<div class="ds-warn">⚠ ' + esc(cur.error) + '</div>';
+    if (!cur.list.length) h += '<p class="muted">Aucun modèle pour l\'instant. « Sauvegarder ce modèle » en garde une copie ici et prépare un fichier .json à télécharger.</p>';
+    cur.list.forEach(m => {
+      h += '<div style="display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap">'
+        + (m.miniature ? '<img src="' + esc(m.miniature) + '" alt="" style="width:96px;height:60px;object-fit:cover;border-radius:4px;background:#eee">' : '<span style="width:96px;height:60px;display:inline-block;border-radius:4px;background:#eee"></span>')
+        + '<span style="flex:1;min-width:120px"><b>' + esc(m.name) + '</b><br><span class="muted" style="font-family:var(--mono);font-size:11px">' + esc(m.date.slice(0, 10)) + '</span></span>'
+        + '<button data-mdl-dl="' + esc(m.id) + '">⬇ Fichier .json</button> '
+        + '<button data-mdl-del="' + esc(m.id) + '">Supprimer</button></div>';
+    });
+    h += '<p class="muted" style="font-family:var(--mono);font-size:11px">Pour charger un modèle : téléchargez son fichier, puis « Importer (.json) ». Il remplace l\'aménagement en cours.</p>';
+    box.innerHTML = h;
+  }
+  function mdlClick(e) {
+    const storage = mdlStorage(); if (!storage || !MDL) return;
+    const dl = e.target.closest('[data-mdl-dl]'), del = e.target.closest('[data-mdl-del]');
+    if (dl) {
+      const m = MDL.load(storage).list.find(x => x.id === dl.dataset.mdlDl); if (!m) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([MDL.toFile(m, { dome: window.CoverApp.label() })], { type: 'application/json' }));
+      a.download = MDL.fileName(m); document.body.appendChild(a); a.click(); a.remove();
+    } else if (del) {
+      const id = del.dataset.mdlDel;
+      const m = MDL.load(storage).list.find(x => x.id === id); if (!m) return;
+      if (!window.confirm('Supprimer « ' + m.name + ' » de ce navigateur ? (le fichier .json téléchargé reste à vous)')) return;
+      const r = MDL.remove(storage, id);
+      mdlMsg = r.ok ? '« ' + m.name + ' » supprimé de ce navigateur.' : r.error;
+      renderModeles();
+    }
+  }
+
+  // ---------------------------------------------------------
   // Construction de l'onglet
   // ---------------------------------------------------------
   function build() {
@@ -141,9 +214,11 @@
         <button id="dsPrint">Imprimer les plans (PDF) — un plan par niveau, à l'échelle</button>
         <button id="dsExport">Exporter l'aménagement (.json)</button>
         <label class="img-btn">Importer (.json)<input type="file" id="dsImport" accept="application/json,.json"></label>
+        <button id="dsSaveModel">💾 Sauvegarder ce modèle</button>
         <button id="dsClear">Tout effacer</button>
         <span class="muted" style="align-self:center;font-family:var(--mono);font-size:11px">L'aménagement est gardé automatiquement dans ce navigateur.</span>
       </div>
+      <div class="selection-readout" id="dsModeles"></div>
       </div>
       </div>`;
     if (window.SplitLayout) window.SplitLayout.mountAll(); // NOMAD-2026-008 Lot 1 : cadres réglables
@@ -238,6 +313,9 @@
       r.readAsText(f);
     });
     $('dsClear').addEventListener('click', () => { if ($('dsClear').dataset.armed) { st = Z.defaultState(); sel = null; syncInputs(); changed(); delete $('dsClear').dataset.armed; $('dsClear').textContent = 'Tout effacer'; } else { $('dsClear').dataset.armed = 1; $('dsClear').textContent = 'Confirmer : tout effacer ?'; setTimeout(() => { if ($('dsClear')) { delete $('dsClear').dataset.armed; $('dsClear').textContent = 'Tout effacer'; } }, 3000); } });
+    $('dsSaveModel').addEventListener('click', saveModel);
+    $('dsModeles').addEventListener('click', mdlClick);
+    renderModeles();
     planEvents();
     try { eng = window.Design3DThree && Design3DThree.create($('ds3d')); } catch (err) { eng = null; console.warn(err); }
     if (!eng) try { eng = window.Design3D && Design3D.create($('ds3d')); } catch (err) { eng = null; console.warn(err); }

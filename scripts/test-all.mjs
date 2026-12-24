@@ -36,6 +36,7 @@ const suites = [
   { key: 'status', name: 'Statuts 🟢🟡🟠🔴', cmd: ['node', [N('status.test.js'), MODS]] },
   { key: 'plan', name: 'Règles du plan de coupe (laize, rangée du bas, comparatif, CSV)', cmd: ['node', [N('plan-rules.test.js'), MODS]] },
   { key: 'design', name: 'Aménagement Design : contrôle des imports (M1)', cmd: ['node', [N('design-import.test.js'), MODS]] },
+  { key: 'modeles', name: 'Modèles Design sauvegardés (liste, miniature, fichier .json)', cmd: ['node', [N('modeles.test.js'), MODS]] },
   { key: 'kumiko', name: 'Panneaux Kumiko (moteur)', cmd: ['node', [N('kumiko.test.js'), MODS]] },
   { key: 'kumiko_layout', name: 'Kumiko posé sur le dôme (NOMAD-2026-003)', cmd: ['node', [N('kumiko-layout.test.js'), MODS]] },
   { key: 'door', name: 'Porte d\'aplomb (NOMAD-2026-005)', cmd: ['node', [N('door.test.js'), MODS]] },
@@ -50,7 +51,7 @@ const suites = [
   { key: 'mezz_frame', name: 'Ossature de la mezzanine', cmd: ['node', [N('mezz-frame.test.js'), MODS]] }
 ];
 const browser = quick ? ['t_beta.py', 't_status.py', 't_names.py']
-  : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_bibliotheque.py', 't_panneaux.py', 't_gabarits_laize.py', 't_gabarits_marges.py', 't_laize_manquante.py', 't_gabarits_rouleau.py', 't_projets.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
+  : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_bibliotheque.py', 't_panneaux.py', 't_gabarits_laize.py', 't_gabarits_marges.py', 't_laize_manquante.py', 't_gabarits_rouleau.py', 't_projets.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_modeles.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
 if (!noBrowser) browser.forEach(b => suites.push({ key: b.replace(/\.py$/, ''), name: 'Navigateur · ' + b, browser: true,
   cmd: ['python3', b === 't_beta.py' ? [W(b), html, path.join(CHECK, 'beta')] : [W(b), html]] }));
 
