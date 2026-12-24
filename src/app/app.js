@@ -1079,6 +1079,7 @@
       // rouleaux séparés (matière ou laize différente) : plan de coupe et métrage propres à chacun
       nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { name: g.name, ref: g.ref, material: g.material, matLabel: g.matLabel, laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
+      nestCache.widthOf = new Map(all.map(i => [i.name, i.W]));   // largeur de découpe de chaque morceau (m) : laize manquante
     }
     return nestCache;
   }
@@ -1902,7 +1903,7 @@
       const lz = pnLz(p), rf = refOf(p), mat = rf ? rf.material : p.material, lzKey = Math.round(lz.laize) + '|' + Math.round(lz.selvage);
       const key = rf ? 'ref|' + rf.id : mat + '|' + lzKey, Uw = (lz.laize - 2 * lz.selvage) / 1000;
       const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
-      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
+      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push({ id: '#' + p.id, miss: sh ? sh.cutWidth - Uw : 0 }); return; }   // ne tient pas dans SA laize : écarté, les autres rouleaux restent placés
       if (!groups.has(key)) groups.set(key, { name: rf ? rf.name : Panneaux.MATERIALS[mat].label, ref: rf ? rf.name : null, material: mat, matLabel: Panneaux.MATERIALS[mat].label, laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: !rf && mat === 'toile' && lzKey === globalKey });
       const g = groups.get(key);
       const c = sh.cut; let a = 0;

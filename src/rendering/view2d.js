@@ -53,11 +53,23 @@
       all.extra.forEach((r, i) => { o += '<option value="' + i + '"' + (rollView === i ? ' selected' : '') + '>Rouleau « ' + nm(r.name) + ' » — laize ' + mm(r.laize) + ' mm</option>'; });
       return '<div class="sheet-kpis"><label>Rouleau affiché <select id="rollViewSel">' + o + '</select></label></div>';
     }
+    // chiffres d'un rouleau : utilisation, chute (m²) et nombre de morceaux
+    function rollStatsHtml(nest, U){
+      const chute = (1 - nest.utilisation) * nest.length * U;
+      return '<span>Utilisation <b>' + Math.round(nest.utilisation*100) + ' %</b></span><span>Chute <b>' + chute.toFixed(2) + ' m²</b></span><span>Morceaux <b>' + nest.placed.length + '</b></span>';
+    }
+    // morceaux trop larges pour la laize de CE rouleau : en rouge, avec la laize qui manque (les autres restent placés)
+    function tooWideHtml(names, U, widthOf){
+      if (!names || !names.length) return '';
+      return '<div class="bad">⚠ Hors laize, non placés : ' + names.map(n => n + ' (il manque ' + mm((widthOf && widthOf.get(n) || U) - U) + ' mm de laize)').join(', ') +
+        ' — les autres morceaux de ce rouleau restent placés.</div>';
+    }
     // bloc d'un rouleau de référence : métrage, gabarits, morceaux (même tableau que le rouleau affiché seul)
-    function rollBlockHtml(r){
+    function rollBlockHtml(r, widthOf){
       let t = '<div class="sheet-head"><b>Rouleau « ' + r.name + ' » : ' + r.nest.length.toFixed(2) + ' m</b> — laize ' + mm(r.laize) + ' mm (utile ' + mm(r.U) + ' mm)</div>';
-      t += '<div class="sheet-kpis"><span>Métrage <b>' + r.nest.length.toFixed(2) + ' m</b></span><span>Gabarits : ' + r.names.join(', ') + '</span>' +
+      t += '<div class="sheet-kpis"><span>Métrage <b>' + r.nest.length.toFixed(2) + ' m</b></span>' + rollStatsHtml(r.nest, r.U) + '<span>Gabarits : ' + r.names.join(', ') + '</span>' +
         (r.complete ? '' : '<span class="ds-warn">⚠ incomplet</span>') + '</div>';
+      t += tooWideHtml(r.nest.tooWide, r.U, widthOf);
       t += '<table><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';
       r.nest.placed.slice().sort((a, b) => a.x - b.x).forEach(pl => {
         t += '<tr><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(r.selvage + pl.y) +
@@ -140,10 +152,11 @@
         h += '<div class="sheet-kpis"><span>Total tous rouleaux <b>' + (nr.length + extraM).toFixed(2) + ' m</b></span><span>Rouleaux <b>' + (1 + nrAll.extra.length) + '</b></span><span>Morceaux <b>' + pieces + '</b></span></div>';
         h += '<div class="sheet-head"><b>Rouleau principal : ' + nr.length.toFixed(2) + ' m</b> — laize ' + mm(ds.fabric.laize) + ' mm</div>';
       }
-      if (rv) h += '<div class="muted">Gabarits sur ce rouleau : ' + rv.names.join(', ') + (rv.complete ? '' : ' · ⚠ incomplet') + '</div>';
+      const gabs = rv ? rv.names : [...new Set(nr.placed.filter(pl => !pieceByName(pl.name)).map(pl => pl.name))];
+      h += '<div class="muted">Gabarits sur ce rouleau : ' + (gabs.length ? gabs.join(', ') : 'aucun') + (rv && !rv.complete ? ' · ⚠ incomplet' : '') + '</div>';
       h += '<div class="sheet-kpis"><span>Métrage <b>' + nr.length.toFixed(2) + ' m</b></span><span>Sans placement <b>' + nr.naive.toFixed(1) + ' m</b> (−' + Math.round(gain*100) + ' %)</span>' +
-        '<span>Utilisation de la toile <b>' + Math.round(nr.utilisation*100) + ' %</b></span><span>Contrôle chevauchements <b>' + (nr.check.overlaps + nr.check.outside === 0 ? '✓ aucun' : '✗ ' + nr.check.overlaps) + '</b></span></div>';
-      if (nr.tooWide.length) h += '<div class="bad">⚠ Hors laize, non placés : ' + nr.tooWide.join(', ') + '</div>';
+        rollStatsHtml(nr, rv ? rv.U : ds.fabric.usable) + '<span>Contrôle chevauchements <b>' + (nr.check.overlaps + nr.check.outside === 0 ? '✓ aucun' : '✗ ' + nr.check.overlaps) + '</b></span></div>';
+      h += tooWideHtml(nr.tooWide, rv ? rv.U : ds.fabric.usable, nrAll.widthOf);
       h += '<div class="muted">Règles : rotation 0° ou 180° seulement (droit-fil), jamais retourné (endroit), trait de coupe commun autorisé. X = distance depuis le début du rouleau, Y = distance depuis le bord de référence de la toile (lisière comprise), au coin bas-gauche du rectangle de coupe du morceau.</div>';
       h += '<table class="clickable"><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';
       nr.placed.slice().sort((a, b) => a.x - b.x).forEach(pl => {
@@ -151,8 +164,8 @@
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
       // avertissement seulement pour les gabarits qui ne tiennent pas dans leur propre laize
-      const stacked = allMode ? nrAll.extra.map(rollBlockHtml).join('') : '';
-      el.innerHTML = h + '</table>' + stacked + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus : ne tiennent pas dans leur laize.</div>' : '');
+      const stacked = allMode ? nrAll.extra.map(r => rollBlockHtml(r, nrAll.widthOf)).join('') : '';
+      el.innerHTML = h + '</table>' + stacked + (nr.excludedGab && nr.excludedGab.length ? '<div class="bad">⚠ Gabarit(s) non inclus, trop larges pour leur laize : ' + nr.excludedGab.map(x => x.id + ' (il manque ' + mm(x.miss) + ' mm de laize — voir « laize manquante » dans l\'onglet Gabarits)').join(', ') + '</div>' : '');
       const rollSel = document.getElementById('rollViewSel');
       if (rollSel) rollSel.addEventListener('change', () => { rollView = (rollSel.value === 'main' || rollSel.value === 'all') ? rollSel.value : Number(rollSel.value); render2DRoll(); });
       if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));

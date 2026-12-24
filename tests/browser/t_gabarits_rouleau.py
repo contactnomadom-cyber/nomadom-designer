@@ -52,6 +52,7 @@ with sync_playwright() as p:
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '900'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
     check('non inclus' in rt() and 'Rouleau « Toile »' not in rt(), 'laize 900 mm (trop étroite pour le gabarit) : avertissement, pas de rouleau')
+    check('il manque' in rt() and ' mm de laize' in rt(), 'laize 900 mm : le gabarit trop large est signalé avec la laize qui manque')
     pg.evaluate("document.querySelector('[data-pn-lzreset=\"1\"]') && document.querySelector('[data-pn-lzreset=\"1\"]').click()")
     pg.wait_for_timeout(300)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
@@ -82,6 +83,7 @@ with sync_playwright() as p:
     tot = re.search(r'Total tous rouleaux ([\d.]+) m', tt)
     check(tot is not None and len(ms) >= 2 and abs(sum(ms) - float(tot.group(1))) < 0.02, 'tous les rouleaux : total = somme des métrages des rouleaux empilés')
     check('Rouleau « PVC cristal 1820 »' in tt and 'G1·1' in tt and 'G2·1' in tt, 'tous les rouleaux : le rouleau de référence et ses gabarits sont affichés')
+    check('Utilisation' in tt and 'Chute' in tt and 'Morceaux' in tt, 'chiffres par rouleau : utilisation, chute et morceaux affichés')
     pick('principal')
     # 4) retirer la référence : le gabarit 1 repasse en toile générale
     pg.select_option('[data-pn-refsel="1"]', ''); pg.wait_for_timeout(400)
