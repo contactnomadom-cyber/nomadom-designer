@@ -31,6 +31,11 @@ with sync_playwright() as p:
     check(pg.evaluate("document.querySelectorAll('[data-pn-mat]').length") == 2, 'deux gabarits créés')
     pg.click('#btnRoll'); pg.wait_for_timeout(1500)
     rt = lambda: pg.inner_text('#panelsReadout') if pg.query_selector('#panelsReadout') else ''
+    # sélecteur « Rouleau affiché » : choisir un rouleau par une partie de son libellé ('principal' ou un nom)
+    def pick(label):
+        ok = pg.evaluate("(s) => { const sel = document.getElementById('rollViewSel'); if (!sel) return false; const o = [...sel.options].find(x => x.textContent.includes(s)); if (!o) return false; sel.value = o.value; sel.dispatchEvent(new Event('change')); return true; }", label)
+        pg.wait_for_timeout(400)
+        return ok
     check('G1·1' in rt() and 'G2·1' in rt(), 'gabarits sans référence : présents sur le rouleau général')
     check('non inclus' not in rt(), 'gabarits à la laize globale : pas d\'avertissement d\'exclusion')
     # laize différente pour le gabarit 1 : rouleau séparé à sa laize
@@ -38,8 +43,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '1100'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    check('Rouleau « Toile » : ' in rt() and 'laize 1100' in rt(), 'laize 1100 mm : rouleau séparé « Toile » affiché à la laize 1100')
+    check(pick('« Toile »') and 'laize 1100' in pg.evaluate("document.getElementById('rollViewSel').selectedOptions[0].textContent"), 'laize 1100 mm : rouleau séparé « Toile » proposé et affiché à la laize 1100')
     check('G1·1' in rt() and 'non inclus' not in rt(), 'laize 1100 mm : le gabarit est dans son rouleau séparé, sans avertissement')
+    pick('principal')
+    check('G1·1' not in rt() and 'G2·1' in rt(), 'rouleau principal : le gabarit posé sur le rouleau séparé n\'y figure pas')
+    pick('« Toile »')
     # laize trop étroite pour le gabarit lui-même : avertissement, pas de rouleau
     pg.click('[data-pn-lz="1:laize"]'); pg.fill('[data-pn-lz="1:laize"]', '900'); pg.dispatch_event('[data-pn-lz="1:laize"]', 'change'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
@@ -64,13 +72,14 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('[data-pn-lzopen=\"2\"]') && document.querySelector('[data-pn-lzopen=\"2\"]').click()"); pg.wait_for_timeout(300)
     pg.select_option('[data-pn-refsel="2"]', 'R1'); pg.wait_for_timeout(500)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
-    sec = rt().split('Rouleau « PVC cristal 1820 »')
-    check(len(sec) == 2 and 'G1·1' in sec[1] and 'G2·1' in sec[1], 'deux gabarits de la référence : un seul rouleau « PVC cristal 1820 » les contient tous les deux')
-    check('G1·1' not in sec[0] and 'G2·1' not in sec[0], 'les gabarits de la référence ne sont plus sur le rouleau général')
+    check(pick('PVC cristal 1820') and 'G1·1' in rt() and 'G2·1' in rt(), 'deux gabarits de la référence : un seul rouleau « PVC cristal 1820 » les contient tous les deux')
+    pick('principal')
+    check('G1·1' not in rt() and 'G2·1' not in rt(), 'les gabarits de la référence ne sont plus sur le rouleau général')
     # 4) retirer la référence : le gabarit 1 repasse en toile générale
     pg.select_option('[data-pn-refsel="1"]', ''); pg.wait_for_timeout(400)
     pg.select_option('[data-pn-mat="1"]', 'toile'); pg.wait_for_timeout(400)
     pg.click('#btnRoll'); pg.wait_for_timeout(1200)
+    pick('principal')
     check('G1·1' in rt() and 'PVC cristal 1820' in rt(), 'référence retirée : le gabarit 1 repasse sur le rouleau général, le gabarit 2 reste sur la référence')
     # découpe personnalisée : bandeau automatique, retour au standard, reprise des gabarits
     check('Découpe personnalisée' in pg.inner_text('#pnList'), 'gabarits présents : bandeau « Découpe personnalisée » affiché')
