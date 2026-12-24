@@ -266,6 +266,20 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
   2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
 
+## 16. Design : aménager aussi l'extérieur du dôme — 💡 (24/12/2026)
+- Demande de Nathan (24/12/2026) : « dans Design je veux avoir du contenu pour aménager l'extérieur aussi », pas seulement l'intérieur.
+- Questions ouvertes ❓
+  1. Quels éléments : terrasse, plancher extérieur, auvent, escalier, mobilier, végétation, autre ?
+  2. Pour l'atelier seulement, ou aussi pour la vitrine publique (ADR-0004) ?
+  3. Simple décor (aperçu 3D), ou avec des calculs et des débits (terrasse, auvent) ?
+
+## 17. Simulateur public inspiré de domoschaja.com — ❓ (24/12/2026)
+- Demande de Nathan (24/12/2026) : « une analyse approfondie de domoschaja.com car je veux le même simulateur ».
+- Décidé : s'en inspirer pour les fonctions (ce que le visiteur choisit et voit), **sans recopier** son code, ses images ni sa marque (droits, même règle que l'idée 10). Base de départ : la vitrine (NOMAD-2026-009, ADR-0004).
+- Questions ouvertes ❓
+  1. Analyse bloquée le 24/12/2026 : le site n'est pas autorisé dans le réseau de la session cloud.
+  2. Fonctions à reprendre (options, prix affiché ou non, formulaire de devis…) : à décider après l'analyse.
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.
