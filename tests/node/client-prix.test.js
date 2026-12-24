@@ -1,0 +1,73 @@
+// Prix estimatif et lien de reprise de la vitrine (NOMAD-2026-010)
+// Usage : node tests/node/client-prix.test.js <dist/nomadom-vitrine.html>
+// On teste les modules extraits DU FICHIER LIVRÉ, avec la grille livrée puis une grille d'essai.
+'use strict';
+const path = require('path'), fs = require('fs'), os = require('os');
+const root = path.resolve(__dirname, '../..');
+const HTML = path.resolve(process.argv[2] || path.join(root, 'dist/nomadom-vitrine.html'));
+let nFail = 0;
+const check = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c) nFail++; };
+const near = (a, b) => a !== null && Math.abs(a - b) < 0.01;
+
+const html = fs.readFileSync(HTML, 'utf8'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vitrine-prix-')), mods = {};
+for (const m of html.matchAll(/<script id="([^"]+)-src">([\s\S]*?)<\/script>/g)) { const f = path.join(tmp, m[1] + '.js'); fs.writeFileSync(f, m[2]); mods[m[1]] = f; }
+['dome-engine', 'status', 'tarifs', 'prix', 'client-app'].forEach(k => check(!!mods[k], 'module ' + k + ' présent dans la vitrine'));
+const E = require(mods['dome-engine']), S = require(mods['status']), T = require(mods['tarifs']), P = require(mods['prix']);
+Object.assign(globalThis, { DomeEngine: E, Status: S, Tarifs: T, Prix: P });
+const C = require(mods['client-app']);
+
+// ---------- 1. Grille livrée : aucun prix inventé ----------
+const kitVals = Object.values(T.kit).flat().map(p => p[1]);
+check(kitVals.every(v => v === null), 'grille livrée : aucun prix de kit inventé (tout à null)');
+check(T.fenetre === null && T.entrees.every(e => e.prix === null) && T.couleurs.every(c => c.supplement === null), 'grille livrée : fenêtre, entrées et couleurs à chiffrer');
+check(T.affichage === 'HTVA', 'prix affichés hors TVA (décision du 24/12/2026)');
+check(T.entrees.map(e => e.id).join(',') === 'aplomb,sas,zip', 'entrées : porte d\'aplomb, sas, ouverture zippée');
+check(T.couleurs.map(c => c.id).join(',') === 'ecru,sable,gris' && T.couleurs.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)), 'couleurs : écru, sable, gris (teintes valides)');
+check(Object.keys(T.kit).join(',') === C.CATALOGUE.map(c => c.id).join(','), 'une ligne de kit par fréquence du catalogue');
+C.CATALOGUE.forEach(m => { const ds = T.kit[m.id].map(p => p[0]);
+  check(Math.min(...ds) === m.minD && Math.max(...ds) === m.maxD, m.id + ' : la grille couvre ' + m.minD + ' à ' + m.maxD + ' m'); });
+const e0 = P.estimate(C.configFor('3V', 5, { windows: [1, 2], entry: 'sas', color: 'gris' }), T);
+check(e0.total === 0 && e0.missing === 4 && e0.lines.every(l => l.amount === null), 'grille vide : 4 postes « à chiffrer », total 0');
+
+// ---------- 2. Grille d'essai : le total est la somme des postes ----------
+const G = JSON.parse(JSON.stringify(T));
+G.kit = { '3V': [[3, 6000], [4, 8000], [5, 10000], [6, 13000]], '4V': [[6, 15000], [7, null], [8, 21000]] };
+G.fenetre = 250; G.entrees[0].prix = 1200; G.entrees[1].prix = 2400; G.couleurs[2].supplement = 300; G.marge = 0.1;
+check(near(P.kitPrice(G.kit['3V'], 5), 10000), 'kit 3V Ø 5,00 m = point de la grille (10 000)');
+check(near(P.kitPrice(G.kit['3V'], 5.5), 11500), 'kit 3V Ø 5,50 m interpolé (11 500)');
+check(near(P.kitPrice(G.kit['3V'], 3.3), 6600), 'kit 3V Ø 3,30 m interpolé (6 600)');
+check(P.kitPrice(G.kit['4V'], 6.5) === null && P.kitPrice(G.kit['4V'], 7.5) === null, 'kit 4V entre deux points dont un vide : à chiffrer');
+check(near(P.kitPrice(G.kit['4V'], 8), 21000) && P.kitPrice(G.kit['3V'], 6.5) === null, 'kit hors grille : à chiffrer');
+const cases = [
+  [C.configFor('3V', 5, { windows: [], entry: 'aplomb', color: 'ecru' }), 10000 + 1200, 1],                // couleur écru à chiffrer
+  [C.configFor('3V', 4.5, { windows: [3, 7, 9], entry: 'sas', color: 'gris' }), 9000 + 750 + 2400 + 300, 0],
+  [C.configFor('4V', 8, { windows: [0, 1], entry: 'zip', color: 'sable' }), 21000 + 500, 2]                  // zip et sable à chiffrer
+];
+cases.forEach(([cfg, total, missing], i) => { const e = P.estimate(cfg, G);
+  check(near(e.total, total) && e.missing === missing, 'configuration ' + (i + 1) + ' : total ' + e.total + ' = ' + total + ', ' + e.missing + ' poste(s) à chiffrer');
+  check(near(e.low, total * 0.9) && near(e.high, total * 1.1), 'configuration ' + (i + 1) + ' : fourchette ± 10 % (' + e.low + ' – ' + e.high + ')'); });
+check(P.estimate(cases[0][0], G).lines.every(l => l.id !== 'fenetres'), 'sans fenêtre : pas de ligne « fenêtres »');
+check(P.euros(12345.4) === '12\u202f345 €', 'montant affiché « 12 345 € »');
+
+// ---------- 3. Lien de reprise : aller-retour ----------
+const nFaces = id => C.buildDome(C.configFor(id, C.model(id).defaultD)).faces.length;
+const opts = { faceCount: nFaces, entries: T.entrees.map(e => e.id), colors: T.couleurs.map(c => c.id) };
+const cfg = C.configFor('3V', 4.6, { windows: [40, 3, 104, 0], entry: 'zip', color: 'sable' });
+const back = C.decodeConfig('?' + C.encodeConfig(cfg), opts);
+check(JSON.stringify(back) === JSON.stringify(cfg), 'lien de reprise : la configuration revient à l\'identique');
+const bad = C.decodeConfig('?f=3V&d=12&w=0.zz.3.-1.a&e=porte&c=rose', opts);
+check(bad.diameter === 6 && bad.entry === null && bad.color === null, 'lien abîmé : diamètre ramené à 6 m, entrée et couleur inconnues ignorées');
+check(JSON.stringify(bad.windows) === JSON.stringify([0, 3, 10]), 'lien abîmé : fenêtres hors du dôme ignorées (' + bad.windows.join(',') + ')');
+check(C.decodeConfig('?f=2V&d=5', opts) === null && C.decodeConfig('', opts) === null, 'lien sans fréquence du catalogue : ignoré');
+
+// ---------- 4. E-mail de devis ----------
+const est = P.estimate(cases[1][0], G);
+const mail = decodeURIComponent(C.buildQuoteUrl(cases[1][0], { estimate: est, entryLabel: 'Sas d\'entrée', colorLabel: 'Gris', resumeUrl: 'https://nomadom.be/vitrine?' + C.encodeConfig(cases[1][0]) }));
+['produit=dome-geodesique', 'frequence=3V', 'methode=Kruschke', 'diametre=4.50', 'fenetres=3', 'entree=sas', 'couleur=gris',
+  'Fenêtres PVC cristal : 3', 'Entrée : Sas d\'entrée', 'Couleur de toile : Gris', 'HTVA', 'Revoir ma configuration : https://nomadom.be/vitrine?f=3V&d=4.50&w=3.7.9&e=sas&c=gris']
+  .forEach(p => check(mail.includes(p), 'e-mail : contient « ' + p + ' »'));
+check(mail.includes('12\u202f450 €'), 'e-mail : total estimatif 12 450 €');
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(nFail ? '\n' + nFail + ' contrôle(s) en échec' : '\nPrix de la vitrine OK');
+process.exit(nFail ? 1 : 0);

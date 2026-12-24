@@ -7,31 +7,59 @@
 <style>
   :root{
     --bg: #eceeef; --panel: #f7f8f8; --ink: #1c1f22; --ink-dim: #6b7278; --line: #c7cccf;
-    --accent: #2b5a8a; --accent-ink: #ffffff;
+    --accent: #2b5a8a; --accent-ink: #ffffff; --warn-bg: #fff4dc; --warn-ink: #7a4b00;
     --sans: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; }
-  .wrap { display: flex; height: 100%; min-height: 480px; }
+  .wrap { display: flex; height: 100%; min-height: 520px; }
   #view { flex: 1; min-width: 0; height: 100%; display: block; cursor: grab; touch-action: none; background: linear-gradient(#f4f6f7, #dfe4e6); }
   #view:active { cursor: grabbing; }
-  aside { width: 300px; padding: 20px 18px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  #view.picking { cursor: pointer; }
+  aside { width: 340px; padding: 16px 18px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
   h1 { font-size: 19px; margin: 0; }
-  label { display: block; font-size: 13px; color: var(--ink-dim); margin-bottom: 4px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  #steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; }
+  #steps button { font: inherit; font-size: 12px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink-dim); cursor: pointer; }
+  #steps button b { font-weight: 700; }
+  #steps button.done { color: var(--ink); border-color: var(--accent); }
+  #steps button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .step { display: flex; flex-direction: column; gap: 12px; }
+  .step[hidden] { display: none; }
+  label.lbl { display: block; font-size: 13px; color: var(--ink-dim); margin-bottom: 4px; }
   select, input[type=number] { width: 100%; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   input[type=range] { width: 100%; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row input[type=number] { width: 90px; }
   .hint { font-size: 12px; color: var(--ink-dim); }
+  .warn { font-size: 12.5px; background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: 8px 10px; }
+  .warn[hidden] { display: none; }
   dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
   dt { color: var(--ink-dim); } dd { margin: 0; text-align: right; font-weight: 600; }
+  .opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  .opt span { flex: 1; display: flex; flex-direction: column; } .opt small { color: var(--ink-dim); } .opt em { font-style: normal; font-weight: 600; white-space: nowrap; }
+  #entryList { display: flex; flex-direction: column; gap: 6px; }
+  #colorList { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font-size: 13px; }
+  .swatch input { position: absolute; opacity: 0; }
+  .swatch i { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); }
+  .swatch input:checked + i { border-color: var(--accent); box-shadow: 0 0 0 3px #fff inset; }
+  .swatch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; } td:last-child { text-align: right; white-space: nowrap; padding-left: 10px; }
+  .tbd { color: var(--ink-dim); font-style: italic; font-weight: 400; }
+  .tot { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; }
   #summary { font-weight: 600; }
+  .btn { font: inherit; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
   #quote { display: block; text-align: center; padding: 12px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; }
   #quote:hover { filter: brightness(1.1); }
-  footer { margin-top: auto; font-size: 11px; color: var(--ink-dim); }
+  .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; }
+  footer { font-size: 11px; color: var(--ink-dim); }
   @media (max-width: 720px) {
-    .wrap { flex-direction: column; }
-    #view { height: 60vh; flex: none; }
+    .wrap { flex-direction: column; height: auto; }
+    #view { height: 55vh; flex: none; }
     aside { width: 100%; border-left: 0; border-top: 1px solid var(--line); }
   }
 </style>
@@ -41,29 +69,67 @@
   <canvas id="view" aria-label="Dôme en 3D : glisser pour tourner autour"></canvas>
   <aside>
     <h1>Composez votre dôme</h1>
-    <div>
-      <label for="freq">Fréquence</label>
-      <select id="freq"></select>
-    </div>
-    <div>
-      <label for="diamNum">Diamètre de la sphère (m)</label>
-      <div class="row"><input type="range" id="diamRange"><input type="number" id="diamNum"></div>
-      <div class="hint" id="diamHint"></div>
-    </div>
-    <dl>
-      <dt>Hauteur</dt><dd id="height"></dd>
-      <dt>Diamètre au sol</dt><dd id="floorD"></dd>
-      <dt>Surface au sol</dt><dd id="floorA"></dd>
-      <dt>Géométrie</dt><dd id="status"></dd>
-    </dl>
-    <div id="summary"></div>
-    <a id="quote" href="#">Demander un devis</a>
-    <div class="hint">Glissez sur le dôme pour tourner autour, molette pour zoomer. Personnage : 1,75 m.</div>
+    <ol id="steps" aria-label="Étapes"></ol>
+
+    <section class="step" data-step="0">
+      <h2>1. Taille</h2>
+      <div>
+        <label class="lbl" for="freq">Fréquence</label>
+        <select id="freq"></select>
+      </div>
+      <div>
+        <label class="lbl" for="diamNum">Diamètre de la sphère (m)</label>
+        <div class="row"><input type="range" id="diamRange" aria-label="Diamètre"><input type="number" id="diamNum"></div>
+        <div class="hint" id="diamHint"></div>
+      </div>
+      <dl>
+        <dt>Hauteur</dt><dd id="height"></dd>
+        <dt>Diamètre au sol</dt><dd id="floorD"></dd>
+        <dt>Surface au sol</dt><dd id="floorA"></dd>
+        <dt>Géométrie</dt><dd id="status"></dd>
+      </dl>
+      <div class="hint">Glissez sur le dôme pour tourner autour, molette pour zoomer. Personnage : 1,75 m.</div>
+    </section>
+
+    <section class="step" data-step="1" hidden>
+      <h2>2. Ouvertures</h2>
+      <div class="hint">Cliquez un triangle du dôme pour en faire une fenêtre en PVC cristal ; cliquez à nouveau pour revenir à la toile. Glissez pour tourner autour.</div>
+      <div class="row"><b id="winCount"></b><button type="button" class="btn" id="winClear">Tout effacer</button></div>
+      <div class="warn" id="winWarn" hidden></div>
+    </section>
+
+    <section class="step" data-step="2" hidden>
+      <h2>3. Entrée</h2>
+      <div id="entryList" role="radiogroup" aria-label="Entrée"></div>
+    </section>
+
+    <section class="step" data-step="3" hidden>
+      <h2>4. Finition</h2>
+      <label class="lbl">Couleur de la toile</label>
+      <div id="colorList" role="radiogroup" aria-label="Couleur de la toile"></div>
+    </section>
+
+    <section class="step" data-step="4" hidden>
+      <h2>5. Votre devis</h2>
+      <div id="summary"></div>
+      <table><tbody id="quoteTable"></tbody></table>
+      <div class="tot"><span>Total estimatif</span><span id="total"></span></div>
+      <div class="hint" id="range"></div>
+      <div class="hint" id="missing"></div>
+      <div class="hint" id="taxNote"></div>
+      <div class="warn" id="quoteWarn" hidden></div>
+      <a id="quote" href="#">Demander un devis</a>
+      <a class="hint" id="resume" href="#">Lien pour revoir cette configuration</a>
+    </section>
+
+    <div class="nav"><button type="button" class="btn" id="prev">Retour</button><button type="button" class="btn main" id="next">Suivant</button></div>
     <footer>Nomad'Om — dômes géodésiques</footer>
   </aside>
 </div>
 <script id="dome-engine-src">{{MODULE:dome-engine-src}}</script>
 <script id="status-src">{{MODULE:status-src}}</script>
+<script id="tarifs-src">{{MODULE:tarifs-src}}</script>
+<script id="prix-src">{{MODULE:prix-src}}</script>
 <script id="client-app-src">{{MODULE:client-app-src}}</script>
 </body>
 </html>

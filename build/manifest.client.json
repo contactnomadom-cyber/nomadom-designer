@@ -3,7 +3,9 @@
   "output": "dist/nomadom-vitrine.html",
   "modules": {
     "dome-engine-src": "src/core/dome-engine.js",
-    "status-src":      "src/core/status.js",
-    "client-app-src":  "src/client/client-app.js"
+    "status-src": "src/core/status.js",
+    "tarifs-src": "src/client/tarifs.js",
+    "prix-src": "src/client/prix.js",
+    "client-app-src": "src/client/client-app.js"
   }
 }

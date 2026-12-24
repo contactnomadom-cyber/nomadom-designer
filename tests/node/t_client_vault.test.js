@@ -13,7 +13,8 @@ const check = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c)
 
 // ---------- 1. Manifeste : liste blanche ----------
 // Ajouter un module ici doit être justifié en revue (ADR-0004).
-const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 'src/core/status.js', 'client-app-src': 'src/client/client-app.js' };
+const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 'src/core/status.js', 'tarifs-src': 'src/client/tarifs.js',
+  'prix-src': 'src/client/prix.js', 'client-app-src': 'src/client/client-app.js' };
 const FORBIDDEN = [/^src\/app\//, /^src\/textile\//, /^src\/fabrication\//, /^src\/products\//, /^src\/ui\//, /^src\/rendering\//, /^src\/geometry\//, /^vendor\//];
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8'));
 check(man.template === 'src/client/index.html', 'gabarit de la vitrine : ' + man.template);
@@ -40,7 +41,12 @@ Object.values(atelier.modules).concat(atelier.template).filter(f => !allowedFile
   if (probes.some(p => html.includes(p))) leaks.push(f);
 });
 check(!leaks.length, 'aucun extrait de code atelier dans la vitrine' + (leaks.length ? ' — trouvés : ' + leaks.join(', ') : ''));
-check(!/toile|patron|gabarit|découpe|laize|couture/i.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
+// « toile » est admis depuis NOMAD-2026-010 (couleur de toile proposée au visiteur) ; les termes d'atelier restent interdits,
+// dans la page ET dans les textes affichés par client-app.js
+const FAB_WORDS = /patron|gabarit|découpe|laize|couture|plan de coupe|montant|débit/i;
+check(!FAB_WORDS.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
+check(!FAB_WORDS.test(fs.readFileSync(path.join(root, 'src/client/client-app.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
+  'aucun terme de fabrication dans les textes de client-app.js');
 
 // ---------- 3. Géométrie : 3V Kruschke Ø 5,00 m identique à la référence ----------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vitrine-'));
