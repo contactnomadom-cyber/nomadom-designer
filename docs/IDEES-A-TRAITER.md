@@ -215,6 +215,57 @@ Demande de Nathan : « un mode tuilage qui donne le sens d'écoulement des eaux 
 - Constat à trancher : les coupes montantes ne recouvrent pas toutes dans le même sens de rotation (étages du haut : sens antihoraire vu du dessus ; étages du bas : sens horaire). Sans effet sur l'écoulement vertical, mais une fente alignée sur plusieurs étages change de sens de rabat en chemin.
 - Questions ouvertes : faut-il aussi le sens du vent dominant pour les coupes montantes (aujourd'hui : le début d'un morceau recouvre la fin du précédent) ? Le même mode servira aux futures couvertures solides (bardeaux).
 
+## 10. Bibliothèque de couture : fiches de coutures et patrons pour s'exercer — 🛠 16 patrons + filtre de chute sur `feature/bibliotheque-coutures` (0.9.26, 02/12/2026)
+Demande de Nathan : un outil qui apprend en même temps qu'il calcule ; une section où l'on choisit un type de couture et obtient la marche à suivre de A à Z (sens des toiles, pliage, assemblage), qui s'adapte aux options de Cover+ ; et une bibliothèque de patrons, indépendante dans le programme, sur fond millimétré, pour utiliser les chutes (sac banane, petit sac à dos…).
+- Décidé : onglet « Bibliothèque » séparé ; une fiche par assemblage de Cover+ (4) ; fiches **modulaires** réécrites avec les réglages ; écartement des deux aiguilles = paramètre réglable ; machine industrielle à double aiguille ; fil résistant aux UV ; toile acrylique très fine et souple ; patrons « atelier » dessinés par nous (réglables, 1:1) et fiches « web » avec lien, **sans recopier** les patrons d'autrui (droits) ; note de compatibilité sur 5 ; Nathan a validé le type de fiche le 02/12/2026 (fiche de la couture rabattue).
+- Fait : voir CHANGELOG 0.9.25 (`src/textile/coutures.js`, `src/textile/patrons.js`, `src/ui/bibliotheque-ui.js`).
+- Questions ouvertes ❓
+  1. Étapes de la couture rabattue : la fiche de l'onglet suit la méthode « piquer sur la ligne, coucher les marges, envelopper, surpiquer » (couture rabattue classique). Elle remplace la première version rédigée dans le chat (recouvrement puis rabat sans piqûre préalable). À valider en atelier sur chutes.
+  2. Les chutes de patrons à 1:1 dépassent la largeur d'une feuille A4 : faut-il un découpage du plan en pages à assembler ?
+  3. Ajouter ses propres patrons à la bibliothèque (nom, dimensions, lien, note) ?
+  4. Fiches suivantes : ourlet du bas, fermeture de l'anneau, angles très aigus chanfreinés (hors de cette première version).
+  5. Liens du web : aujourd'hui une recherche ; coller ensuite les adresses exactes que Nathan retient.
+
+## 11. Panneaux Cover+ : gabarit d'un groupe de triangles, matière, exemplaires, copies sur le dôme — 🛠 fait (0.9.27, 10/12/2026)
+Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélectionner des triangles qui donnent un gabarit, choisir le nombre d'exemplaires, le **positionner sur le dôme** et dire s'il s'agit de **PVC cristal transparent** ou de **toile**. Ajout : couture à l'anglaise dans la bibliothèque de couture.
+- Décidé : copies posées sur d'autres groupes de triangles de **même forme** (réponse de Nathan) ; matière toile / PVC cristal ; ◀ ▶ pour déplacer une copie ; une couture à l'anglaise ajoutée aux fiches (5 types).
+- Fait : `src/fabrication/panneaux.js`, interface dans `src/app/app.js` (liste `#panelsReadout`).
+- Questions ouvertes ❓
+  1. Le PVC cristal remplace-t-il les triangles de la toile (trou dans la toile + cadre/bavette) ? Aujourd'hui le panneau n'est qu'un repère : la découpe de la toile et le plan de coupe ne changent pas.
+  2. Fiche de fabrication par panneau (cotes du gabarit, marges toile ou soudure PVC) et export DXF/PDF.
+  3. Les copies « retournées » (miroir) sont acceptées comme emplacements : à confirmer pour la toile (envers/endroit).
+  4. Mémoriser les panneaux dans le projet enregistré (aujourd'hui vidés au changement de dôme).
+
+## 12. Projet : enregistrer les paramètres sous un nom, historique de configurations, retour à l'une d'elles — 🛠 fait (0.9.31, 10/12/2026)
+- Demande de Nathan (10/12/2026) : « une option enregistrer les paramètres … historique de configuration pour l'ensemble des onglets … lui donner un nom … un onglet Projet pour en sélectionner un et revenir aux paramètres de celui-ci ».
+- Décidé ✅ : photo de tous les onglets (Base/Cover+, ouvertures, portes, plancher, panneaux, Quadrisphère, Design, Bibliothèque) ; historique sans écrasement ; copie automatique « Avant restauration » ; export/import .json ; stockage dans le navigateur (`nomadom.projets.v1`).
+- Questions ouvertes ❓
+  1. Modèles 3D importés dans Design : non gardés (poids) ; les garder dans l'export .json seulement ?
+  2. Plafond de 60 configurations : suffisant ?
+  3. Comparer deux configurations côte à côte (différences de réglages) ?
+  4. Enregistrement automatique périodique (« brouillon ») en plus des enregistrements nommés ?
+
+## 13. Fiches de traçage : points dans l'ordre de l'axe X — 🛠 fait (0.9.32, 10/12/2026)
+- Demande de Nathan (10/12/2026) : les points des fiches se suivent par rapport à l'axe X (modification déjà demandée une fois, introuvable dans l'historique Git : probablement perdue avant le dépôt). Décidé ✅ : étapes de traçage de gauche à droite, panneaux et pièces de toile.
+- Question ouverte ❓ : renuméroter aussi les repères P1, P2… par X (aujourd'hui : le contour d'abord, puis l'intérieur) ?
+
+## 14. Panneaux : essayer un gabarit sur un rouleau (laize, lisière, marge) — 🛠 fait (0.9.34, 10/12/2026)
+- Demande de Nathan (10/12/2026) : dans « Créer panneau », jouer avec laize et marge de couture pour savoir si le gabarit entre dans la laize d'un rouleau d'une autre couleur ou d'une autre matière (ex. PVC cristal).
+- Décidé ✅ : essai par panneau, indépendant de Cover+, avec nom de rouleau libre ; verdict, laize minimale, marge maximale, tableau des marges ; bouton pour appliquer la marge au panneau.
+- Questions ouvertes ❓
+  1. Garder une liste de rouleaux réutilisables (laize et lisière du PVC cristal, de la toile bleue…) à choisir d'un clic ?
+  2. Tester plusieurs panneaux ensemble sur un même rouleau (placement côte à côte, longueur de rouleau) ?
+  3. Marges différentes selon les côtés (couture d'un côté, soudure de l'autre) ?
+
+## 15. Onglet « Gabarits » (remplace « Panneaux ») : laize, marges et laize manquante par gabarit — 🛠 en cours (18/12/2026)
+- Demande de Nathan (18/12/2026) : travailler gabarit par gabarit. Libellés « Panneaux » → « Gabarits » ; laize saisie en mm par gabarit (défaut = laize globale) ; marges de couture par gabarit avec exception par côté (défaut = réglages globaux) ; « laize manquante » : coupe à la largeur max sur une arête, voisines agrandies, marges recalculées, avertissements ; intégration au plan de coupe et au métrage des Étages.
+- Décidé ✅ (18/12/2026) : plan en 6 étapes, une étape testable à la fois. Étape 0 faite : « Développer » garde la sélection après « Étages (par rangée) » et affiche un message quand rien n'est sélectionné. Plusieurs laizes : un plan de coupe par laize. Voisines : option A (la voisine s'élargit pour prendre la bande manquante).
+- Étapes faites : 0 (retour « Développer »), 1 (libellés « Gabarit #n »), 2 (laize par gabarit), 3 (marges A/B/ourlet par gabarit, exception par côté), 4 (laize manquante : découpe, voisine, avertissements), 5 (gabarits dans le plan de coupe), 5 bis (un rouleau séparé par laize, avec son métrage ; avertissement seulement si le gabarit ne tient pas dans sa propre laize).
+- Reste à faire : test navigateur du cas « réussi » de l'étape 4 ; export CSV et fiches de traçage sans les gabarits du rouleau ; défaut connu : premier clic perdu après modification de la laize globale (la liste se redessine au blur) ; vérifier visuellement la règle A/B (gabarit plus haut que la voisine).
+- Questions ouvertes ❓
+  1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
+  2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

@@ -33,6 +33,8 @@ const suites = [
   { key: 'tuilage', name: 'Tuilage : sens de l\'eau, DESSUS / DESSOUS', cmd: ['node', [N('tuilage.test.js'), MODS]] },
   { key: 'peel', name: 'Pelure d\'orange (fentes suivant les gabarits)', cmd: ['node', [N('peel.test.js'), MODS]] },
   { key: 'state', name: 'Objet dôme (clé et toile)', cmd: ['node', [N('dome-state.test.js'), MODS]] },
+  { key: 'projets', name: 'Projet : carnet de configurations nommées (NOMAD-2026-012)', cmd: ['node', [N('projets.test.js'), MODS]] },
+  { key: 'panneaux', name: 'Panneaux Cover+ : copies, matière, surface (NOMAD-2026-011)', cmd: ['node', [N('panneaux.test.js'), MODS]] },
   { key: 'unfold', name: 'Développement 2D (triangles de base, dépliage)', cmd: ['node', [N('unfold.test.js'), MODS]] },
   { key: 'status', name: 'Statuts 🟢🟡🟠🔴', cmd: ['node', [N('status.test.js'), MODS]] },
   { key: 'plan', name: 'Règles du plan de coupe (laize, rangée du bas, comparatif, CSV)', cmd: ['node', [N('plan-rules.test.js'), MODS]] },
@@ -41,6 +43,7 @@ const suites = [
   { key: 'kumiko_layout', name: 'Kumiko posé sur le dôme (NOMAD-2026-003)', cmd: ['node', [N('kumiko-layout.test.js'), MODS]] },
   { key: 'door', name: 'Porte d\'aplomb (NOMAD-2026-005)', cmd: ['node', [N('door.test.js'), MODS]] },
   { key: 'joinery', name: 'Bibliothèque d\'assemblages (NOMAD-2026-005)', cmd: ['node', [N('joinery.test.js'), MODS]] },
+  { key: 'bibliotheque', name: 'Bibliothèque de couture : fiches de coutures et patrons (NOMAD-2026-010)', cmd: ['node', [N('bibliotheque.test.js'), MODS]] },
   { key: 'floor', name: 'Plancher et soubassement (NOMAD-2026-006)', cmd: ['node', [N('floor.test.js'), MODS]] },
   { key: 'sas_toile', name: 'Toile et charges du sas (NOMAD-2026-007)', cmd: ['node', [N('sas-toile.test.js'), MODS]] },
   { key: 'porte_pilotis', name: 'Poteaux de porte sur pilotis', cmd: ['node', [N('porte-pilotis.test.js'), MODS]] },
@@ -51,7 +54,7 @@ const suites = [
   { key: 't_client_vault', name: 'Vitrine : coffre-fort (aucun code atelier, référence 3V, lien devis)', cmd: ['node', [N('t_client_vault.test.js'), vitrine]] }
 ];
 const browser = quick ? ['t_beta.py', 't_status.py', 't_names.py']
-  : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
+  : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_bibliotheque.py', 't_panneaux.py', 't_gabarits_laize.py', 't_gabarits_marges.py', 't_laize_manquante.py', 't_gabarits_rouleau.py', 't_projets.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
 if (!noBrowser) browser.forEach(b => suites.push({ key: b.replace(/\.py$/, ''), name: 'Navigateur · ' + b, browser: true,
   cmd: ['python3', b === 't_beta.py' ? [W(b), html, path.join(CHECK, 'beta')] : [W(b), html]] }));
 

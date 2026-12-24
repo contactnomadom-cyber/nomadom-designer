@@ -14,7 +14,24 @@
   let selection = new Set();
   let hoverIndex = -1;
   let mode2D = 'triangle'; // 'triangle' | 'group' | 'etages' | 'rouleau' | 'flat'  (Dôme complet, Fleur, Bandes/Gores retirés en 0.9.11)
-  let panels = []; // panneaux créés (Étape 5), {id, faceIndices}
+  let panels = []; // panneaux créés : {id, faceIndices (modèle), material 'toile'|'pvc', qty, copies:[[faces]…], cands} — calculs dans src/fabrication/panneaux.js
+  let pnSel = null; // copie montrée : 'id:k'
+  let flatPanels = true; // option de la vue aplatie : montrer les gabarits des panneaux
+  try { flatPanels = localStorage.getItem('nomadom.flatPanels') !== '0'; } catch (e) {}
+  let pnShapeCache = null;
+  function panelShapes(){
+    if (!flatPanels || !panels.length) return NO_PANELS;
+    const sig = ds.gen + '|' + panels.map(p => p.id + ':' + p.material + ':' + p.qty + ':' + p.faceIndices.join(',')).join(';');
+    if (pnShapeCache && pnShapeCache.sig === sig) return pnShapeCache.list;
+    const list = panels.map(p => {
+      const shape = Panneaux.gabarit(ds.dome, p.faceIndices, Unfold), M = Panneaux.MATERIALS[p.material];
+      return shape && { shape, rgb: M.rgb, label: 'Gabarit #' + p.id + ' · ' + M.label + ' · ×' + p.qty, detail: Math.round(shape.w * 1000) + ' × ' + Math.round(shape.h * 1000) + ' mm hors tout · ' + p.faceIndices.length + ' △ · ' + (Math.round(Panneaux.area(ds.dome, p.faceIndices) * 100) / 100).toString().replace('.', ',') + ' m²' };
+    }).filter(Boolean);
+    pnShapeCache = { sig, list };
+    return list;
+  }
+  const NO_PANELS = [];
+  let pnPick = false; // mode « Créer panneau » : un clic ajoute ou retire un triangle
   let panelCounter = 0;
 
   const canvas = document.getElementById('viewer3d');
@@ -30,8 +47,8 @@
     if (m !== 'etages') { selectedPiece = null; document.getElementById('btnBackOverview').style.display = 'none'; }
     Object.keys(MODE_BUTTONS).forEach(k => document.getElementById(MODE_BUTTONS[k]).classList.toggle('on', k === m));
     document.getElementById('peelTypeBox').style.display = 'none';
-    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat') document.getElementById('panelsReadout').style.display = panels.length ? '' : 'none';
-    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat' && panels.length) updatePanelsReadout();
+    if (m !== 'etages' && m !== 'rouleau' && m !== 'flat') document.getElementById('panelsReadout').style.display = 'none'; // la liste des panneaux a son propre cadre (#pnList)
+    updatePanelsReadout();
   }
 
   // --- Ouvertures (Lot 4, étape 1) : contour et résultat dans ds.openings ---
@@ -116,6 +133,7 @@
     ds.gen++;
 
     const keep = mode2D;
+    panels = []; pnSel = null; updatePanelsReadout();
     selection.clear();
     hlType = null;
     etagesCache = null;
@@ -148,6 +166,7 @@
   function openingsChanged(){
     computeOpenings();
     ds.gen++;
+    panels = []; pnSel = null; updatePanelsReadout();
     selection.clear();
     etagesCache = null; nestCache = null; views.resetPeel(); hlType = null;
     if (selectedPiece) selectPiece(null);
@@ -403,6 +422,8 @@
 
     // en mode Étages, chaque triangle prend la couleur de sa pièce
     const pieceColorOf = new Map();
+    const pnMaterialOf = new Map(); // triangles couverts par un panneau (toile ou PVC cristal)
+    panels.forEach(p => p.copies.forEach(c => c.forEach(i => pnMaterialOf.set(i, p.material))));
     let selFaces = null;
     const typeColorMap = (mode2D === 'triangle' && selection.size === 0) ? typeOfFace() : new Map();
     if ((mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat') && etagesCache) {
@@ -426,10 +447,12 @@
 
       const isSelected = selection.has(f.index);
       const isHover = hoverIndex === f.index;
+      const pnMat = pnMaterialOf.get(f.index);
 
       let fill;
       const tf = (mode2D === 'triangle' && selection.size === 0) ? typeColorMap.get(f.index) : null;
       if (isSelected) fill = shadeColor([216,145,43], shade);
+      else if (pnMat) fill = shadeColor(Panneaux.MATERIALS[pnMat].rgb, shade + 0.15);
       else if (tf) fill = hlType && tf.id !== hlType ? shadeColor([205,210,214], shade + 0.25) : shadeColor(tf.color, shade + 0.15);
       else if (selFaces) fill = selFaces.has(f.index) ? shadeColor([216,145,43], shade + 0.2) : shadeColor([205,210,214], shade + 0.25);
       else if (pieceColorOf.has(f.index)) fill = shadeColor(pieceColorOf.get(f.index), shade + 0.15);
@@ -676,7 +699,8 @@
     const result = Unfold.unfoldGroup(ds.dome, ids);
     const overlaps = Unfold.detectOverlaps(result.placements, result.placedPts, ds.fabric.overlapTol);
 
-    info.textContent = ids.length + ' triangles → panneau';
+    const pnP = pnOfSelection();
+    info.textContent = ids.length + ' triangles → gabarit' + (pnP ? ' #' + pnP.id + ' · ' + Panneaux.MATERIALS[pnP.material].label + ' · ' + pnP.qty + ' exemplaire(s)' : '');
     let hintMsg = 'Groupe déplié (' + result.placements.length + '/' + ids.length + ' faces placées)';
     if (result.unreached.length) hintMsg += ' — ⚠ non connecté au groupe : #' + result.unreached.join(', #');
     if (overlaps.length) hintMsg += ' — ⚠ chevauchement au-delà de la tolérance (' + (ds.fabric.overlapTol*1000).toFixed(0) + 'mm) : ' +
@@ -703,7 +727,7 @@
       ctx2d.lineTo(pts2d[1].x, pts2d[1].y);
       ctx2d.lineTo(pts2d[2].x, pts2d[2].y);
       ctx2d.closePath();
-      ctx2d.fillStyle = overlapSet.has(pl.idx) ? 'rgba(178,58,47,0.30)' : 'rgba(150,180,205,0.30)';
+      ctx2d.fillStyle = overlapSet.has(pl.idx) ? 'rgba(178,58,47,0.30)' : (pnP ? 'rgba(' + Panneaux.MATERIALS[pnP.material].rgb.join(',') + ',0.45)' : 'rgba(150,180,205,0.30)');
       ctx2d.fill();
 
       const cxT=(pts2d[0].x+pts2d[1].x+pts2d[2].x)/3, cyT=(pts2d[0].y+pts2d[1].y+pts2d[2].y)/3;
@@ -872,6 +896,7 @@
     ctx2d.fillStyle = '#1c1f22'; ctx2d.font = (11*dpr) + 'px monospace';
     const maxW = Math.max(...bad.map(sh => sh.cutWidth));
     ctx2d.fillText(bad.length + ' morceau(x) plus large(s) que la largeur utile (' + mm(ds.fabric.usable) + ' mm)', W/2, H/2 + 4*dpr);
+    const gl = [...new Set(bad.map(sh => sh.gabarit ? gabLabel(sh) : sh.name))]; ctx2d.fillText('gabarit(s) concerné(s) : ' + (gl.length > 8 ? gl.slice(0, 8).join(', ') + '…' : gl.join(', ')), W/2, H/2 + 44*dpr);
     ctx2d.fillText('laize minimale nécessaire : ' + mm(maxW + 2*ds.fabric.selvage) + ' mm', W/2, H/2 + 24*dpr);
     ctx2d.textAlign = 'left';
     const hint = document.getElementById('hint2d');
@@ -880,12 +905,16 @@
     document.getElementById('dev2dInfo').textContent = 'refusé : laize trop étroite';
     const el = document.getElementById('panelsReadout');
     el.style.display = '';
+    const gabs = [...new Set(bad.map(sh => sh.gabarit ? gabLabel(sh) : sh.name))], gabList = gabs.join(', ');
     let h = '<div class="bad" style="font-weight:700">⛔ Plan de coupe refusé : ' + bad.length + ' morceau(x) ne tiennent pas dans la laize, même seuls.</div>' +
       '<div style="margin:6px 0">Largeur utile actuelle : <b>' + mm(ds.fabric.usable) + ' mm</b> (laize ' + mm(ds.fabric.laize) + ' − 2 × lisière ' + mm(ds.fabric.selvage) + '). ' +
       'Laize minimale pour cette découpe : <b>' + mm(maxW + 2*ds.fabric.selvage) + ' mm</b>.</div>' +
-      '<table><tr><th>Morceau</th><th>Triangles</th><th>Largeur de coupe (mm)</th><th>Dépassement (mm)</th></tr>';
+      '<div style="margin:6px 0"><b>Gabarit(s) trop grand(s) pour cette laize : ' + gabList + '</b></div>' +
+      '<table><tr><th>Gabarit</th><th>Morceau</th><th>Triangles (n°)</th><th>Largeur de coupe (mm)</th><th>Dépassement (mm)</th></tr>';
     bad.slice().sort((a, b) => b.cutWidth - a.cutWidth).forEach(sh => {
-      h += '<tr><td>' + sh.name + '</td><td>' + sh.triangles.length + '</td><td class="bad">' + mm(sh.cutWidth) + '</td><td class="bad">+' + mm(sh.cutWidth - ds.fabric.usable) + '</td></tr>';
+      const c = pieceColor({ name: sh.name, pieceIndex: 0 });
+      const tn = sh.triangles.map(t => t.idx).sort((a, b) => a - b), tl = tn.length > 8 ? tn.slice(0, 8).join(', ') + ' … (' + tn.length + ')' : tn.join(', ');
+      h += '<tr><td><span style="display:inline-block;width:10px;height:10px;margin-right:5px;background:rgb(' + c.join(',') + ')"></span><b>' + (sh.gabarit ? gabLabel(sh) : '—') + '</b></td><td>' + sh.name + '</td><td>' + tl + '</td><td class="bad">' + mm(sh.cutWidth) + '</td><td class="bad">+' + mm(sh.cutWidth - ds.fabric.usable) + '</td></tr>';
     });
     h += '</table>' + bottomSuggestion(bad) + '<div class="muted" style="margin-top:6px">Pour débloquer : une laize plus large, des marges plus petites (onglet Cover+, « Coutures » ou « Rangée du bas »), une autre découpe (« Triangle par triangle » donne les morceaux les plus étroits), ou un dôme plus petit / de fréquence plus haute (triangles plus petits). Les fiches, le plan de coupe, l\'impression PDF et le CSV restent bloqués tant qu\'un morceau dépasse.</div>';
     el.innerHTML = h;
@@ -1033,8 +1062,12 @@
     if (!nestCache) {
       const items = allPieces().map(pc => { const sh = sheetOf(pc.name);
         return { name: pc.name, poly: sh.cut, L: sh.cutLength, W: sh.cutWidth, area: sh.cutArea }; });
-      nestCache = Nesting.nest(items, ds.fabric.usable, { row: 0.01, tries: 8 });
-      nestCache.naive = items.reduce((a, i) => a + i.L, 0);
+      const gab = pnRollItems(), all = items.concat(gab.items);
+      nestCache = Nesting.nest(all, ds.fabric.usable, { row: 0.01, tries: 8 });
+      nestCache.naive = all.reduce((a, i) => a + i.L, 0);
+      nestCache.excludedGab = gab.excluded;
+      // rouleaux séparés : une laize différente = un rouleau à part, avec son propre métrage
+      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
     }
     return nestCache;
@@ -1392,7 +1425,7 @@
   const views = View2D.create({
     canvas: canvas2d, ctx: ctx2d, ds, mm, EDGE_STYLE, AXES_BLOCK_HTML, tuilage: () => tuilageOn,
     plan: () => etagesCache, sheets: () => sheetCache, tool: () => etagesTool, view: () => view2d,
-    optim: () => optimState, gabGroups: () => gabGroups,
+    optim: () => optimState, gabGroups: () => gabGroups, panelShapes,
     ensureEtages, ensureNest, drawBusy, fabricationGate, sheetOf, allPieces, pieceByName, pieceColor, gabLabel,
     tracingBlocked, printTracing, showView
   });
@@ -1416,7 +1449,7 @@
     hint.style.color = '';
 
     if (ids.length === 0) { renderBaseTriangles(W, H); return; }
-    if (!panels.length) document.getElementById('panelsReadout').style.display = 'none';
+    document.getElementById('panelsReadout').style.display = 'none';
 
     hint.textContent = 'Mode Triangle : chaque face est développée séparément (longueurs réelles conservées)';
     info.textContent = ids.length + ' triangle' + (ids.length>1?'s':'');
@@ -1556,7 +1589,7 @@
       if (pc) selectPiece(pc.name === selectedPiece ? null : pc.name);
       return;
     }
-    if (e.shiftKey) {
+    if (e.shiftKey || pnPick) {
       if (selection.has(idx)) selection.delete(idx); else selection.add(idx);
     } else {
       selection.clear();
@@ -1585,19 +1618,35 @@
   $id('paramDiameter').addEventListener('change', regenerate);
   document.getElementById('modeTriangle').addEventListener('click', function(){ setMode('triangle'); render(); render2D(); });
   document.getElementById('btnDevelop').addEventListener('click', function(){
-    if (selection.size === 0) return;
+    if (selection.size === 0) { document.getElementById('selectionReadout').innerHTML = '<span class="muted">⚠ Rien à développer : cliquez d\'abord des triangles connectés sur le dôme, puis « Développer ».</span>'; return; }
     setMode('group'); render(); render2D();
   });
-  document.getElementById('btnCreatePanel').addEventListener('click', function(){
-    if (selection.size === 0) return;
+  // ----- « Créer panneau » : mode de sélection de triangles, puis bouton « Gabarit » -----
+  const pnBar = document.getElementById('pnPickBar');
+  function setPnPick(on){
+    pnPick = !!on;
+    pnBar.style.display = pnPick ? '' : 'none';
+    document.getElementById('btnCreatePanel').classList.toggle('on', pnPick);
+    if (pnPick) { if (mode2D !== 'triangle') { setMode('triangle'); } pnMsg(''); render(); render2D(); }
+  }
+  function pnMsg(t){ document.getElementById('pnPickMsg').textContent = t; }
+  document.getElementById('btnCreatePanel').addEventListener('click', () => setPnPick(!pnPick));
+  document.getElementById('btnPnCancel').addEventListener('click', () => { setPnPick(false); });
+  document.getElementById('btnPnClear').addEventListener('click', () => { selection.clear(); updateSelectionReadout(); pnMsg(''); render(); render2D(); });
+  document.getElementById('btnPnGabarit').addEventListener('click', () => {
+    const ids = [...selection].sort((a,b)=>a-b);
+    if (!ids.length) { pnMsg('⚠ Clique d\'abord un ou plusieurs triangles sur le dôme.'); return; }
+    if (!Panneaux.connected(ds.dome, ids)) { pnMsg('⚠ Les triangles doivent se toucher par leurs côtés (un seul morceau).'); return; }
     panelCounter++;
-    panels.push({ id: panelCounter, faceIndices: [...selection].sort((a,b)=>a-b) });
-    updatePanelsReadout();
+    const p = Panneaux.make(panelCounter, ids, pnDefaultMargin('toile')); p.marginAuto = true; panels.push(p);
+    pnSel = p.id + ':0';
+    setPnPick(false);
+    setMode('group'); updatePanelsReadout(); render(); render2D();
   });
+
   document.getElementById('btnDevelopEtages').addEventListener('click', function(){
     readFabricParams();
-    etagesCache = null;
-    selection.clear(); updateSelectionReadout();
+    etagesCache = null; // la sélection de triangles est conservée : « Développer » reste possible au retour
     setMode('etages'); selectPiece(null);
   });
 
@@ -1613,13 +1662,14 @@
     const r = canvas2d.getBoundingClientRect();
     const pt = { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
     const hit = views.rollHits().find(hh => pointInPoly(pt, hh.poly));
-    if (hit) { setMode('etages'); selectPiece(hit.name); }
+    if (hit && pieceByName(hit.name)) { setMode('etages'); selectPiece(hit.name); }
   });
 
   // ----- interactions de la vue 2D (mode Étages) -----
   document.getElementById('btnBackOverview').addEventListener('click', () => selectPiece(null));
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (pnPick) { setPnPick(false); return; }
     if (openTrace) { setOpenTrace(false); return; }
     if (mode2D === 'etages' && selectedPiece) selectPiece(null);
     else if (mode2D === 'triangle' && selection.size) { selection.clear(); updateSelectionReadout(); render(); render2D(); }
@@ -1628,7 +1678,7 @@
     const trT = e.target.closest('tr[data-type]');
     if (trT && mode2D === 'triangle') { const id = trT.getAttribute('data-type'); hlType = hlType === id ? null : id; render(); render2D(); return; }
     const tr = e.target.closest('[data-piece]');
-    if (tr && (mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat')) { if (mode2D !== 'etages') setMode('etages'); selectPiece(tr.getAttribute('data-piece')); }
+    if (tr && (mode2D === 'etages' || mode2D === 'rouleau' || mode2D === 'flat')) { if (mode2D !== 'etages') setMode('etages'); if (pieceByName(tr.getAttribute('data-piece'))) selectPiece(tr.getAttribute('data-piece')); }
   });
   let drag2d = null;
   canvas2d.addEventListener('mousedown', e => {
@@ -1663,7 +1713,7 @@
     const r = canvas2d.getBoundingClientRect();
     const pt = { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
     const hit = views.flatHits().find(hh => pointInPoly(pt, hh.poly));
-    if (hit) { setMode('etages'); selectPiece(hit.name); }
+    if (hit && pieceByName(hit.name)) { setMode('etages'); selectPiece(hit.name); }
   });
   canvas2d.addEventListener('dblclick', () => { if (panZoomActive()) { view2d = { zoom: 1, panX: 0, panY: 0 }; render2D(); } });
   canvas2d.addEventListener('click', e => {
@@ -1687,6 +1737,9 @@
   initBaseTrace();
   document.getElementById('btnTuilage').addEventListener('click', () => setTuilage(!tuilageOn));
   document.getElementById('btnTuilage').classList.toggle('on', tuilageOn);
+  const optFlatPanels = document.getElementById('optFlatPanels');
+  optFlatPanels.checked = flatPanels;
+  optFlatPanels.addEventListener('change', () => { flatPanels = optFlatPanels.checked; try { localStorage.setItem('nomadom.flatPanels', flatPanels ? '1' : '0'); } catch (e) {} if (mode2D === 'flat') render2D(); });
   document.getElementById('btnFlat').addEventListener('click', function(){
     readFabricParams();
     selection.clear(); updateSelectionReadout();
@@ -1707,6 +1760,7 @@
     etagesCache = null;
     nestCache = null;
     readFabricParams();
+    if (panels.length) updatePanelsReadout(); // les gabarits non saisis suivent la laize globale
     if (infoVisible()) renderInfo(); else { render2D(); render(); }
   }
   ['paramFabricW','paramSelvage','paramOverlapTol','paramHem','paramCutStrategy','paramBaseRow','paramSeamWeight','paramBottomOn','paramBotA','paramBotB','paramBotHem'].forEach(id => document.getElementById(id).addEventListener('change', fabricChanged));
@@ -1732,14 +1786,164 @@
   });
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
 
+  // test de laize / marges d'un panneau (réglages propres au panneau : p.lz, sans toucher à Cover+)
+  // Laize du gabarit : suit la laize globale tant que Nathan ne l'a pas saisie (lz.laizeTouched), puis reste la sienne.
+  function pnLz(p){
+    if (!p.lz) p.lz = { label: '', laize: 0, selvage: Math.round(ds.fabric.selvage * 1000), margin: Math.round(p.margin * 1000), laizeTouched: false };
+    if (!p.lz.laizeTouched) p.lz.laize = Math.round(ds.fabric.laize * 1000);
+    return p.lz;
+  }
+  function pnLaizeHtml(p){
+    const lz = pnLz(p); let res = null;
+    try {
+      const deps = { Unfold, Toile, Export: CoverExport }, labels = pnNodeLabels(), memo = new Map();
+      res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); }, { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin });
+      if (!isFinite(res.widthMm)) res = null;
+    } catch (err) { res = null; }
+    return Panneaux.laizeBox(p, lz, res);
+  }
+  // Marges de couture par gabarit (étape 3). Toile : A dessus (recouvrant), B dessous (recouvert), ourlet H.
+  // p.seam = {A,B,H} en mm, absent = réglages globaux de Cover+ ; p.ov = { 'idA-idB': mm } = exception sur un bord.
+  // PVC cristal : une marge unique (p.margin), recouvrement de pose.
+  function pnSeam(p){
+    if (p.seam) return p.seam;
+    const s = ds.fabric.seam; return { A: Math.round(s.A * 1000), B: Math.round(s.B * 1000), H: Math.round(s.hem * 1000) };
+  }
+  function pnMarginFn(p){
+    return info => {
+      if (p.material === 'pvc') return p.margin;
+      const ov = p.ov && p.ov[info.key]; if (ov != null) return ov / 1000;
+      const s = pnSeam(p); return (info.side === 'A' ? s.A : info.side === 'B' ? s.B : s.H) / 1000;
+    };
+  }
+  function pnSeamInputs(p){
+    const s = pnSeam(p), inp = (k, t) => '<label>' + t + ' <input type="number" min="0" max="200" step="1" value="' + s[k] + '" data-pn-seam="' + p.id + ':' + k + '" style="width:64px"></label>';
+    return inp('A', 'Marge A, dessus (mm)') + inp('B', 'Marge B, dessous (mm)') + inp('H', 'Ourlet (mm)') +
+      (p.seam ? ' <button type="button" data-pn-seamreset="' + p.id + '" title="Reprendre les réglages généraux de Cover+">↺ Réglages Cover+</button>' : ' <span class="muted">= réglages Cover+</span>');
+  }
+  function pnSidesHtml(p){
+    const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, { Unfold, Toile, Export: CoverExport }, pnMarginFn(p), pnNodeLabels());
+    if (!sh) return '';
+    const name = { A: 'dessus (A)', B: 'dessous (B)', H: 'ourlet' };
+    return '<details class="pn-sides"><summary>Marge bord par bord (' + sh.sides.length + ' bords) — laisser vide = réglage général</summary>' + sh.sides.map((s, i) => {
+      const ov = p.ov && p.ov[sh.keys[i]];
+      return '<div class="pn-row"><span>Bord ' + (i + 1) + ' — ' + name[s] + '</span> <label>marge (mm) <input type="number" min="0" max="200" step="1" value="' + (ov != null ? ov : '') + '" placeholder="' + Math.round(sh.margins[i] * 1000) + '" data-pn-ov="' + p.id + ':' + sh.keys[i] + '" style="width:70px"></label></div>';
+    }).join('') + '</details>';
+  }
+  // Laize manquante (étape 4) : mesure d'un gabarit (largeur de coupe et hauteur de chaque triangle), laize utile du gabarit.
+  function pnDeps(){ return { Unfold, Toile, Export: CoverExport }; }
+  function pnMeasure(p, faces){
+    const sh = PanneauFiche.sheet(ds.dome, faces, pnDeps(), pnMarginFn(p), pnNodeLabels());
+    if (!sh) return { width: Infinity, tops: new Map() };
+    const tops = new Map(); sh.triangles.forEach(t => tops.set(t.idx, Math.max(...t.pts.map(q => q.y)) * 1000));
+    return { width: sh.cutWidth * 1000, tops };
+  }
+  function pnUsable(p){ const lz = pnLz(p); return lz.laize - 2 * lz.selvage; }
+  function pnSplitHtml(p){
+    let h = '';
+    const U = pnUsable(p), m = pnMeasure(p, p.faceIndices);
+    if (m.width > U + 1e-6) h += '<div class="ds-warn">⚠ Laize manquante : <b>' + Math.round(m.width - U) + ' mm</b> de trop (largeur de coupe ' + Math.round(m.width) + ' mm, laize utile ' + Math.round(U) + ' mm). <button type="button" data-pn-split="' + p.id + '">Couper à la laize et reprendre la bande au voisin</button></div>';
+    if (p.splitMsg) h += '<div class="muted">' + p.splitMsg + '</div>';
+    return h;
+  }
+  // Coupe à la laize : retire la bande en trop, la donne au voisin qui partage le plus d'arêtes, vérifie qu'il tient.
+  function pnSplit(p){
+    if (!p) return;
+    const r = Panneaux.splitToFit(ds.dome, p.faceIndices, faces => pnMeasure(p, faces), pnUsable(p));
+    if (!r.ok) { p.splitMsg = 'Impossible : ' + r.reason + '. Rien n\'a été changé.'; updatePanelsReadout(); return; }
+    const nid = Panneaux.neighbourFor(ds.dome, r.band, panels.filter(o => o !== p).map(o => ({ id: o.id, faces: o.faceIndices })));
+    if (nid == null) { p.splitMsg = 'Aucun gabarit voisin ne touche la bande (' + r.band.length + ' △) : rien n\'a été changé.'; updatePanelsReadout(); return; }
+    const n = panels.find(o => o.id === nid), nFaces = n.faceIndices.concat(r.band), nm = pnMeasure(n, nFaces), nU = pnUsable(n);
+    if (nm.width > nU + 1e-6) { p.splitMsg = 'Le voisin #' + n.id + ' serait trop large (' + Math.round(nm.width) + ' mm pour ' + Math.round(nU) + ' mm utiles) : il faudrait le couper aussi. Rien n\'a été changé.'; updatePanelsReadout(); return; }
+    p.faceIndices = r.keep.slice(); p.copies = [p.faceIndices.slice()]; p.cands = null;
+    n.faceIndices = nFaces; n.copies = [nFaces.slice()]; n.cands = null;
+    pnResize(p); pnResize(n);
+    p.splitMsg = 'Bande de ' + r.band.length + ' △ reprise par le gabarit #' + n.id + '. Largeur ' + Math.round(r.widthBefore) + ' → ' + Math.round(r.widthAfter) + ' mm (laize utile ' + Math.round(pnUsable(p)) + ' mm). Marges des bords recalculées selon le sens dessus/dessous.';
+    n.splitMsg = 'A reçu une bande du gabarit #' + p.id + ' : largeur ' + Math.round(nm.width) + ' mm (laize utile ' + Math.round(nU) + ' mm).';
+    updatePanelsReadout(); render(); render2D();
+  }
+  // Gabarits dans le plan de coupe (étape 5) : même laize que le rouleau, un élément par exemplaire.
+  // Une autre laize a son propre rouleau (retourné dans extra, un par laize).
+  function pnRollItems(){
+    const excluded = [], groups = new Map(), laizeG = Math.round(ds.fabric.laize * 1000), selG = Math.round(ds.fabric.selvage * 1000);
+    panels.forEach(p => {
+      const lz = pnLz(p), key = Math.round(lz.laize) + '|' + Math.round(lz.selvage), Uw = (lz.laize - 2 * lz.selvage) / 1000;
+      const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
+      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
+      if (!groups.has(key)) groups.set(key, { laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: key === laizeG + '|' + selG });
+      const g = groups.get(key);
+      const c = sh.cut; let a = 0;
+      for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
+      for (let k = 1; k <= p.qty; k++) g.items.push({ name: 'G' + p.id + '·' + k, poly: c, L: sh.cutLength, W: sh.cutWidth, area: Math.abs(a) / 2 });
+    });
+    const all = [...groups.values()], main = all.find(g => g.main);
+    return { items: main ? main.items : [], extra: all.filter(g => !g.main), excluded };
+  }
+  let pnSigCache = null;
   function updatePanelsReadout(){
-    const el = document.getElementById('panelsReadout');
+    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
+    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; }  // le plan de coupe suit les gabarits
+    const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = panels.map(p =>
-      'Panneau #' + p.id + ' — ' + p.faceIndices.length + ' triangle(s) : ' + p.faceIndices.join(', ')
-    ).join('<br>');
+    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml });
   }
+  // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
+  // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
+  function pnDefaultMargin(material){ return material === 'pvc' ? 0.02 : ds.fabric.seam.A; }
+  let pnLabels = null;
+  function pnNodeLabels(){ if (!pnLabels || pnLabels.gen !== ds.gen) { pnLabels = makeEtages(ds.dome).nodeLabels(); pnLabels.gen = ds.gen; } return pnLabels; }
+  // fiches de traçage des panneaux : page imprimable (même méthode que les morceaux : deux arcs à la corde + équerre)
+  function printPanelFiches(which){
+    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
+    if (!list.length) return;
+    readFabricParams();
+    const meta = tracingMeta('Fiches de traçage — gabarits');
+    meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS; meta.marginOf = pnMarginFn;
+    const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+    if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
+    const w = window.open('', '_blank');
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'fiches_gabarits.html'; document.body.appendChild(a); a.click(); a.remove(); }
+  }
+  function pnCands(p){
+    if (!p.cands || p.cands.gen !== ds.gen) { p.cands = Panneaux.candidates(ds.dome, p.faceIndices); p.cands.gen = ds.gen; }
+    return p.cands;
+  }
+  function pnResize(p){
+    p.copies = p.copies.slice(0, Math.max(1, p.qty));
+    const used = new Set(p.copies.flat());
+    const free = pnCands(p).filter(c => !c.faces.some(f => used.has(f)));
+    p.copies = p.copies.concat(Panneaux.place(ds.dome, p.faceIndices, free, p.qty - p.copies.length + 1).slice(1));
+  }
+  function pnOfSelection(){
+    if (!selection.size) return null;
+    const key = [...selection].sort((a,b)=>a-b).join(',');
+    return panels.find(p => p.copies.some(c => c.join(',') === key)) || null;
+  }
+  document.getElementById('pnList').addEventListener('change', e => {
+    const t = e.target, byId = id => panels.find(p => p.id === +id);
+    if (t.dataset.pnLz) {
+      const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; if (k === 'laize') lz.laizeTouched = true; updatePanelsReadout(); } }
+    else if (t.dataset.pnSeam) { const [id, k] = t.dataset.pnSeam.split(':'), p = byId(id); if (p) { p.seam = Object.assign({}, pnSeam(p)); p.seam[k] = Math.max(0, Math.min(200, +t.value || 0)); p.marginAuto = false; updatePanelsReadout(); } }
+    else if (t.dataset.pnOv) { const [id, key] = t.dataset.pnOv.split(':'), p = byId(id); if (p) { p.ov = p.ov || {}; if (t.value === '') delete p.ov[key]; else p.ov[key] = Math.max(0, Math.min(200, +t.value || 0)); updatePanelsReadout(); } }
+    else if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnMargin) { const p = byId(t.dataset.pnMargin); if (p) { p.margin = Math.max(0, Math.min(0.2, (+t.value || 0) / 1000)); p.marginAuto = false; updatePanelsReadout(); } }
+    else if (t.dataset.pnQty) { const p = byId(t.dataset.pnQty); if (p) { p.qty = Math.max(1, Math.min(60, Math.round(+t.value) || 1)); pnResize(p); updatePanelsReadout(); render(); } }
+  });
+  document.getElementById('pnList').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.pnFiche) { printPanelFiches(d.pnFiche); return; }
+    if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
+    if (d.pnSplit) { pnSplit(panels.find(x => x.id === +d.pnSplit)); return; }
+    if (d.pnSeamreset) { const p = panels.find(x => x.id === +d.pnSeamreset); if (p) { p.seam = null; updatePanelsReadout(); } return; }
+    if (d.pnLzreset) { const p = panels.find(x => x.id === +d.pnLzreset); if (p) { pnLz(p).laizeTouched = false; updatePanelsReadout(); } return; }
+    if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }
+    if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
+    if (d.pnSel) { const [id, k] = d.pnSel.split(':').map(Number), p = panels.find(x => x.id === id); if (!p || !p.copies[k]) return; pnSel = d.pnSel; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); return; }
+    if (d.pnMove) { const [id, k, dir] = d.pnMove.split(':').map(Number), p = panels.find(x => x.id === id); if (!p) return; p.copies = Panneaux.move(ds.dome, p.copies, k, pnCands(p), dir); pnSel = id + ':' + k; selection = new Set(p.copies[k]); updateSelectionReadout(); updatePanelsReadout(); render(); render2D(); }
+  });
 
 
   // ---------------------------------------------------------
@@ -2023,9 +2227,55 @@
       return { key: 'b' + o.faces.join('.'), n: o.n, area: o.area, yMin: o.heightMin, yMax: o.heightMax, closedByGround: o.closedByGround, center: c, normal: { x: v.x / L, y: v.y / L, z: v.z / L } };
     });
   }
+  // ----- onglet Projet : photo et reprise des réglages (NOMAD-2026-012) -----
+  function captureApp() {
+    const fields = {};
+    Projets.BASE_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.type === 'checkbox' ? el.checked : String(el.value); });
+    const o = ds.openings;
+    return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
+      floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
+      panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
+        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null, seam: p.seam ? Object.assign({}, p.seam) : null, ov: Object.assign({}, p.ov || {}) })) } };
+  }
+  // Reprend une photo : champs en silence, UNE seule régénération, puis ouvertures/portes/plancher, puis panneaux.
+  // Retourne la liste des réglages qui n'ont pas pu être repris (rien n'est caché).
+  function restoreApp(snap) {
+    const skipped = [], f = snap.fields || {}, setF = id => {
+      if (!(id in f)) return; const el = document.getElementById(id); if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!f[id];
+      else if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === f[id])) skipped.push(id);
+      else el.value = f[id];
+    };
+    ['paramBase', 'paramClass', 'paramDetail'].forEach(setF); syncBaseControls();
+    ['paramMethod', 'paramSymmetry'].forEach(setF); syncBaseControls();
+    ['paramPartial', 'paramAlign'].forEach(setF);
+    const done = new Set(['paramBase', 'paramClass', 'paramDetail', 'paramMethod', 'paramSymmetry', 'paramPartial', 'paramAlign', 'paramSeamA', 'paramSeamB']);
+    Projets.BASE_FIELDS.filter(id => !done.has(id)).forEach(id => { if (id !== 'paramSeamType') setF(id); });
+    setF('paramSeamType'); setF('paramSeamA'); setF('paramSeamB');   // le type de couture impose A/B : on remet les valeurs enregistrées après
+    const a = snap.app || {}, o = a.openings;
+    regenerate();
+    if (o) { ds.openings.labels = o.labels.map(p => p.slice().sort()); ds.openings.doors = JSON.parse(JSON.stringify(o.doors || {})); }
+    ds.floor = a.floor ? JSON.parse(JSON.stringify(a.floor)) : null;
+    openingsChanged();
+    if (typeof snap.tuilage === 'boolean') setTuilage(snap.tuilage);
+    const nF = ds.dome && ds.dome.faces ? ds.dome.faces.length : 0; let lost = 0;
+    (a.panels || []).forEach(q => {
+      const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
+      if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
+      const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
+      if (q.seam && typeof q.seam === 'object') { const n = v => Math.max(0, Math.min(200, +v || 0)); p.seam = { A: n(q.seam.A), B: n(q.seam.B), H: n(q.seam.H) }; }
+      if (q.ov && typeof q.ov === 'object') { p.ov = {}; Object.keys(q.ov).forEach(k => { if (/^\d+-\d+$/.test(k)) p.ov[k] = Math.max(0, Math.min(200, +q.ov[k] || 0)); }); }
+      if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched, laizeTouched: !!z.laizeTouched }; }
+      const cs = (q.copies || []).filter(c => c && ok(c.faces)).map(c => Object.assign(c.faces.slice(), { mirrored: !!c.mirrored })); if (cs.length) p.copies = cs;
+      panels.push(p); panelCounter = Math.max(panelCounter, q.id | 0);
+    });
+    if (lost) skipped.push('gabarits (' + lost + ')');
+    pnSel = panels.length ? panels[0].id + ':0' : null; updatePanelsReadout(); render(); render2D();
+    return skipped;
+  }
   window.CoverApp = { dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
-    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); } };
+    setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante
   Object.keys(CoverInfo.HELP_FOR).forEach(id => {
     const input = document.getElementById(id);

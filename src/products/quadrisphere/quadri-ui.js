@@ -323,6 +323,20 @@
       onError: err => { console.warn(err); photoUi(false, 'Rendu photo impossible sur cet appareil (WebGL2 insuffisant).'); } });
   });
   $q('qdPhotoSave').addEventListener('click', () => { const a = document.createElement('a'); a.href = eng.snapshot(); a.download = 'rendu-quadrisphere-' + (st.style === 'maquette' ? 'maquette' : st.amb) + '.png'; document.body.appendChild(a); a.click(); a.remove(); });
+  // reprise d'une configuration enregistrée (onglet Projet) : matière d'abord (elle remplace B/H/Hub), puis le reste
+  function restore(f) {
+    const mat = f.qdMat === 'steel' ? 'steel' : 'wood';
+    st.mat = mat; $q('qdMat').value = mat;
+    $q('qdLblB').firstChild.textContent = mat === 'wood' ? 'Largeur (mm)' : 'Côté du tube (mm)';
+    $q('qdLblH').firstChild.textContent = mat === 'wood' ? 'Épaisseur (mm)' : 'Paroi (mm)';
+    $q('qdH').step = mat === 'wood' ? 5 : 0.5;
+    ['qdSide', 'qdNu', 'qdArch', 'qdK', 'qdLintel', 'qdMode', 'qdB', 'qdH', 'qdHub', 'qdStyle', 'qdAmb', 'qdColors', 'qdCover', 'qdPerson'].forEach(id => {
+      if (!(id in f)) return; const el = $q(id); if (!el) return;
+      if (typeof f[id] === 'boolean') el.checked = f[id]; else el.value = f[id];
+    });
+    memo[mat] = { b: +$q('qdB').value, h: +$q('qdH').value, hub: +$q('qdHub').value };
+    refresh(true);
+  }
   ['qdSide'].forEach(id => $q(id).addEventListener('change', () => refresh(true)));
   ['qdArch', 'qdK', 'qdB', 'qdH', 'qdHub'].forEach(id => $q(id).addEventListener('change', () => refresh(false)));
   $q('qdMat').addEventListener('change', onMat);
@@ -349,5 +363,5 @@
   global.addEventListener('resize', () => { dirty = true; });
   $q('tabQuadri').addEventListener('click', show);
   ['tabBase', 'tabCover', 'tabInfo', 'tabDesign'].forEach(id => { const el = $q(id); if (el) el.addEventListener('click', hide); });
-  global.CoverQuadri = { show, state: () => st, dome: () => dome };
+  global.CoverQuadri = { restore, show, state: () => st, dome: () => dome };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,6 +7,69 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.35 — 11/12/2026 (vue aplatie : le menu « Type d'ouverture » ne disparaît plus sans explication)
+- Avec une découpe qui permet la pelure d'orange, le menu **reste affiché même si le type choisi se recouvre à plat** : on peut en essayer un autre (avant, il disparaissait avec la pelure).
+- Avec « Moins de morceaux » ou « Moins de toile », la vue aplatie explique que le choix du type d'ouverture n'existe qu'avec « Moins de gabarits », « Triangle par triangle » ou « Gabarits alignés sur les axes ».
+- Contrôles : `t_panneaux` (2 vérifications de plus).
+
+## 0.9.34 — 10/12/2026 (« Créer panneau » : test de laize et de marges sur un rouleau)
+- **Nouveau bouton « 📏 Tester laize / marges »** sur chaque panneau : on indique le rouleau (nom libre : « PVC cristal 1400 », « toile bleue »…), sa **laize**, la **lisière par côté** et la **marge de couture**. L'appli dit tout de suite si le gabarit rentre (✅ / ⛔ avec le reste ou le dépassement en mm), donne la **laize minimale**, la **marge maximale possible** dans cette laize et un **tableau marge → largeur de coupe → laize minimale** (0 à 50 mm).
+- C'est un essai indépendant : les réglages de Cover+ ne bougent pas. « Appliquer cette marge au panneau » reprend la marge essayée pour la fiche de traçage. Les essais sont gardés dans le projet enregistré.
+- Contrôles : `panneaux` (11 vérifications de plus), `t_panneaux` (essai complet), `projets`.
+
+## 0.9.33 — 10/12/2026 (laize trop étroite : on voit quel gabarit est trop grand)
+- Quand le plan de coupe est refusé parce que la laize est trop étroite, le message nomme maintenant **le ou les gabarits trop grands** (ex. « G6 »), avec leur couleur du dôme, le nom du morceau, **les numéros de triangles** et le dépassement en mm. Le gabarit est aussi rappelé dans la zone de développement 2D.
+- Contrôles : `t_laize` (2 vérifications de plus).
+
+## 0.9.32 — 10/12/2026 (fiches de traçage : les points se suivent selon l'axe X)
+- **Sur toutes les fiches de traçage** (panneaux et pièces de toile) : on part du point le plus à gauche et chaque nouveau point tracé est, parmi ceux qu'on peut tracer, celui qui a le plus petit X — on avance de gauche à droite le long de la toile. Avant, l'ordre suivait celui des triangles. Les contrôles de triangle viennent juste après le dernier point du triangle.
+- Contrôles : `panneaux` (2 vérifications de plus), `textile`, `plan`, `t_beta`, `t_laize`.
+
+## 0.9.31 — 10/12/2026 (onglet Projet : enregistrer et retrouver ses configurations, NOMAD-2026-012)
+- **Nouvel onglet « Projet »** et bouton **💾 Enregistrer** (en haut, toujours visible) : on donne un nom, et l'appli garde une « photo » de TOUS les réglages — Base et Cover+ (dôme, laize, coutures, découpe, ourlets), ouvertures, portes, plancher, panneaux, Quadrisphère, Design et Bibliothèque.
+- **Historique** : même nom = nouvelle ligne (rien n'est écrasé), le plus récent en haut, 60 configurations au plus. Pour chacune : ↩ Restaurer, ✏️ Renommer, ⬇ Exporter (.json), 🗑 Supprimer (avec confirmation).
+- **Restaurer** remet tout comme à l'enregistrement, en un seul recalcul. Une case (cochée par défaut) garde d'abord une copie « Avant restauration » de l'état actuel : on peut toujours revenir en arrière. Ce qui ne peut pas être repris est annoncé, jamais caché.
+- **Copie de sécurité** : export/import en fichier .json (la mémoire du navigateur peut être vidée). Un fichier douteux est refusé en entier, avec la raison, sans rien changer.
+- Limite connue : les modèles 3D importés dans Design ne sont pas gardés dans la photo (trop lourds) ; à réimporter. 🟠 non testé sur des gros projets Design.
+- Contrôles : `projets` (29 vérifications), `t_projets` (enregistrer → modifier → restaurer, ouvertures, panneaux, Quadrisphère, renommer, supprimer, export/import, rechargement).
+
+## 0.9.30 — 10/12/2026 (fiches de traçage des panneaux, NOMAD-2026-011)
+- **Chaque panneau a sa fiche de traçage** (bouton « 🖨 Fiche de traçage » sur le panneau, et « Toutes les fiches » quand il y en a plusieurs) : page A4 prête à imprimer, dans la même méthode que les fiches de morceaux. Elle donne le coupon à couper (toile : longueur de rouleau pour tous les exemplaires, lisière de référence ; PVC cristal : pièce à préparer, sans rouleau), le **tracé par deux arcs à la corde ET par équerre** (X, Y depuis K1) pour chaque point, les contrôles de longueurs et d'angles, les points du trait de coupe, et **où va chaque exemplaire sur le dôme** (triangles, copie retournée en miroir signalée).
+- **Marge de coupe réglable** par panneau (par défaut : marge A de Cover+ pour la toile, 20 mm pour le PVC cristal, 🟠 à valider). Marge, matière et nombre d'exemplaires se reflètent dans la fiche.
+- Marche pour n'importe quel groupe de triangles connectés (y compris avec nœuds intérieurs). Un panneau percé ou pincé est signalé.
+- Contrôles : `panneaux` (28 contrôles, dont la fiche : longueurs à plat = longueurs réelles, sommet en haut, tracé complet), `t_panneaux` (fiche ouverte depuis le panneau), `bibliotheque`, `t_beta`, `t_names`, `t_cleanup`.
+
+## 0.9.29 — 10/12/2026 (gabarits de panneaux retrouvés dans la vue aplatie, NOMAD-2026-011)
+- **Vue aplatie** : les gabarits créés avec « Créer panneau » s'ajoutent à la suite des morceaux, dans une rangée « Panneaux créés dans Cover+ » : triangles dépliés à plat, bords extérieurs cotés en mm, matière en couleur (toile beige, PVC cristal bleu), nom, nombre d'exemplaires, dimensions hors tout et surface. Une case **« Panneaux dans la vue aplatie »** les montre ou les cache (mémorisée, cochée par défaut). Non montrés pour l'instant dans la présentation « pelure d'orange » : un message le dit.
+- **Liste des panneaux** : elle a maintenant son propre cadre et ne disparaît plus quand aucun triangle n'est sélectionné (le tableau des triangles de base la remplaçait).
+- Contrôles : `t_panneaux` (vue aplatie, case à cocher), `panneaux`, `bibliotheque`, `t_bibliotheque`, `t_beta`, `t_names`, `t_cleanup`, `t_status`, `t_laize`, `t_bottom`.
+
+## 0.9.28 — 10/12/2026 (parcours « Créer panneau » corrigé, NOMAD-2026-011)
+- **Cover+ › « Créer panneau »** ouvre maintenant un **mode sélection de triangles** : un simple clic ajoute un triangle, un second clic le retire (plus besoin de Maj). Un cadre propose **Gabarit** (crée le panneau et affiche son gabarit déplié en 2D, à la couleur de la matière), **Vider la sélection** et **Annuler** (Échap aussi). Triangles qui ne se touchent pas : message, pas de panneau.
+- Le reste de 0.9.27 est inchangé (matière toile / PVC cristal, exemplaires, copies sur triangles identiques, couture à l'anglaise).
+- Contrôles : `t_panneaux` (15 contrôles de parcours), `panneaux`, `bibliotheque`, `t_bibliotheque`, `t_beta`, `t_names`.
+
+## 0.9.27 — 10/12/2026 (Panneaux Cover+ et couture à l'anglaise, NOMAD-2026-011)
+- **Cover+ › « Créer panneau »** devient un vrai gabarit : on choisit des triangles qui se touchent, puis la **matière** (**toile** ou **PVC cristal transparent**) et le **nombre d'exemplaires**. Le programme cherche sur le dôme les autres groupes de triangles **exactement de même forme** et y pose les copies (modèle orange, copies en couleur de la matière : beige pour la toile, bleu cristal pour le PVC). Chaque copie se **déplace** d'un emplacement identique au suivant (◀ ▶) et se **montre** sur le dôme ; surface en m² par exemplaire et au total. Si le dôme n'a pas assez d'emplacements identiques, un avertissement l'indique. Dôme ou ouvertures modifiés : les panneaux sont vidés (les numéros de triangles changent).
+- Les gabarits du panneau (« Développer ») prennent la couleur de la matière. Statut 🟠 : les notes de matière (PVC non cousu, à souder ou cadrer) sont à valider en atelier.
+- **Bibliothèque › Coutures : couture à l'anglaise** (couture enfermée : envers contre envers, rogner, endroit contre endroit, repiquer). La largeur de bande finie et les marges minimales se calculent avec l'écartement des aiguilles (ex. 6 mm → bande 12 mm, marges ≥ 18 mm). Avertissement d'étanchéité : 4 couches percées par la 2e piqûre, moins étanche qu'une rabattue.
+- Tuilage : les bords bleu/orange se coupent déjà avec le bouton 💧 Tuilage (rien à changer).
+- Contrôles : suites `bibliotheque` (136), `panneaux` (16), `t_bibliotheque`, `t_panneaux`, `t_beta`, `t_names`. Contrôle complet non lancé.
+
+## 0.9.26 — 02/12/2026 (Bibliothèque de patrons élargie, NOMAD-2026-010)
+- **16 patrons originaux réglables, directement dans le programme** (plus besoin de chercher sur le web) : pochon, pochette à rabat, trousse, étui à lunettes, porte-monnaie, sac banane, sac à dos, sac seau, cabas, sac long à cordon, porte-gourde, poche à ceinture, rouleau à outils, panier, housse de coussin, galette d'assise. Chacun sur fond millimétré, avec dimensions réglables, marge de couture, pièces à couper, pas à pas et note de 1 à 5 pour ta toile acrylique fine.
+- **Filtre par catégorie** et **« Ma chute »** (largeur × hauteur en cm) : chaque patron indique s'il tient dans ta chute, s'il en faut plusieurs, ou si une pièce est trop grande ; case « Seulement ceux qui tiennent ».
+- Les fiches du web deviennent des « Inspirations » (liens externes, rayon à part). Seuls des dessins originaux sont intégrés : aucun patron tiers n'est copié.
+- Contrôles : suite `bibliotheque` (129 contrôles), `t_bibliotheque`, `t_beta` : OK. Contrôle complet non lancé.
+
+## 0.9.25 — 02/12/2026 (Bibliothèque de couture, NOMAD-2026-010)
+- **Nouvel onglet « Bibliothèque »**, indépendant de Cover+, en deux parties : **Coutures** et **Patrons**.
+- **Coutures** : une fiche pas à pas par assemblage de Cover+ (simple, rabattue, recouvrement / soudure, personnalisé) avec schémas en coupe, sens des toiles (A dessus, B dessous, marges couchées vers le bas du dôme), pliage, étapes et conseils pour toile acrylique fine et souple. La fiche **se réécrit avec les chiffres choisis** : marges A et B (reprises de Cover+ par le bouton « Reprendre les réglages »), **écartement des deux aiguilles** de la machine industrielle (réglable, mémorisé), distance de sécurité au bord. Avertissements : écartement trop grand pour la zone de piqûre, A plus petite que B (l'eau ne s'écoulerait plus du dessus vers le dessous), rabattue avec A < 2 × B, couture simple (moins étanche). Statut 🟠 : à valider sur chutes.
+- **Patrons** : 4 patrons dessinés par nous et **réglables** (pochon à cordon, trousse à fermeture, cabas, sac banane), tracés **à l'échelle 1:1 sur fond millimétré** (traits de 1, 10 et 100 mm), avec ligne de coupe, ligne de couture, sens du fil, tableau des pièces, pas à pas. Case « Taille réelle 1:1 », téléchargement du plan en SVG, impression à 100 %. Plus 13 **fiches de patrons du web** (niveau, dimensions, chutes à prévoir) avec un lien de recherche : le patron d'un autre auteur n'est jamais recopié.
+- **Note de compatibilité de 1 à 5** avec une toile acrylique fine et souple, calculée selon ce que demande le patron (tenue de forme, charge, courbes serrées, thermocollant), avec les raisons et les précautions. Estimation 🟠 pour les fiches du web.
+- Aucun changement du moteur, de Cover+ ni des dômes de référence.
+- Contrôles : nouvelles suites `bibliotheque` (66 contrôles) et `t_bibliotheque` (navigateur : onglet, lien avec Cover+, redessin au changement de taille, fond millimétré, fermeture dans les autres onglets).
+
 ## 0.9.24 — 06/11/2026 (Cover+ : mode tuilage)
 - **Bouton 💧 Tuilage** (Cover+, gardé d'une visite à l'autre) : sur le **dôme 3D**, une flèche « l'eau descend » par face et, en découpe par morceaux, un liseré **bleu DESSUS** (ce bord recouvre le voisin) / **orange DESSOUS** (ce bord passe sous le voisin) le long de chaque couture ; légende en bas à gauche.
 - **Patrons 2D** (morceau seul, vue aplatie par rangées, pelure d'orange) : bords colorés avec le mot DESSUS / DESSOUS / OURLET et une flèche d'eau par triangle, calculée sur la pente réelle de la face. Pelure : une fente qui traverse un morceau (« à casser ») reçoit DESSUS du côté qui commence après la coupe, DESSOUS de l'autre.
