@@ -266,6 +266,14 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
   2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
 
+## 16. Habillage de l'interface, piste A (couleurs, formes, boutons) — 🛠 en cours (24/12/2026)
+- Demande de Nathan (24/12/2026) : rendre l'interface plus belle, en s'inspirant du calculateur de Domos Chajá, sans rien perdre des fonctions ni des réglages.
+- Décidé ✅ (24/12/2026) : piste A, habillage seul. Même disposition, mêmes menus et réglages ; palette crème et brun espresso, boutons en pilule, cartes arrondies et ombres légères. Aucun élément HTML ni script changé.
+- Piste B (disposition façon calculateur : étapes visibles, dôme au centre, résumé fixe) : non retenue pour l'instant, à reprendre plus tard si besoin.
+- Reste à faire : valider le rendu sur les autres onglets (Cover+, Design, Quadrisphère, Bibliothèque, Projet, Informations) ; vérifier les contrastes des badges de statut.
+- Questions ouvertes ❓
+  1. Garde-t-on les polices actuelles (IBM Plex, non chargées hors ligne) ou une police système plus douce ?
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.
