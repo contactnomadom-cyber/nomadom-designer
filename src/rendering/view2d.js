@@ -44,6 +44,39 @@
       });
     }
 
+    let rollView = 'main';   // rouleau affiché : 'main', 'all' (tous, empilés) ou n° d'un rouleau de référence
+    function rollSelectHtml(all){
+      if (!all.extra || !all.extra.length) return '';
+      const nm = s => String(s).replace(/[<>&"]/g, '');
+      let o = '<option value="main"' + (rollView === 'main' ? ' selected' : '') + '>Rouleau principal — laize ' + mm(ds.fabric.laize) + ' mm</option>';
+      o += '<option value="all"' + (rollView === 'all' ? ' selected' : '') + '>Tous les rouleaux (empilés)</option>';
+      all.extra.forEach((r, i) => { o += '<option value="' + i + '"' + (rollView === i ? ' selected' : '') + '>Rouleau « ' + nm(r.name) + ' » — laize ' + mm(r.laize) + ' mm</option>'; });
+      return '<div class="sheet-kpis"><label>Rouleau affiché <select id="rollViewSel">' + o + '</select></label></div>';
+    }
+    // chiffres d'un rouleau : utilisation, chute (m²) et nombre de morceaux
+    function rollStatsHtml(nest, U){
+      const chute = (1 - nest.utilisation) * nest.length * U;
+      return '<span>Utilisation <b>' + Math.round(nest.utilisation*100) + ' %</b></span><span>Chute <b>' + chute.toFixed(2) + ' m²</b></span><span>Morceaux <b>' + nest.placed.length + '</b></span>';
+    }
+    // morceaux trop larges pour la laize de CE rouleau : en rouge, avec la laize qui manque (les autres restent placés)
+    function tooWideHtml(names, U, widthOf){
+      if (!names || !names.length) return '';
+      return '<div class="bad">⚠ Hors laize, non placés : ' + names.map(n => n + ' (il manque ' + mm((widthOf && widthOf.get(n) || U) - U) + ' mm de laize)').join(', ') +
+        ' — les autres morceaux de ce rouleau restent placés.</div>';
+    }
+    // bloc d'un rouleau de référence : métrage, gabarits, morceaux (même tableau que le rouleau affiché seul)
+    function rollBlockHtml(r, widthOf){
+      let t = '<div class="sheet-head"><b>Rouleau « ' + r.name + ' » : ' + r.nest.length.toFixed(2) + ' m</b> — laize ' + mm(r.laize) + ' mm (utile ' + mm(r.U) + ' mm)</div>';
+      t += '<div class="sheet-kpis"><span>Métrage <b>' + r.nest.length.toFixed(2) + ' m</b></span>' + rollStatsHtml(r.nest, r.U) + '<span>Gabarits : ' + r.names.join(', ') + '</span>' +
+        (r.complete ? '' : '<span class="ds-warn">⚠ incomplet</span>') + '</div>';
+      t += tooWideHtml(r.nest.tooWide, r.U, widthOf);
+      t += '<table><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';
+      r.nest.placed.slice().sort((a, b) => a.x - b.x).forEach(pl => {
+        t += '<tr><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(r.selvage + pl.y) +
+          '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
+      });
+      return t + '</table>';
+    }
     function render2DRoll(){
       const rect = canvas2d.getBoundingClientRect();
       canvas2d.width = rect.width * devicePixelRatio;
@@ -52,25 +85,32 @@
       ctx2d.clearRect(0,0,W,H);
       const hint = document.getElementById('hint2d'), info = document.getElementById('dev2dInfo');
       if (ensureEtages() && fabricationGate()) return;
-      const nr = ensureNest();
-      if (!nr) { drawBusy('Recherche du découpage « moins de toile »', env.optim() ? env.optim().progress : 0, env.optim() ? env.optim().text : ''); return; }
+      const nrAll = ensureNest();
+      if (!nrAll) { drawBusy('Recherche du découpage « moins de toile »', env.optim() ? env.optim().progress : 0, env.optim() ? env.optim().text : ''); return; }
+      if (!(nrAll.extra && nrAll.extra.length)) rollView = 'main';
+      if (typeof rollView === 'number' && !nrAll.extra[rollView]) rollView = 'main';
+      const rv = typeof rollView === 'number' ? nrAll.extra[rollView] : null;
+      const allMode = rollView === 'all';
+      const extraM = allMode ? nrAll.extra.reduce((a, r) => a + r.nest.length, 0) : 0;
+      // rouleau affiché : le principal, ou un rouleau de référence (même dessin, autre laize)
+      const nr = Object.assign({}, nrAll, rv ? { placed: rv.nest.placed, length: rv.nest.length, naive: rv.nest.naive || rv.nest.length, utilisation: rv.nest.utilisation, check: rv.nest.check, tooWide: rv.nest.tooWide || [], laize: rv.laize, selvage: rv.selvage } : { laize: ds.fabric.laize, selvage: ds.fabric.selvage });
       rollHit = [];
 
       // le rouleau est replié en tronçons empilés (comme des lignes de texte)
       const pad = 34*dpr, gapRow = 26*dpr;
       let seg = 5;
-      const fitSeg = sg => { const nSeg = Math.ceil(nr.length / sg); const sc = (W - 2*pad) / sg; return { nSeg, sc, h: nSeg * (ds.fabric.laize*sc + gapRow) }; };
+      const fitSeg = sg => { const nSeg = Math.ceil(nr.length / sg); const sc = (W - 2*pad) / sg; return { nSeg, sc, h: nSeg * (nr.laize*sc + gapRow) }; };
       while (fitSeg(seg).h > H - 50*dpr && seg < 200) seg += 5;
       const { nSeg, sc } = fitSeg(seg);
-      const rowH = ds.fabric.laize * sc;
+      const rowH = nr.laize * sc;
       for (let k = 0; k < nSeg; k++) {
         const x0 = k * seg, top = 12*dpr + k * (rowH + gapRow);
         const segLen = Math.min(seg, nr.length - x0);
-        const S = p => ({ x: pad + (p.x - x0) * sc, y: top + (ds.fabric.laize - ds.fabric.selvage - p.y) * sc });
+        const S = p => ({ x: pad + (p.x - x0) * sc, y: top + (nr.laize - nr.selvage - p.y) * sc });
         // toile + lisières
         ctx2d.fillStyle = '#f1ece0'; ctx2d.fillRect(pad, top, segLen*sc, rowH);
         ctx2d.fillStyle = 'rgba(28,31,34,0.12)';
-        ctx2d.fillRect(pad, top, segLen*sc, ds.fabric.selvage*sc); ctx2d.fillRect(pad, top + rowH - ds.fabric.selvage*sc, segLen*sc, ds.fabric.selvage*sc);
+        ctx2d.fillRect(pad, top, segLen*sc, nr.selvage*sc); ctx2d.fillRect(pad, top + rowH - nr.selvage*sc, segLen*sc, nr.selvage*sc);
         ctx2d.strokeStyle = '#8a8f94'; ctx2d.lineWidth = 1*dpr; ctx2d.strokeRect(pad, top, segLen*sc, rowH);
         ctx2d.save(); ctx2d.beginPath(); ctx2d.rect(pad, top, segLen*sc, rowH); ctx2d.clip();
         nr.placed.forEach(pl => {
@@ -97,8 +137,8 @@
         }
       }
       const gain = 1 - nr.length / nr.naive;
-      info.textContent = 'Rouleau ' + nr.length.toFixed(2) + ' m';
-      hint.textContent = 'Plan de coupe — laize ' + mm(ds.fabric.laize) + ' mm (lisières grisées) · ' + nr.length.toFixed(2) + ' m de toile (au lieu de ' + nr.naive.toFixed(1) +
+      info.textContent = allMode ? 'Tous rouleaux ' + (nr.length + extraM).toFixed(2) + ' m' : (rv ? 'Rouleau « ' + rv.name + ' » ' : 'Rouleau ') + nr.length.toFixed(2) + ' m';
+      hint.textContent = 'Plan de coupe — laize ' + mm(nr.laize) + ' mm (lisières grisées) · ' + nr.length.toFixed(2) + ' m de toile (au lieu de ' + nr.naive.toFixed(1) +
         ' m sans placement, −' + Math.round(gain*100) + ' %) · utilisation ' + Math.round(nr.utilisation*100) + ' % · ↻ = tourné 180° · cliquez un morceau pour sa fiche' +
         (nr.check.overlaps || nr.check.outside ? ' · ⚠ contrôle : ' + nr.check.overlaps + ' chevauchement(s)' : '');
       hint.style.color = (nr.check.overlaps || nr.check.outside || nr.tooWide.length) ? '#b23a2f' : '';
@@ -106,22 +146,29 @@
       const el = document.getElementById('panelsReadout');
       el.style.display = '';
       let h = '<div class="sheet-head"><b>Plan de coupe sur le rouleau</b>' + (tracingBlocked() ? AXES_BLOCK_HTML : '<button id="btnPrintAll2">Tout exporter — plan + fiches de traçage (imprimer / PDF)</button>') + '</div>';
+      h += rollSelectHtml(nrAll);
+      if (allMode) {
+        const pieces = nrAll.placed.length + nrAll.extra.reduce((a, r) => a + r.nest.placed.length, 0);
+        h += '<div class="sheet-kpis"><span>Total tous rouleaux <b>' + (nr.length + extraM).toFixed(2) + ' m</b></span><span>Rouleaux <b>' + (1 + nrAll.extra.length) + '</b></span><span>Morceaux <b>' + pieces + '</b></span></div>';
+        h += '<div class="sheet-head"><b>Rouleau principal : ' + nr.length.toFixed(2) + ' m</b> — laize ' + mm(ds.fabric.laize) + ' mm</div>';
+      }
+      const gabs = rv ? rv.names : [...new Set(nr.placed.filter(pl => !pieceByName(pl.name)).map(pl => pl.name))];
+      h += '<div class="muted">Gabarits sur ce rouleau : ' + (gabs.length ? gabs.join(', ') : 'aucun') + (rv && !rv.complete ? ' · ⚠ incomplet' : '') + '</div>';
       h += '<div class="sheet-kpis"><span>Métrage <b>' + nr.length.toFixed(2) + ' m</b></span><span>Sans placement <b>' + nr.naive.toFixed(1) + ' m</b> (−' + Math.round(gain*100) + ' %)</span>' +
-        '<span>Utilisation de la toile <b>' + Math.round(nr.utilisation*100) + ' %</b></span><span>Contrôle chevauchements <b>' + (nr.check.overlaps + nr.check.outside === 0 ? '✓ aucun' : '✗ ' + nr.check.overlaps) + '</b></span></div>';
-      if (nr.tooWide.length) h += '<div class="bad">⚠ Hors laize, non placés : ' + nr.tooWide.join(', ') + '</div>';
+        rollStatsHtml(nr, rv ? rv.U : ds.fabric.usable) + '<span>Contrôle chevauchements <b>' + (nr.check.overlaps + nr.check.outside === 0 ? '✓ aucun' : '✗ ' + nr.check.overlaps) + '</b></span></div>';
+      h += tooWideHtml(nr.tooWide, rv ? rv.U : ds.fabric.usable, nrAll.widthOf);
       h += '<div class="muted">Règles : rotation 0° ou 180° seulement (droit-fil), jamais retourné (endroit), trait de coupe commun autorisé. X = distance depuis le début du rouleau, Y = distance depuis le bord de référence de la toile (lisière comprise), au coin bas-gauche du rectangle de coupe du morceau.</div>';
       h += '<table class="clickable"><tr><th>Morceau</th><th>De X (m)</th><th>À X (m)</th><th>Y (mm)</th><th>Rotation</th><th>Coupe (mm)</th></tr>';
       nr.placed.slice().sort((a, b) => a.x - b.x).forEach(pl => {
-        h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(ds.fabric.selvage + pl.y) +
+        h += '<tr data-piece="' + pl.name + '"><td><b>' + pl.name + '</b></td><td>' + pl.x.toFixed(3) + '</td><td>' + (pl.x + pl.L).toFixed(3) + '</td><td>' + mm(nr.selvage + pl.y) +
           '</td><td>' + (pl.rot ? '180° ↻' : '0°') + '</td><td>' + mm(pl.L) + ' × ' + mm(pl.W) + '</td></tr>';
       });
-      // rouleaux séparés (gabarits d'une autre laize), un bloc par laize
-      const extraHtml = (nr.extra || []).map(r => '<div class="ds-roll-extra"><b>Rouleau séparé — laize ' + mm(r.laize) +
-        ' mm (utile ' + mm(r.U) + ' mm) : métrage ' + (r.nest.length || 0).toFixed(2) + ' m</b> · ' + r.names.join(', ') +
-        (r.complete ? '' : ' <span class="ds-warn">⚠ incomplet</span>') + '</div>').join('');
       // avertissement seulement pour les gabarits qui ne tiennent pas dans leur propre laize
-      el.innerHTML = h + '</table>' + extraHtml + (nr.excludedGab && nr.excludedGab.length ? '<div class="ds-warn">⚠ Gabarit(s) ' + nr.excludedGab.join(', ') + ' non inclus : ne tiennent pas dans leur laize.</div>' : '');
-      if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme'));
+      const stacked = allMode ? nrAll.extra.map(r => rollBlockHtml(r, nrAll.widthOf)).join('') : '';
+      el.innerHTML = h + '</table>' + stacked + (nr.excludedGab && nr.excludedGab.length ? '<div class="bad">⚠ Gabarit(s) non inclus, trop larges pour leur laize : ' + nr.excludedGab.map(x => x.id + ' (il manque ' + mm(x.miss) + ' mm de laize — voir « laize manquante » dans l\'onglet Gabarits)').join(', ') + '</div>' : '');
+      const rollSel = document.getElementById('rollViewSel');
+      if (rollSel) rollSel.addEventListener('change', () => { rollView = (rollSel.value === 'main' || rollSel.value === 'all') ? rollSel.value : Number(rollSel.value); render2DRoll(); });
+      if (document.getElementById('btnPrintAll2')) document.getElementById('btnPrintAll2').addEventListener('click', () => printTracing(allPieces().map(pc => sheetOf(pc.name)), true, 'Traçage toile de dôme', true));
     }
 
     // ---------------------------------------------------------

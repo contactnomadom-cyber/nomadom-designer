@@ -14,6 +14,7 @@
   let selection = new Set();
   let hoverIndex = -1;
   let mode2D = 'triangle'; // 'triangle' | 'group' | 'etages' | 'rouleau' | 'flat'  (Dôme complet, Fleur, Bandes/Gores retirés en 0.9.11)
+  let rollRefs = [], rollRefSeq = 0; // références de rouleau : { id:'R1', name, material, laize (mm), selvage (mm) } — une référence = un rouleau
   let panels = []; // panneaux créés : {id, faceIndices (modèle), material 'toile'|'pvc', qty, copies:[[faces]…], cands} — calculs dans src/fabrication/panneaux.js
   let pnSel = null; // copie montrée : 'id:k'
   let flatPanels = true; // option de la vue aplatie : montrer les gabarits des panneaux
@@ -793,6 +794,13 @@
   // 27/10 : marges A/B + ourlet, contour de coupe, mode GoodKarma (toile.js).
   // ---------------------------------------------------------
   let etagesCache = null;     // plan de découpe courant
+  let cutIgnoreGab = false;   // true : l'utilisateur a choisi le découpage standard malgré les gabarits (non sauvegardé)
+  // triangles couverts par des gabarits : ils sortent des étages (découpe personnalisée)
+  function gabExcluded(){
+    const s = new Set();
+    if (!cutIgnoreGab) panels.forEach(p => (p.copies || []).forEach(c => c.forEach(i => s.add(i))));
+    return s;
+  }
   let etagesTool = null;      // fonctions etages.js liées au dôme courant
   let selectedPiece = null;   // nom de la pièce sélectionnée (ex. 'E2-1') ou null
   let sheetCache = new Map(); // nom -> fiche patron (avec marges)
@@ -842,7 +850,9 @@
   // renvoie false tant que la découpe n'est pas prête (recherche en cours)
   function ensureEtages(){
     if (etagesCache) return true;
-    const strategy = ds.cut.strategy;
+    const excl = gabExcluded();
+    // découpe personnalisée : pas de recherche « moins de toile » (repli sur « moins de morceaux »)
+    const strategy = excl.size && ds.cut.strategy === 'toile' ? 'pieces' : ds.cut.strategy;
     let res;
     if (strategy === 'toile') {
       if (!optimState || optimState.key !== cutKey()) { startOptim(); return false; }
@@ -850,7 +860,7 @@
       etagesTool = optimState.tool;
       res = optimState.result;
     } else {
-      etagesTool = makeEtages(ds.dome);
+      etagesTool = makeEtages(ds.dome, excl);
       res = Toile.planFabric(etagesTool, ds.fabric.usable, ds.fabric.seam, ds.fabric.overlapTol,
         { strategy, base: ds.cut.baseRow });
     }
@@ -1066,9 +1076,10 @@
       nestCache = Nesting.nest(all, ds.fabric.usable, { row: 0.01, tries: 8 });
       nestCache.naive = all.reduce((a, i) => a + i.L, 0);
       nestCache.excludedGab = gab.excluded;
-      // rouleaux séparés : une laize différente = un rouleau à part, avec son propre métrage
-      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
+      // rouleaux séparés (matière ou laize différente) : plan de coupe et métrage propres à chacun
+      nestCache.extra = gab.extra.map(g => { const r = Nesting.nest(g.items, g.U, { row: 0.01, tries: 8 }); return { name: g.name, ref: g.ref, material: g.material, matLabel: g.matLabel, laize: g.laize, selvage: g.selvage, U: g.U, nest: r, names: g.items.map(i => i.name), complete: r.placed.length === g.items.length }; });
       nestCache.byName = new Map(nestCache.placed.map(p => [p.name, p]));
+      nestCache.widthOf = new Map(all.map(i => [i.name, i.W]));   // largeur de découpe de chaque morceau (m) : laize manquante
     }
     return nestCache;
   }
@@ -1105,7 +1116,7 @@
   // traçage ni CSV de fabrication n'est fourni pour elle.
   function tracingBlocked(){ return ds.cut.strategy === 'axes'; }
   const AXES_BLOCK_HTML = '<span class="axes-block">⛔ Fiches de traçage non fournies : découpe déconseillée (coutures montantes alignées → étanchéité)</span>';
-  function printTracing(sheets, withSummary, title){
+  function printTracing(sheets, withSummary, title, withGabarits){
     if (tracingBlocked()) return;
     if (laizeFailures().length || fabricationStatus().level === 'red') { render2D(); return; }   // étapes 3 et 5 : export refusé
     const meta = tracingMeta(title);
@@ -1116,7 +1127,12 @@
     meta.roll = nr;
     meta.placements = new Map(nr.placed.map(p => [p.name, p]));
     if (withSummary) meta.gabarits = gabGroups;
-    const html = CoverExport.tracingDocument(sheets, meta, withSummary);
+    let html = CoverExport.tracingDocument(sheets, meta, withSummary);
+    // « tout exporter » : fiches de TOUS les gabarits (groupées par rouleau) à la suite des morceaux des Étages
+    if (withGabarits && panels.length) {
+      const g = panelFichesHtml(panels), m = g && g.match(/<body[^>]*>([\s\S]*)<\/body>/);
+      if (m) html = html.replace('</body>', () => '<div style="page-break-before:always"></div>' + m[1] + '</body>');
+    }
     const w = window.open('', '_blank');
     if (w) {
       w.document.open(); w.document.write(html); w.document.close();
@@ -1791,7 +1807,28 @@
   function pnLz(p){
     if (!p.lz) p.lz = { label: '', laize: 0, selvage: Math.round(ds.fabric.selvage * 1000), margin: Math.round(p.margin * 1000), laizeTouched: false };
     if (!p.lz.laizeTouched) p.lz.laize = Math.round(ds.fabric.laize * 1000);
+    const rf = refOf(p);   // une référence de rouleau impose sa laize et sa lisière
+    if (rf) { p.lz.laize = rf.laize; p.lz.selvage = rf.selvage; }
     return p.lz;
+  }
+  // ----- références de rouleau -----
+  const escHtml = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  function refOf(p){ return p.refId ? rollRefs.find(r => r.id === p.refId) || null : null; }
+  function refById(id){ return rollRefs.find(r => r.id === id) || null; }
+  function refSelectHtml(p){
+    return '<select data-pn-refsel="' + p.id + '"><option value="">— toile générale (Cover+)</option>' +
+      rollRefs.map(r => '<option value="' + r.id + '"' + (p.refId === r.id ? ' selected' : '') + '>' + escHtml(r.name) + ' · ' + Panneaux.MATERIALS[r.material].label + ' · ' + Math.round(r.laize) + ' mm</option>').join('') + '</select>';
+  }
+  function refsBlockHtml(){
+    const rows = rollRefs.map(r => '<div class="pn-row">' +
+      '<input type="text" maxlength="40" value="' + escHtml(r.name) + '" data-pn-refname="' + r.id + '" style="width:190px"> ' +
+      '<select data-pn-refmat="' + r.id + '">' + Object.keys(Panneaux.MATERIALS).map(k => '<option value="' + k + '"' + (k === r.material ? ' selected' : '') + '>' + Panneaux.MATERIALS[k].label + '</option>').join('') + '</select> ' +
+      'laize <input type="number" min="0" max="5000" step="1" value="' + Math.round(r.laize) + '" data-pn-reflaize="' + r.id + '" style="width:76px"> mm, lisière ' +
+      '<input type="number" min="0" max="500" step="1" value="' + Math.round(r.selvage) + '" data-pn-refselv="' + r.id + '" style="width:60px"> mm ' +
+      '<button type="button" data-pn-refdel="' + r.id + '" title="Supprimer cette référence (les gabarits repassent en toile générale)">✕</button></div>').join('');
+    return '<div class="pn-refs"><b>Références de rouleau</b> <span class="muted">une référence = un rouleau (matière + laize). Les gabarits qui la choisissent s\'y ajoutent.</span>' +
+      (rows || '<div class="muted">Aucune référence : créez-en une pour y attribuer des gabarits.</div>') +
+      '<div class="pn-row"><button type="button" data-pn-refadd="1">+ Nouvelle référence de rouleau</button></div></div>';
   }
   function pnLaizeHtml(p){
     const lz = pnLz(p); let res = null;
@@ -1800,7 +1837,7 @@
       res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); }, { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin });
       if (!isFinite(res.widthMm)) res = null;
     } catch (err) { res = null; }
-    return Panneaux.laizeBox(p, lz, res);
+    return Panneaux.laizeBox(p, lz, res, { select: refSelectHtml(p), ref: refOf(p) });
   }
   // Marges de couture par gabarit (étape 3). Toile : A dessus (recouvrant), B dessous (recouvert), ourlet H.
   // p.seam = {A,B,H} en mm, absent = réglages globaux de Cover+ ; p.ov = { 'idA-idB': mm } = exception sur un bord.
@@ -1862,15 +1899,17 @@
     n.splitMsg = 'A reçu une bande du gabarit #' + p.id + ' : largeur ' + Math.round(nm.width) + ' mm (laize utile ' + Math.round(nU) + ' mm).';
     updatePanelsReadout(); render(); render2D();
   }
-  // Gabarits dans le plan de coupe (étape 5) : même laize que le rouleau, un élément par exemplaire.
-  // Une autre laize a son propre rouleau (retourné dans extra, un par laize).
+  // Gabarits dans le plan de coupe : un rouleau par matière et par laize.
+  // Le rouleau principal = toile à la laize globale ; tout le reste (PVC cristal, autre laize) a son rouleau à part (extra).
   function pnRollItems(){
-    const excluded = [], groups = new Map(), laizeG = Math.round(ds.fabric.laize * 1000), selG = Math.round(ds.fabric.selvage * 1000);
+    const excluded = [], groups = new Map(), globalKey = Math.round(ds.fabric.laize * 1000) + '|' + Math.round(ds.fabric.selvage * 1000);
     panels.forEach(p => {
-      const lz = pnLz(p), key = Math.round(lz.laize) + '|' + Math.round(lz.selvage), Uw = (lz.laize - 2 * lz.selvage) / 1000;
+      // référence rouleau (champ « Rouleau » du gabarit) : tous les gabarits d'une même référence = un seul rouleau
+      const lz = pnLz(p), rf = refOf(p), mat = rf ? rf.material : p.material, lzKey = Math.round(lz.laize) + '|' + Math.round(lz.selvage);
+      const key = rf ? 'ref|' + rf.id : mat + '|' + lzKey, Uw = (lz.laize - 2 * lz.selvage) / 1000;
       const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, pnDeps(), pnMarginFn(p), pnNodeLabels());
-      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push('#' + p.id); return; }   // ne tient pas dans SA laize
-      if (!groups.has(key)) groups.set(key, { laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: key === laizeG + '|' + selG });
+      if (!sh || sh.cutWidth > Uw + 1e-6) { excluded.push({ id: '#' + p.id, miss: sh ? sh.cutWidth - Uw : 0 }); return; }   // ne tient pas dans SA laize : écarté, les autres rouleaux restent placés
+      if (!groups.has(key)) groups.set(key, { name: rf ? rf.name : Panneaux.MATERIALS[mat].label, ref: rf ? rf.name : null, material: mat, matLabel: Panneaux.MATERIALS[mat].label, laize: lz.laize / 1000, selvage: lz.selvage / 1000, U: Uw, items: [], main: !rf && mat === 'toile' && lzKey === globalKey });
       const g = groups.get(key);
       const c = sh.cut; let a = 0;
       for (let i = 0; i < c.length; i++) { const q = c[i], r2 = c[(i + 1) % c.length]; a += q.x * r2.y - r2.x * q.y; }
@@ -1881,12 +1920,30 @@
   }
   let pnSigCache = null;
   function updatePanelsReadout(){
-    const sig = JSON.stringify(panels.map(p => [p.id, p.faceIndices, p.qty, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage]));
-    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; }  // le plan de coupe suit les gabarits
+    panels.forEach(p => { const rf = refOf(p); if (rf) p.material = rf.material; });   // la matière suit la référence
+    const sig = JSON.stringify([rollRefs, panels.map(p => [p.id, p.faceIndices, p.copies, p.qty, p.refId, p.material, p.margin, p.seam, p.ov, pnLz(p).laize, pnLz(p).selvage])]);
+    if (sig !== pnSigCache) { pnSigCache = sig; nestCache = null; etagesCache = null; }  // le plan de coupe et les Étages suivent les gabarits
     const el = document.getElementById('pnList');
     if (panels.length === 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.innerHTML = Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml });
+    // bandeau : découpe personnalisée (les triangles des gabarits sortent des Étages)
+    const customHtml = gabExcluded().size > 0
+      ? '<div class="ds-warn">Découpe personnalisée : les triangles des gabarits ne sont plus découpés en étages. <button type="button" id="btnCutStd">Revenir au découpage standard</button></div>'
+      : (cutIgnoreGab && panels.length ? '<div class="muted">Découpage standard (gabarits ignorés). <button type="button" id="btnCutCustom">Reprendre les gabarits</button></div>' : '');
+    // mètres linéaires par matière : longueur du rouleau dédié (toile sur le rouleau principal : partagé avec les Étages)
+    const nrM = ensureNest();
+    const metres = m => {
+      if (!nrM) return '';
+      const ex = nrM.extra.filter(r => r.material === m);
+      if (ex.length) return ' · ' + ex.reduce((s, r) => s + r.nest.length, 0).toFixed(2).replace('.', ',') + ' m linéaires (rouleau dédié)';
+      if (m === 'toile' && nrM.placed.some(pl => pl.name.startsWith('G'))) return ' · ' + nrM.length.toFixed(2).replace('.', ',') + ' m linéaires (rouleau principal, avec les Étages)';
+      return '';
+    };
+    el.innerHTML = customHtml + Panneaux.html(panels, ds.dome, pnSel, pnLaizeHtml, { seam: pnSeamInputs, sides: pnSidesHtml, split: pnSplitHtml, metres, refs: refsBlockHtml() });
+    const bStd = document.getElementById('btnCutStd'), bCus = document.getElementById('btnCutCustom');
+    const toggleCut = v => { cutIgnoreGab = v; etagesCache = null; nestCache = null; updatePanelsReadout(); render(); render2D(); };
+    if (bStd) bStd.addEventListener('click', () => toggleCut(true));
+    if (bCus) bCus.addEventListener('click', () => toggleCut(false));
   }
   // ----- panneaux : matière, nombre d'exemplaires, position des copies sur le dôme -----
   // marge de coupe par défaut : toile = marge A de Cover+ ; PVC cristal = 20 mm de recouvrement de pose (à valider)
@@ -1894,13 +1951,21 @@
   let pnLabels = null;
   function pnNodeLabels(){ if (!pnLabels || pnLabels.gen !== ds.gen) { pnLabels = makeEtages(ds.dome).nodeLabels(); pnLabels.gen = ds.gen; } return pnLabels; }
   // fiches de traçage des panneaux : page imprimable (même méthode que les morceaux : deux arcs à la corde + équerre)
-  function printPanelFiches(which){
-    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
-    if (!list.length) return;
+  // document de fiches de traçage des gabarits de la liste (page « Matière à commander » en tête)
+  function panelFichesHtml(list){
+    if (!list.length) return '';
     readFabricParams();
     const meta = tracingMeta('Fiches de traçage — gabarits');
     meta.selvage = ds.fabric.selvage; meta.usable = ds.fabric.usable; meta.materials = Panneaux.MATERIALS; meta.marginOf = pnMarginFn;
-    const html = PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+    // matière à commander : une ligne par référence de rouleau (page de synthèse en tête de fiches)
+    const nrT = ensureNest();
+    meta.refTotals = nrT ? nrT.extra.map(r => ({ name: r.name, material: r.matLabel, laize: r.laize, U: r.U, metres: r.nest.length, names: r.names })) : [];
+    return PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
+  }
+  function printPanelFiches(which){
+    const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
+    if (!list.length) return;
+    const html = panelFichesHtml(list);
     if (!html) { document.getElementById('selectionReadout').innerHTML += '<div class="ds-warn">⚠ Fiche impossible pour ce gabarit.</div>'; return; }
     const w = window.open('', '_blank');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); }
@@ -1925,6 +1990,11 @@
     const t = e.target, byId = id => panels.find(p => p.id === +id);
     if (t.dataset.pnLz) {
       const [id, k] = t.dataset.pnLz.split(':'), p = byId(id); if (p) { const lz = pnLz(p); lz[k] = k === 'label' ? t.value : Math.max(0, Math.min(5000, +t.value || 0)); lz.touched = true; if (k === 'laize') lz.laizeTouched = true; updatePanelsReadout(); } }
+    else if (t.dataset.pnRefsel !== undefined) { const p = byId(t.dataset.pnRefsel); if (p) { p.refId = t.value || null; const rf = refOf(p); if (rf) p.material = rf.material; updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnRefname) { const r = refById(t.dataset.pnRefname); if (r) { r.name = t.value.trim() || r.name; updatePanelsReadout(); render2D(); } }
+    else if (t.dataset.pnRefmat) { const r = refById(t.dataset.pnRefmat); if (r && Panneaux.MATERIALS[t.value]) { r.material = t.value; updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnReflaize) { const r = refById(t.dataset.pnReflaize); if (r) { r.laize = Math.max(0, Math.min(5000, +t.value || 0)); updatePanelsReadout(); render(); render2D(); } }
+    else if (t.dataset.pnRefselv) { const r = refById(t.dataset.pnRefselv); if (r) { r.selvage = Math.max(0, Math.min(500, +t.value || 0)); updatePanelsReadout(); render(); render2D(); } }
     else if (t.dataset.pnSeam) { const [id, k] = t.dataset.pnSeam.split(':'), p = byId(id); if (p) { p.seam = Object.assign({}, pnSeam(p)); p.seam[k] = Math.max(0, Math.min(200, +t.value || 0)); p.marginAuto = false; updatePanelsReadout(); } }
     else if (t.dataset.pnOv) { const [id, key] = t.dataset.pnOv.split(':'), p = byId(id); if (p) { p.ov = p.ov || {}; if (t.value === '') delete p.ov[key]; else p.ov[key] = Math.max(0, Math.min(200, +t.value || 0)); updatePanelsReadout(); } }
     else if (t.dataset.pnMat) { const p = byId(t.dataset.pnMat); if (p) { p.material = t.value; if (p.marginAuto) p.margin = pnDefaultMargin(p.material); updatePanelsReadout(); render(); render2D(); } }
@@ -1938,6 +2008,8 @@
     if (d.pnLzopen) { const p = panels.find(x => x.id === +d.pnLzopen); if (p) { p.lzOpen = !p.lzOpen; if (p.lzOpen) { const lz = pnLz(p); if (!lz.touched) lz.margin = Math.round(p.margin * 1000); } updatePanelsReadout(); } return; }
     if (d.pnSplit) { pnSplit(panels.find(x => x.id === +d.pnSplit)); return; }
     if (d.pnSeamreset) { const p = panels.find(x => x.id === +d.pnSeamreset); if (p) { p.seam = null; updatePanelsReadout(); } return; }
+    if (d.pnRefadd) { rollRefSeq++; rollRefs.push({ id: 'R' + rollRefSeq, name: 'Référence ' + rollRefSeq, material: 'pvc', laize: Math.round(ds.fabric.laize * 1000), selvage: Math.round(ds.fabric.selvage * 1000) }); updatePanelsReadout(); return; }
+    if (d.pnRefdel) { rollRefs = rollRefs.filter(r => r.id !== d.pnRefdel); panels.forEach(p => { if (p.refId === d.pnRefdel) p.refId = null; }); updatePanelsReadout(); render(); render2D(); return; }
     if (d.pnLzreset) { const p = panels.find(x => x.id === +d.pnLzreset); if (p) { pnLz(p).laizeTouched = false; updatePanelsReadout(); } return; }
     if (d.pnLzapply) { const p = panels.find(x => x.id === +d.pnLzapply); if (p) { p.margin = Math.max(0, Math.min(0.2, pnLz(p).margin / 1000)); p.marginAuto = false; updatePanelsReadout(); } return; }
     if (d.pnDel) { panels = panels.filter(p => p.id !== +d.pnDel); pnSel = null; updatePanelsReadout(); render(); return; }
@@ -2235,7 +2307,8 @@
     return { fields, tuilage: tuilageOn, app: { openings: { labels: o.labels.map(p => p.slice()), doors: JSON.parse(JSON.stringify(o.doors)), forKey: o.forKey },
       floor: ds.floor ? JSON.parse(JSON.stringify(ds.floor)) : null,
       panels: panels.map(p => ({ id: p.id, faces: p.faceIndices.slice(), material: p.material, qty: p.qty, margin: p.margin, marginAuto: !!p.marginAuto,
-        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null, seam: p.seam ? Object.assign({}, p.seam) : null, ov: Object.assign({}, p.ov || {}) })) } };
+        copies: p.copies.map(c => ({ faces: c.slice(), mirrored: !!c.mirrored })), lz: p.lz ? Object.assign({}, p.lz) : null, seam: p.seam ? Object.assign({}, p.seam) : null, ov: Object.assign({}, p.ov || {}), refId: p.refId || null })),
+      rollRefs: rollRefs.map(r => Object.assign({}, r)) } };
   }
   // Reprend une photo : champs en silence, UNE seule régénération, puis ouvertures/portes/plancher, puis panneaux.
   // Retourne la liste des réglages qui n'ont pas pu être repris (rien n'est caché).
@@ -2259,10 +2332,12 @@
     openingsChanged();
     if (typeof snap.tuilage === 'boolean') setTuilage(snap.tuilage);
     const nF = ds.dome && ds.dome.faces ? ds.dome.faces.length : 0; let lost = 0;
+    rollRefs = (Array.isArray(a.rollRefs) ? a.rollRefs : []).filter(r => r && /^R\d+$/.test(r.id)).map(r => ({ id: r.id, name: String(r.name || 'Référence').slice(0, 40), material: Panneaux.MATERIALS[r.material] ? r.material : 'pvc', laize: Math.max(0, Math.min(5000, +r.laize || 0)), selvage: Math.max(0, Math.min(500, +r.selvage || 0)) }));
+    rollRefSeq = rollRefs.reduce((m, r) => Math.max(m, +r.id.slice(1) || 0), 0);
     (a.panels || []).forEach(q => {
       const ok = faces => Array.isArray(faces) && faces.length && faces.every(i => Number.isInteger(i) && i >= 0 && i < nF);
       if (!ok(q.faces) || !Panneaux.connected(ds.dome, q.faces)) { lost++; return; }
-      const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto;
+      const p = Panneaux.make(q.id, q.faces, q.margin); p.material = Panneaux.MATERIALS[q.material] ? q.material : 'toile'; p.qty = Math.max(1, Math.min(99, q.qty | 0 || 1)); p.marginAuto = !!q.marginAuto; p.refId = rollRefs.some(r => r.id === q.refId) ? q.refId : null;
       if (q.seam && typeof q.seam === 'object') { const n = v => Math.max(0, Math.min(200, +v || 0)); p.seam = { A: n(q.seam.A), B: n(q.seam.B), H: n(q.seam.H) }; }
       if (q.ov && typeof q.ov === 'object') { p.ov = {}; Object.keys(q.ov).forEach(k => { if (/^\d+-\d+$/.test(k)) p.ov[k] = Math.max(0, Math.min(200, +q.ov[k] || 0)); }); }
       if (q.lz && typeof q.lz === 'object') { const z = q.lz, n = v => Math.max(0, Math.min(5000, +v || 0)); p.lz = { label: String(z.label || '').slice(0, 40), laize: n(z.laize), selvage: n(z.selvage), margin: n(z.margin), touched: !!z.touched, laizeTouched: !!z.laizeTouched }; }

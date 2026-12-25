@@ -266,7 +266,15 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
   2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
 
-## 16. Design : aménager aussi l'extérieur du dôme — 🛠 vitrine faite (NOMAD-2026-011, 25/12/2026) · atelier à faire (24/12/2026)
+## 16. Habillage de l'interface, piste A (couleurs, formes, boutons) — 🛠 en cours (24/12/2026)
+- Demande de Nathan (24/12/2026) : rendre l'interface plus belle, en s'inspirant du calculateur de Domos Chajá, sans rien perdre des fonctions ni des réglages.
+- Décidé ✅ (24/12/2026) : piste A, habillage seul. Même disposition, mêmes menus et réglages ; palette crème et brun espresso, boutons en pilule, cartes arrondies et ombres légères. Aucun élément HTML ni script changé.
+- Piste B (disposition façon calculateur : étapes visibles, dôme au centre, résumé fixe) : non retenue pour l'instant, à reprendre plus tard si besoin.
+- Reste à faire : valider le rendu sur les autres onglets (Cover+, Design, Quadrisphère, Bibliothèque, Projet, Informations) ; vérifier les contrastes des badges de statut.
+- Questions ouvertes ❓
+  1. Garde-t-on les polices actuelles (IBM Plex, non chargées hors ligne) ou une police système plus douce ?
+
+## 17. Design : aménager aussi l'extérieur du dôme — 🛠 vitrine faite (NOMAD-2026-011, 25/12/2026) · atelier à faire (24/12/2026)
 - Fait dans la vitrine (décor seulement, sans prix ni débit) : terrasse en bois, transats, salon de jardin, brasero, jardinières, arbres, étang.
 - Demande de Nathan (24/12/2026) : « dans Design je veux avoir du contenu pour aménager l'extérieur aussi », pas seulement l'intérieur.
 - Questions ouvertes ❓
@@ -274,14 +282,14 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   2. Pour l'atelier seulement, ou aussi pour la vitrine publique (ADR-0004) ?
   3. Simple décor (aperçu 3D), ou avec des calculs et des débits (terrasse, auvent) ?
 
-## 17. Simulateur public inspiré de domoschaja.com — 🛠 étapes 1 et 2 faites (3D : `feature/nomad-2026-011-vitrine-3d`) sur `feature/nomad-2026-010-vitrine-prix` (NOMAD-2026-010, 24/12/2026) · prix du kit repris de nomadom.be
+## 18. Simulateur public inspiré de domoschaja.com — 🛠 étapes 1 et 2 faites (3D : `feature/nomad-2026-011-vitrine-3d`) sur `feature/nomad-2026-010-vitrine-prix` (NOMAD-2026-010, 24/12/2026) · prix du kit repris de nomadom.be
 - Demande de Nathan (24/12/2026) : « une analyse approfondie de domoschaja.com car je veux le même simulateur ».
 - Décidé : s'en inspirer pour les fonctions (ce que le visiteur choisit et voit), **sans recopier** son code, ses images ni sa marque (droits, même règle que l'idée 10). Base de départ : la vitrine (NOMAD-2026-009, ADR-0004).
 - Analyse faite le 24/12/2026 (fonctions + technique) : parcours en 7 étapes (Usage, Taille, Ouvertures, Entrée, Finition, Chantier, Devis) ; Three.js 0.160 avec ombres, paysage, mobilier intérieur et extérieur, jour/nuit, vue en coupe « 7 couches », vue de l'intérieur ; prix = kit selon la taille + ouvertures × prix unitaire + entrée + finitions extérieure et intérieure, clé en main au m², transport selon la distance (carte OpenStreetMap) ; fin du parcours par un message WhatsApp pré-rempli et un lien qui rouvre la configuration.
 - Décidé : la vitrine affichera un **prix estimatif** (réponse de Nathan, 24/12/2026), le devis définitif restant envoyé par e-mail.
 - Questions ouvertes ❓
   1. Grille de prix Nomad'Om à fournir par Nathan : kit par taille, prix par ouverture, entrée, finitions, pose, transport.
-  2. Étapes suivantes possibles : décor extérieur (idée 16), choix « kit / pose / clé en main », carte et transport, étape « Usage ».
+  2. Étapes suivantes possibles : décor extérieur (idée 17), choix « kit / pose / clé en main », carte et transport, étape « Usage ».
   3. Prix du kit repris du simulateur de nomadom.be (24/12/2026) : « à partir de », au diamètre au sol, 5 à 9 m (13 450 à 22 100 € HTVA, ébène ou vert). Fenêtres PVC et entrées : à chiffrer par Nathan.
   4. Écarts entre le site et le moteur : le simulateur du site sous-estime la hauteur du 5/9 (2,80 m au lieu de 3,02 m pour 5 m au sol) ; il passe en 4V à 6,5 m au sol (la vitrine à 6 m de sphère) ; il propose un 6V (non vérifié dans le moteur). À aligner ?
   5. Le dôme « sans connecteur » (isolé, livré monté, à partir de 48 700 € HTVA) n'est pas dans la vitrine : à ajouter comme choix de produit ?

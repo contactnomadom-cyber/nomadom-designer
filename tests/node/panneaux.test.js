@@ -117,5 +117,25 @@ check(sT && sT.cut.length === 3 && Math.abs(sT.cutLength * sT.cutWidth) > 0.01, 
   check(PN.neighbourFor(dome, r.band, [{ id: 7, faces: nb }, { id: 8, faces: [] }]) === 7, 'voisin : le gabarit qui touche la bande est choisi');
   check(PN.neighbourFor(dome, r.band, [{ id: 8, faces: [] }]) === null, 'aucun voisin touchant la bande : pas de voisin choisi');
 }
+// découpe personnalisée : les triangles d'un gabarit sortent des étages ; sans exclusion, rien ne change
+{
+  const makeEt = req('etages.js', 'src/textile');
+  const plain = makeEt(dome), same = makeEt(dome, new Set());
+  const count = et => et.plan(0.5, 0.01, {}).reduce((a, b) => a + b.pieces.length, 0);
+  check(count(plain) === count(same), 'découpe sans gabarit : même nombre de morceaux qu\'avant');
+  const gab = new Set(c1.map(c => c.faces[0]).concat([one[0]]));
+  const cust = makeEt(dome, gab);
+  const used = cust.plan(0.5, 0.01, {}).flatMap(b => b.pieces.flatMap(pc => pc.chain));
+  check(used.length > 0 && used.every(i => !gab.has(i)), 'découpe personnalisée : aucun triangle de gabarit dans les étages');
+  check(used.length === F.length - gab.size, 'découpe personnalisée : tous les autres triangles restent découpés (' + used.length + ')');
+}
+// fiches de traçage : la première page donne la matière à commander par référence de rouleau
+{
+  const pan = PN.make(1, [F[10].index], 0.02);
+  const meta = { title: 't', selvage: 0.01, usable: 1.3, materials: PN.MATERIALS, refTotals: [{ name: 'PVC cristal 1820', material: 'PVC cristal', laize: 1.82, U: 1.8, metres: 3.21, names: ['G1·1', 'G2·1'] }] };
+  const html = PF.document([pan], dome, deps, meta, req('etages.js', 'src/textile')(dome).nodeLabels());
+  check(html.includes('Matière à commander') && html.includes('PVC cristal 1820') && html.includes('3,21'), 'fiches : page « Matière à commander » avec la référence et sa longueur');
+  check(html.indexOf('Matière à commander') < html.indexOf('Gabarit #1'), 'fiches : la matière à commander vient en tout début');
+}
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ' contrôles)'));
 process.exit(fails.length ? 1 : 0);

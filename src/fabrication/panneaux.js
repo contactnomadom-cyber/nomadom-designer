@@ -138,15 +138,16 @@
       const miss = p.qty > p.copies.length ? '<div class="ds-warn">Seulement ' + p.copies.length + ' emplacement(s) identique(s) libre(s) sur ce dôme pour ' + p.qty + ' exemplaire(s) demandé(s).</div>' : '';
       return '<div class="pn-card"><b>Gabarit #' + p.id + '</b> — ' + p.faceIndices.length + ' triangle(s), ' + f2(a) + ' m² l\'exemplaire' +
         ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce gabarit">✕</button><div class="pn-row">' +
-        '<label>Matière <select data-pn-mat="' + p.id + '">' + mat + '</select></label>' +
+        '<label>Matière <select data-pn-mat="' + p.id + '"' + (p.refId ? ' disabled title="Imposée par la référence de rouleau"' : '') + '>' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
         (p.material === 'toile' && ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
         '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
-    const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²').join(' · ') + ' · statut 🟠</div>';
-    return rows + sum;
+    const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²' + (ui && ui.metres ? ui.metres(k) : '')).join(' · ') + ' · statut 🟠</div>';
+    // bloc de gestion des références de rouleau (fourni par l'appli), puis les gabarits
+    return (ui && ui.refs ? ui.refs : '') + rows + sum;
   }
 
   // ----- test de laize et de marge : le gabarit tient-il dans CE rouleau ? -----
@@ -165,12 +166,17 @@
   }
   const nMm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
   // bloc interactif d'un panneau ; res = laizeTest(...) calculé par l'appli
-  function laizeBox(p, lz, res) {
+  // rf = { select: <select> de la référence de rouleau, ref: référence choisie ou null }
+  function laizeBox(p, lz, res, rf) {
     const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
-    let h = '<div class="pn-lz"><div class="pn-row"><label>Rouleau <input type="text" maxlength="40" value="' + esc(lz.label || '') + '" placeholder="ex. PVC cristal 1400, toile bleue" data-pn-lz="' + p.id + ':label" style="width:190px"></label></div>' +
-      '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
+    const ref = rf && rf.ref;
+    const laizeRow = ref
+      ? '<div class="pn-row">Laize imposée par la référence « ' + esc(ref.name) + ' » : <b>' + nMm(ref.laize) + ' mm</b>, lisière ' + nMm(ref.selvage) + ' mm par côté</div>'
+      : '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
         (lz.laizeTouched ? ' <button type="button" data-pn-lzreset="' + p.id + '" title="Reprendre la laize globale de Cover+">↺ Laize globale</button> <span class="muted">propre à ce gabarit</span>' : ' <span class="muted">= laize globale de Cover+ (saisir une valeur la rend propre au gabarit)</span>') +
-        '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
+        '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + '</div>';
+    let h = '<div class="pn-lz"><div class="pn-row">Rouleau ' + (rf ? rf.select : '') + '</div>' + laizeRow +
+      '<div class="pn-row">' + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
     if (!res) return h + '<div class="ds-warn">Calcul impossible pour ce gabarit.</div></div>';
     h += '<div class="pn-verdict ' + (res.fits ? 'ok' : 'bad') + '" style="font-weight:700;margin:6px 0">' + (res.fits
       ? '✅ Le gabarit rentre : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
