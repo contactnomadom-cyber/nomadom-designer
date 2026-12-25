@@ -282,6 +282,7 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Parcours voulu : 1) choisir une archive locale ; 2) la prévisualiser, choisir les extensions acceptées et sélectionner les objets à importer dans la bibliothèque ; 3) gérer la bibliothèque et supprimer des éléments.
 - Décidé (25/12/2026) : conservation en **combinaison** : (a) dans le navigateur pour l'usage courant ; (b) export de la bibliothèque en `.zip` pour la sauvegarde ; (c) objets utilisés dans un projet inclus dans son fichier `.json`, pour que la visionneuse client les affiche. Formats : toutes les extensions acceptées, à l'intérieur d'une archive `.zip` (`.glb`, `.gltf` avec ses fichiers, `.obj`, `.fbx`).
 - Point de vigilance : `.fbx` et `.obj` demandent chacun un lecteur supplémentaire, qui alourdit l'application. À mesurer avant de l'accepter définitivement.
+- État (25/12/2026) : étapes 1 à 4 faites en version locale (archive .zip lue, aperçu avec vignettes, ajout et suppression, export de la bibliothèque en .zip, objets copiés dans l'aménagement et donc dans le .json). Reste : lecture des .obj et .fbx ; objets de base intégrés à l'application (aucun fichier fourni pour l'instant) ; test sur un vrai pack Megakit converti.
 - Questions ouvertes ❓
   1. Nathan a-t-il déjà des fichiers .glb de plantes, arbres, piscine, étang, ou faut-il en chercher de libres de droits ?
   2. Faut-il ajouter les lecteurs `.obj` et `.fbx` dès le départ, ou d'abord `.glb` et `.gltf`, puis les autres après mesure du poids ?

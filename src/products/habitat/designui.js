@@ -87,6 +87,12 @@
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
       </div>
+      <div class="toolbar foldable folded" id="dsDecorBar"><span class="group-title">Bibliothèque de décor</span><span class="fold-sum">archive .zip · .glb / .gltf</span>
+        <label class="img-btn" style="flex-direction:row;padding:5px 10px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-size:12px;cursor:pointer">Importer une archive .zip…<input type="file" id="dsDecorFile" accept=".zip,application/zip" style="font-size:11px"></label>
+        <span id="dsDecorMsg" class="muted" style="font-size:11px;width:100%"></span>
+        <div id="dsDecorPreview" style="width:100%"></div>
+        <div id="dsDecorLib" style="width:100%"></div>
+      </div>
       <div class="toolbar foldable folded" id="dsSunBar">
         <span class="group-title" title="Ouvrir ou fermer">Site et soleil</span><span class="fold-sum" id="dsSunSum"></span>
         <label>Lieu du projet<select id="dsSiteCity">${SUN ? SUN.CITIES.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') : ''}</select></label>
@@ -167,6 +173,7 @@
     $('ds3dAmb').addEventListener('change', e => { amb3 = e.target.value; dirty3 = true; draw3D(); });
     $('dsQual').addEventListener('change', e => { if (eng && eng.setQuality) { eng.setQuality(e.target.value === '1'); draw3D(); } });
     $('dsAdd').addEventListener('click', () => {
+      if ($('dsAddType').value.indexOf('decor:') === 0) return decAddItem($('dsAddType').value.slice(6));
       const it = Z.newItem($('dsAddType').value, 0, 0, level);
       if (it.type === 'escalier' || it.type === 'echelle') { it.level = 0; it.h = st.mezz.h; }
       st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; } changed();
@@ -199,7 +206,7 @@
       $('dsViewDir').addEventListener('change', setView); $('dsViewWidth').addEventListener('change', setView);
     } else $('dsSunBar').style.display = 'none';
     // barres repliables (fermées par défaut pour garder Mezzanine et Kumiko en vue) ; l'état reste dans ce navigateur
-    ['dsSunBar', 'dsVentBar'].forEach(id => {
+    ['dsDecorBar', 'dsSunBar', 'dsVentBar'].forEach(id => {
       const bar = $(id); if (!bar) return;
       try { if (localStorage.getItem('nomadom.fold.' + id) === 'open') bar.classList.remove('folded'); } catch (e) {}
       bar.querySelector('.group-title').addEventListener('click', () => {
@@ -613,7 +620,7 @@
     if (sel.kind === 'item') {
       const it = st.items.find(i => i.id === sel.id); if (!it) { sel = null; return renderProps(); }
       const L = Z.libOf(it.type), issues = Z.checkItem(model, st, it), access = it.type === 'escalier' || it.type === 'echelle';
-      el.innerHTML = `<div class="sheet-head"><b>${L.label}</b>${issues.length ? '<span class="ds-warn">⚠ ' + issues.join(' · ') + '</span>' : '<span class="muted">✓ tient à sa place</span>'}</div>
+      el.innerHTML = `<div class="sheet-head"><b>${it.model && it.name ? esc(it.name) : L.label}</b>${issues.length ? '<span class="ds-warn">⚠ ' + issues.join(' · ') + '</span>' : '<span class="muted">✓ tient à sa place</span>'}</div>
         <label>Nom<input type="text" data-k="name" value="${esc(it.name)}"></label>
         ${num('w', it.w, 'Largeur (m)')}${num('d', it.d, 'Profondeur (m)')}${num('h', it.h, access ? 'Hauteur à monter (m)' : 'Hauteur (m)')}
         ${num('rot', it.rot || 0, 'Rotation (°)', 15)}${num('x', it.x, 'Position X (m)')}${num('z', it.z, 'Position Z (m)')}
@@ -1072,18 +1079,188 @@
     el.innerHTML = h;
   }
 
+  // ---------- bibliothèque de décor (navigateur) : archive .zip, aperçu, gestion, ajout au plan ----------
+  const DL = window.DecorLib;
+  const DEC_DB = 'nomadom-decor', DEC_STORE = 'objets';
+  let decRecs = [], decThumbs = new Map(), decPreview = null, decThumbR = null;
+  function decDb() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('stockage du navigateur indisponible'));
+      const rq = indexedDB.open(DEC_DB, 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore(DEC_STORE, { keyPath: 'id' });
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error || new Error('ouverture du stockage impossible'));
+    });
+  }
+  function decTx(mode, fn) {
+    return decDb().then(db => new Promise((res, rej) => {
+      const tx = db.transaction(DEC_STORE, mode), os = tx.objectStore(DEC_STORE);
+      let out = null; const rq = fn(os); if (rq) rq.onsuccess = () => { out = rq.result; };
+      tx.oncomplete = () => { db.close(); res(out); };
+      tx.onerror = () => { db.close(); rej(tx.error || new Error('écriture impossible')); };
+    }));
+  }
+  const decAll = () => decTx('readonly', os => os.getAll());
+  const decPut = rec => decTx('readwrite', os => { os.put(rec); return null; });
+  const decDel = id => decTx('readwrite', os => { os.delete(id); return null; });
+  const decSetMsg = (t, bad) => { const e = $('dsDecorMsg'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#b23a2f' : ''; } };
+  const u8Buf = u8 => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  function decSize(u8) { return Design3D.parseGLB(u8Buf(u8)).then(g => g.size.map(v => Math.max(0.05, Math.round(v * 100) / 100))); }
+  // vignette : rendu 3D d'un .glb dans une petite image (renderer partagé)
+  function decThumb(u8) {
+    return new Promise(res => {
+      const K = window.THREEKIT; if (!K || !K.GLTFLoader) return res('');
+      const T = K.THREE;
+      new K.GLTFLoader().parse(u8Buf(u8), '', gltf => {
+        try {
+          const obj = gltf.scene, box = new T.Box3().setFromObject(obj), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3());
+          const r = Math.max(s.x, s.y, s.z, 0.05);
+          if (!decThumbR) { decThumbR = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); decThumbR.setSize(160, 120, false); }
+          const scene = new T.Scene(); scene.add(obj);
+          scene.add(new T.AmbientLight(0xffffff, 1.1));
+          const dl = new T.DirectionalLight(0xffffff, 1.4); dl.position.set(1, 2, 1.5); scene.add(dl);
+          const cam = new T.PerspectiveCamera(35, 160 / 120, r * 0.01, r * 100);
+          cam.position.set(c.x + r * 1.7, c.y + r * 0.8, c.z + r * 1.7); cam.lookAt(c);
+          decThumbR.render(scene, cam);
+          const url = decThumbR.domElement.toDataURL('image/png');
+          obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+          res(url);
+        } catch (e) { res(''); }
+      }, () => res(''));
+    });
+  }
+  const decDims = sz => sz.map(v => fr(v)).join(' × ') + ' m';
+  const decCardStyle = 'display:inline-flex;flex-direction:column;width:170px;margin:4px;padding:6px;border:1px solid var(--line);background:#fff;vertical-align:top';
+  async function decOpenArchive(file) {
+    decSetMsg('Lecture de « ' + file.name + ' »…');
+    const u8 = new Uint8Array(await file.arrayBuffer());
+    const entries = await DL.readZip(u8), scan = DL.scanEntries(entries);
+    const p = { name: file.name, models: [], later: scan.later, ignored: scan.ignored };
+    for (const m of scan.models) {
+      const it = { name: m.name, glb: m.glb, error: m.error, size: null, thumb: '', pick: !!m.glb && !m.error };
+      if (m.glb && !m.error) {
+        try { it.size = await decSize(m.glb); it.thumb = await decThumb(m.glb); }
+        catch (e) { it.error = 'modèle illisible'; it.pick = false; }
+      }
+      p.models.push(it);
+    }
+    decPreview = p; decRenderPreview(); decSetMsg('');
+  }
+  function decRenderPreview() {
+    const el = $('dsDecorPreview'); if (!el) return;
+    if (!decPreview) { el.innerHTML = ''; return; }
+    const p = decPreview;
+    let h = '<div class="sheet-head"><b>Aperçu : ' + esc(p.name) + '</b><span class="muted">' + p.models.length + ' modèle(s) trouvé(s)</span></div>';
+    h += '<div style="margin-top:6px">';
+    p.models.forEach((m, i) => {
+      const ok = !!m.glb && !m.error;
+      h += '<label style="' + decCardStyle + '"><span><input type="checkbox" data-dec-pick="' + i + '"' + (m.pick ? ' checked' : '') + (ok ? '' : ' disabled') + '> ' + esc(m.name) + '</span>' +
+        (m.thumb ? '<img src="' + m.thumb + '" width="160" height="120" alt="">' : '<span style="height:120px;display:flex;align-items:center;justify-content:center" class="muted">aperçu indisponible</span>') +
+        (m.size ? '<span class="muted">' + decDims(m.size) + '</span>' : '') +
+        (m.error ? '<span class="ds-warn">' + esc(m.error) + '</span>' : '') + '</label>';
+    });
+    h += '</div>';
+    if (p.later.length) h += '<div class="muted" style="margin-top:4px">Pas encore lus (formats .obj et .fbx à venir) : ' + p.later.map(l => esc(DL.stemName(l.path) + '.' + l.ext)).join(', ') + '</div>';
+    if (p.ignored) h += '<div class="muted">' + p.ignored + ' fichier(s) non modèle ignoré(s) (textures, licence, notes…).</div>';
+    h += '<div class="btnrow"><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
+    el.innerHTML = h;
+  }
+  async function decAddPicked() {
+    const picks = decPreview ? decPreview.models.filter(m => m.pick && m.glb && !m.error) : [];
+    if (!picks.length) return decSetMsg('Coche au moins un modèle valide.', true);
+    for (const m of picks) {
+      const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      await decPut({ id, name: m.name, glb: new Uint8Array(m.glb), size: m.size || [1, 1, 1], created: Date.now() });
+    }
+    decPreview = null; decRenderPreview();
+    await decRefresh();
+    decSetMsg(picks.length + ' objet(s) ajouté(s) à la bibliothèque.');
+  }
+  function decRenderLib() {
+    const el = $('dsDecorLib'); if (!el) return;
+    let h = '<div class="sheet-head"><b>Bibliothèque (' + decRecs.length + ')</b>' +
+      (decRecs.length ? '<button data-dec-act="export">Exporter la bibliothèque en .zip</button>' : '') + '</div>';
+    if (!decRecs.length) h += '<div class="muted" style="margin-top:4px">Vide. Importe une archive .zip ci-dessus pour la remplir.</div>';
+    decRecs.forEach(r => {
+      const th = decThumbs.get(r.id) || '';
+      h += '<div style="' + decCardStyle + '">' + (th ? '<img src="' + th + '" width="160" height="120" alt="">' : '<span style="height:120px" class="muted">…</span>') +
+        '<b>' + esc(r.name) + '</b><span class="muted">' + decDims(r.size) + '</span>' +
+        '<button class="danger" data-dec-act="del" data-dec-id="' + esc(r.id) + '">Supprimer</button></div>';
+    });
+    el.innerHTML = h;
+  }
+  function decRefreshAddOptions() {
+    const sel = $('dsAddType'); if (!sel) return;
+    sel.querySelectorAll('optgroup[data-dec]').forEach(g => g.remove());
+    if (!decRecs.length) return;
+    const g = document.createElement('optgroup'); g.label = 'Décor (bibliothèque)'; g.setAttribute('data-dec', '1');
+    decRecs.forEach(r => { const o = document.createElement('option'); o.value = 'decor:' + r.id; o.textContent = r.name + ' (' + r.size.map(v => fr(v)).join('×') + ' m)'; g.appendChild(o); });
+    sel.appendChild(g);
+  }
+  async function decRefresh() {
+    decRecs = ((await decAll()) || []).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    decRenderLib(); decRefreshAddOptions();
+    for (const r of decRecs) if (!decThumbs.has(r.id)) { decThumbs.set(r.id, await decThumb(r.glb)); decRenderLib(); }
+  }
+  async function decExport() {
+    if (!decRecs.length) return decSetMsg('Bibliothèque vide : rien à exporter.', true);
+    const zip = DL.exportLibrary(decRecs.map(r => ({ id: r.id, name: r.name, glb: r.glb })));
+    const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'bibliotheque-decor.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    decSetMsg(decRecs.length + ' objet(s) exporté(s).');
+  }
+  // ajoute un objet de la bibliothèque au plan : le modèle est copié dans l'aménagement (donc dans le .json exporté)
+  function decAddItem(id) {
+    const r = decRecs.find(x => x.id === id); if (!r) return;
+    const mid = 'lib-' + r.id;
+    st.models = st.models || [];
+    if (!st.models.some(m => m.id === mid)) st.models.push({ id: mid, name: r.name, data: bufToB64(r.glb) });
+    loadModel(st.models.find(m => m.id === mid));
+    const it = Z.newItem(Z.LIBRARY[0].type, 0, 0, level);
+    const rc = v => Math.max(0.05, Math.round(v * 100) / 100);
+    it.name = r.name; it.model = mid; it.w = rc(r.size[0]); it.h = rc(r.size[1]); it.d = rc(r.size[2]);
+    st.items.push(it); sel = { kind: 'item', id: it.id }; changed();
+  }
+  function decWire() {
+    const bar = $('dsDecorBar'); if (!bar) return;
+    $('dsDecorFile').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { await decOpenArchive(f); } catch (err) { decSetMsg(err.message || 'archive illisible', true); }
+    });
+    bar.addEventListener('change', e => { const i = e.target.getAttribute('data-dec-pick'); if (i !== null && decPreview) decPreview.models[+i].pick = e.target.checked; });
+    bar.addEventListener('click', async e => {
+      const b = e.target.closest('[data-dec-act]'); if (!b) return;
+      const act = b.getAttribute('data-dec-act');
+      try {
+        if (act === 'add-picked') await decAddPicked();
+        else if (act === 'close-preview') { decPreview = null; decRenderPreview(); }
+        else if (act === 'export') await decExport();
+        else if (act === 'del') {
+          const id = b.getAttribute('data-dec-id');
+          if (confirm('Supprimer cet objet de la bibliothèque ? Les aménagements qui l\'utilisent gardent leur copie.')) { await decDel(id); decThumbs.delete(id); await decRefresh(); decSetMsg('Objet supprimé.'); }
+        }
+      } catch (err) { decSetMsg(err.message || 'opération impossible', true); }
+    });
+  }
+  function decorInit() {
+    decWire();
+    decRefresh().catch(err => decSetMsg('Bibliothèque indisponible : ' + (err.message || err), true));
+  }
+
   function drawAll() {
     if (!visible() || !model) return;
     $('dsDome').innerHTML = 'Dôme <b>' + esc(window.CoverApp.label()) + '</b> <span class="muted">(se règle dans l\'onglet Base, ouvertures comprises)</span>';
     drawPlanScreen(); draw3D(); renderProps(); renderList(); renderKumiko(); syncKumikoBar(); syncSun(); syncVent(); syncMezzFrame();
   }
   window.CoverDesign = {
-    show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) build(); dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
+    show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) { build(); decorInit(); } dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
     domeChanged() { if (window.CoverApp) model = Z.domeModel(window.CoverApp.dome()); dirty3 = true; if (built) drawAll(); },
     // onglet Projet : copie de l'aménagement (sans les modèles 3D importés, trop lourds) et reprise contrôlée
-    snapshot() { const c = JSON.parse(JSON.stringify(st)), had = Array.isArray(c.models) && c.models.length; if (had) c.models = []; return { design: c, modelsSkipped: !!had }; },
+    snapshot() { const c = JSON.parse(JSON.stringify(st)), all = Array.isArray(c.models) ? c.models : [], used = new Set((c.items || []).map(i => i.model).filter(Boolean)), keep = all.filter(m => used.has(m.id)); c.models = keep; return { design: c, modelsSkipped: keep.length < all.length }; },
     restore(raw) {
-      const next = JSON.parse(JSON.stringify(raw || {})); if (Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
+      const next = JSON.parse(JSON.stringify(raw || {})); if (!Array.isArray(next.models) && Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
       const r = DI.validateState(next, Z.defaultState(), Z.LIBRARY);
       if (!r.ok) return { ok: false, errors: r.errors || ['aménagement non conforme'] };
       if (built) applyState(r.state); else { st = r.state; save(); }
