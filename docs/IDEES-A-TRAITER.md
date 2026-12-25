@@ -271,8 +271,23 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Décidé ✅ (24/12/2026) : piste A, habillage seul. Même disposition, mêmes menus et réglages ; palette crème et brun espresso, boutons en pilule, cartes arrondies et ombres légères. Aucun élément HTML ni script changé.
 - Piste B (disposition façon calculateur : étapes visibles, dôme au centre, résumé fixe) : non retenue pour l'instant, à reprendre plus tard si besoin.
 - Reste à faire : valider le rendu sur les autres onglets (Cover+, Design, Quadrisphère, Bibliothèque, Projet, Informations) ; vérifier les contrastes des badges de statut.
+- Police : tranché (Avenir Next / Trebuchet MS, repli Segoe UI, 0.9.36).
 - Questions ouvertes ❓
-  1. Garde-t-on les polices actuelles (IBM Plex, non chargées hors ligne) ou une police système plus douce ?
+  1. Vérifier le rendu des autres onglets et les contrastes des badges de statut.
+
+## 17. Onglet Design : bibliothèque d'objets et de décor extérieur (plantes, arbres, piscine, étang) — 💡 (25/12/2026)
+- Demande de Nathan (25/12/2026) : dans l'onglet Design, une bibliothèque d'objets et de décor extérieur, style plantes, arbres, piscine ou étang.
+- Décidé : rien pour l'instant.
+- Questions ouvertes ❓
+  1. Quels objets en priorité, et faut-il des modèles 3D fournis par Nathan ou des formes simples dessinées par l'application ?
+  2. Ces objets se posent-ils sur le plan au sol, dans la vue 3D, ou les deux ?
+
+## 18. Export de projet pour la visionneuse client du site web — 💡 (25/12/2026)
+- Demande de Nathan (25/12/2026) : un export de projet qui pourra être intégré à la visionneuse client sur le site web.
+- Décidé : rien pour l'instant.
+- Questions ouvertes ❓
+  1. Quel format attendu par la visionneuse du site : un fichier de projet à importer, ou une page autonome à intégrer ?
+  2. Que doit voir le client : la vue 3D seule, le plan, le statut et les chiffres clés, ou aussi le devis ?
 
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
