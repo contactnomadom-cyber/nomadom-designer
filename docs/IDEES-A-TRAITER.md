@@ -277,9 +277,9 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 
 ## 17. Onglet Design : bibliothèque d'objets et de décor extérieur (plantes, arbres, piscine, étang) — 💡 (25/12/2026)
 - Demande de Nathan (25/12/2026) : dans l'onglet Design, une bibliothèque d'objets et de décor extérieur, style plantes, arbres, piscine ou étang.
-- Décidé : rien pour l'instant.
+- Décidé (25/12/2026) : modèles 3D (.glb), sur le même principe que l'import .glb existant de l'aménagement Design. Le lit, la chaise et la mezzanine actuels restent des blocs dessinés par le code (dimensions et couleurs), pas des fichiers 3D.
 - Questions ouvertes ❓
-  1. Quels objets en priorité, et faut-il des modèles 3D fournis par Nathan ou des formes simples dessinées par l'application ?
+  1. Nathan a-t-il déjà des fichiers .glb de plantes, arbres, piscine, étang, ou faut-il en chercher de libres de droits ?
   2. Ces objets se posent-ils sur le plan au sol, dans la vue 3D, ou les deux ?
 
 ## 18. Export de projet pour la visionneuse client du site web — 💡 (25/12/2026)
