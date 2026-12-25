@@ -1,4 +1,4 @@
-# Vitrine (NOMAD-2026-010 et 011) : parcours en 6 étapes, scène 3D (clic sur les triangles, vues, jour / nuit,
+# Vitrine (NOMAD-2026-010, 011 et 012) : parcours en 6 étapes, scène 3D (clic sur les triangles, vues, jour / nuit,
 # aménagement), devis, lien de reprise, rendu 2D de secours (?vue=2d)
 # Usage : python3 tests/browser/t_client.py dist/nomadom-vitrine.html
 import sys, os
@@ -40,10 +40,15 @@ with sync_playwright() as p:
     check(abs(info['apexY'] - (0.3 + 2.97)) < 0.02, 'sommet du dôme à %.2f m (plateau 0,30 + hauteur 2,97)' % info['apexY'])
     check(info['camY'] > info['apexY'], 'vue extérieure d\'au-dessus du sommet')
     check(visible() == [0], 'étape 1 (Taille) au départ')
+    i0 = pg.evaluate('() => clientApp.view.info()')
+    check(i0['guides'] and i0['cover'] < 0.01, 'étape Taille : cotes affichées, toile effacée (ossature visible)')
+    tags = pg.evaluate("() => [...document.querySelectorAll('#labels .tag.cote')].filter(t => !t.hidden).map(t => t.textContent)")
+    check('2,97 m' in tags and 'Ø 4,91 m' in tags, 'cotes : ' + ' · '.join(tags))
     check(pg.is_disabled('#prev'), 'Retour désactivé à la première étape')
     pg.fill('#diamNum', '4.5'); pg.dispatch_event('#diamNum', 'change'); settle(pg)
     check(pg.input_value('#diamNum') == '4.50', 'diamètre 4,50 m')
     pg.click('#next'); check(visible() == [1], 'Suivant → étape 2 (Ouvertures)'); settle(pg)
+    check(pg.evaluate('() => clientApp.view.info().cover') > 0.99, 'étape Ouvertures : la toile revient')
     # étape 2 : clic sur un triangle → fenêtre, nouveau clic → toile
     check(pg.inner_text('#winCount') == 'Aucune fenêtre' and not pg.is_visible('#winWarn'), 'aucune fenêtre au départ, pas d\'avertissement')
     i = front_face(pg); check(i >= 0, 'triangle visible trouvé (n° %d)' % i); pt = face_point(pg, i)
@@ -73,13 +78,17 @@ with sync_playwright() as p:
     check(pg.locator('input[name=usage]').count() == 5 and pg.locator('input[name=outdoor]').count() == 5, '5 aménagements intérieurs, 5 extérieurs')
     n0 = pg.evaluate('() => clientApp.view.info().outside')
     pg.check('input[name=usage][value=chambre]'); settle(pg)
-    check(pg.evaluate('() => clientApp.view.mode') == 'coupe' and pg.get_attribute('#tools [data-mode=coupe]', 'aria-pressed') == 'true', 'choix « Chambre » → vue en coupe')
+    check(pg.evaluate('() => clientApp.view.mode') == 'int' and pg.get_attribute('#tools [data-mode=int]', 'aria-pressed') == 'true', 'choix « Chambre » → vue « par dedans »')
+    info = pg.evaluate('() => clientApp.view.info()')
+    check(info['cut'] is not None and abs(info['cut'] - 1.45) < 1e-6 and info['camY'] > info['apexY'], 'par dedans : vue plongeante, parois coupées à 1,15 m du plancher')
+    check(not info['floorClipped'], 'par dedans : plancher entier (jamais coupé)')
+    zones = pg.evaluate("() => [...document.querySelectorAll('#labels .tag.zone')].filter(t => !t.hidden).map(t => t.textContent)")
+    check('Lit double 160' in zones, 'étiquettes des meubles : ' + ' · '.join(zones))
     check(pg.evaluate('() => clientApp.view.info().inside') >= 3, 'chambre meublée (%d objets)' % pg.evaluate('() => clientApp.view.info().inside'))
     pg.check('input[name=outdoor][value=brasero]'); settle(pg)
     check(pg.evaluate('() => clientApp.view.info().outside') == n0 + 1 and pg.evaluate('() => clientApp.view.mode') == 'ext', 'brasero ajouté, retour à la vue extérieure')
-    pg.click('#tools [data-mode=int]'); settle(pg)
-    info = pg.evaluate('() => clientApp.view.info()')
-    check(info['camY'] < info['apexY'] and pg.get_attribute('#tools [data-mode=int]', 'aria-pressed') == 'true', 'vue intérieure : regard à %.2f m, sous le sommet' % info['camY'])
+    pg.click('#tools [data-mode=coupe]'); settle(pg)
+    check(pg.get_attribute('#tools [data-mode=coupe]', 'aria-pressed') == 'true' and not pg.evaluate('() => clientApp.view.info().floorClipped'), 'vue en coupe : plancher entier')
     pg.click('#night'); settle(pg)
     check(pg.evaluate('() => clientApp.view.info().night') > 0.99 and pg.inner_text('#night') == 'Nuit', 'passage à la nuit')
     pg.click('#night'); pg.click('#tools [data-mode=ext]'); settle(pg)
@@ -112,6 +121,7 @@ with sync_playwright() as p:
     p2.goto(resume); p2.wait_for_timeout(800)
     check(p2.evaluate('() => JSON.stringify(clientApp.config)') == cfg, 'lien de reprise : même configuration (' + resume.split('?')[1] + ')')
     check(p2.input_value('#diamNum') == '4.50' and p2.is_checked('input[name=color][value=gris]') and p2.is_checked('input[name=usage][value=chambre]'), 'lien de reprise : diamètre, couleur, aménagement affichés')
+    pg.close(); p2.close()   # une page 3D ouverte à la fois : le conteneur n'a que 2 processeurs
     # rendu 2D de secours
     p4 = b.new_page(viewport={'width': 1300, 'height': 820}); p4.on('pageerror', lambda e: errs.append(str(e)))
     p4.goto(APP + '?vue=2d'); p4.wait_for_timeout(500)
@@ -122,6 +132,7 @@ with sync_playwright() as p:
     p4.click('#next'); k = p4.evaluate('() => { const d = clientApp.view.drawn.filter(f => f.front); return d[d.length - 1].idx; }')
     q = face_point_2d(p4, k); p4.mouse.click(q[0], q[1]); p4.wait_for_timeout(100)
     check(p4.inner_text('#winCount').startswith('1 fenêtre'), 'secours 2D : clic sur un triangle → 1 fenêtre')
+    p4.close()
     # téléphone : la page reste utilisable
     p3 = b.new_page(viewport={'width': 390, 'height': 800}); p3.on('pageerror', lambda e: errs.append(str(e)))
     p3.goto(APP); p3.wait_for_timeout(800)

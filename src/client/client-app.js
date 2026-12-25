@@ -242,8 +242,11 @@
     const freq = $('freq'), dRange = $('diamRange'), dNum = $('diamNum');
     const want2d = /(?:^|[?&])vue=2d(?:&|$)/.test(String(global.location && global.location.search || ''));
     let view = null;
-    if (!want2d && global.ClientScene && global.ClientScene.available()) { try { view = global.ClientScene.create($('view')); } catch (e) { view = null; } }
-    if (!view) { view = makeView($('view')); doc.body.classList.add('flat'); }
+    if (!want2d && global.ClientScene && global.ClientScene.available()) { try { view = global.ClientScene.create($('view'), { labels: $('labels'),
+      inset: () => (global.innerWidth > 820 ? $('panel').getBoundingClientRect().width + 16 : 0) }); } catch (e) { view = null; } }
+    if (!view) {   // secours 2D ; une toile déjà prise par WebGL est remplacée par une neuve
+      const old = $('view'), fresh = old.cloneNode(false); old.parentNode.replaceChild(fresh, old);
+      view = makeView(fresh); doc.body.classList.add('flat'); }
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const faceCount = id => buildDome(configFor(id, model(id).defaultD)).faces.length;
     const pageUrl = () => String(global.location && global.location.href || '').split('#')[0].split('?')[0];
@@ -257,7 +260,7 @@
     $('usageList').innerHTML = USAGES.map((u, i) => '<label class="opt"><input type="radio" name="usage" value="' + u.id + '"' + (i ? '' : ' checked') +
       '><span><b>' + esc(u.label) + '</b><small>' + esc(u.detail) + '</small></span></label>').join('');
     $('outdoorList').innerHTML = OUTDOOR.map(o => '<label class="chk"><input type="checkbox" name="outdoor" value="' + o.id + '"><span>' + esc(o.label) + '</span></label>').join('');
-    $('steps').innerHTML = STEPS.map((s, i) => '<li><button type="button" data-go="' + i + '"><b>' + (i + 1) + '</b> ' + s + '</button></li>').join('');
+    $('steps').innerHTML = STEPS.map((s, i) => '<li><button type="button" data-go="' + i + '" title="' + s + '"><b>' + (i + 1) + '</b><span>' + s + '</span></button></li>').join('');
 
     const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
       usage: USAGES[0].id, outdoor: new Set(['terrasse', 'transats']) };
@@ -281,6 +284,7 @@
       if (!dome || dome.params.detail !== model(cfg.frequency).params.detail || dome.params.radius !== cfg.diameter / 2) dome = buildDome(cfg);
       const sizes = publicSizes(dome), stt = Status.geometry(dome, cfg.method), est = PX.estimate(cfg, T, { floorDiameter: sizes.floorDiameter });
       current = cfg;
+      $('bigD').innerHTML = '<i>Ø</i> ' + fmt(cfg.diameter);
       $('height').textContent = fmt(sizes.height) + ' m';
       $('floorD').textContent = fmt(sizes.floorDiameter) + ' m';
       $('floorA').textContent = fmt(sizes.floorArea, 1) + ' m²';
@@ -297,6 +301,7 @@
       $('quoteTable').innerHTML = est.lines.map(l => '<tr><td>' + esc(l.label) + (l.qty > 1 ? ' × ' + l.qty : '') + '</td><td>' + price(l.amount) + '</td></tr>').join('');
       const from = est.presentation === 'a-partir-de';
       $('total').innerHTML = est.total > 0 ? (from ? 'à partir de ' : '') + PX.euros(est.total) : '<span class="tbd">à chiffrer</span>';
+      $('footTotal').innerHTML = $('total').innerHTML;
       $('range').textContent = est.total > 0 && !from ? 'Fourchette : de ' + PX.euros(est.low) + ' à ' + PX.euros(est.high) + ' (± ' + Math.round(est.marge * 100) + ' %)' : '';
       $('missing').textContent = est.missing ? est.missing + ' poste(s) à chiffrer : le total ne les comprend pas.' : '';
       $('taxNote').textContent = 'Prix estimatif ' + (est.affichage === 'HTVA' ? 'hors TVA' : 'TVA comprise') + ', hors transport et montage. Le devis définitif vous est envoyé par e-mail.';
@@ -318,17 +323,24 @@
     // boutons de la scène 3D : vue extérieure / intérieure / en coupe, jour / nuit
     const setMode = m => { if (view.kind !== '3d') return; view.setMode(m);
       doc.querySelectorAll('#tools [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m))); };
-    const setNight = on => { if (view.kind !== '3d') return; view.setNight(on); $('night').setAttribute('aria-pressed', String(on)); $('night').textContent = on ? 'Nuit' : 'Jour'; };
+    const setNight = on => { if (view.kind !== '3d') return; view.setNight(on); $('night').setAttribute('aria-pressed', String(on)); $('night').querySelector('span').textContent = on ? 'Nuit' : 'Jour'; };
     $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mode) setMode(b.dataset.mode); else if (b.id === 'night') setNight(!view.night); });
-    const go = i => { const prev = st.step; st.step = Math.max(0, Math.min(STEPS.length - 1, i)); render();
-      if (st.step === 1 && prev !== 1 && view.kind === '3d' && view.mode !== 'ext') setMode('ext'); };
+    // Taille : cotes et ossature ; Ouvertures : vue extérieure pour toucher les triangles
+    const stepView = () => { if (view.kind !== '3d') return; view.setGuides(st.step === 0);
+      if ((st.step === 0 || st.step === 1) && view.mode !== 'ext') setMode('ext'); };
+    const go = i => { st.step = Math.max(0, Math.min(STEPS.length - 1, i)); render(); stepView(); };
+    if (view.kind === '3d') {
+      $('zoomIn').addEventListener('click', () => view.zoomBy(1 / 1.2)); $('zoomOut').addEventListener('click', () => view.zoomBy(1.2));
+      $('view').addEventListener('pointerdown', () => { $('hint').style.opacity = 0; }, { once: true });
+      global.setTimeout(() => { $('hint').style.opacity = 0; }, 7000);
+    }
     freq.addEventListener('change', () => { st.freq = freq.value; st.D = model(st.freq).defaultD; st.windows = new Set(); setRange(st.freq); render(); });
     dRange.addEventListener('input', () => { st.D = dRange.value; render(); });
     dNum.addEventListener('change', () => { st.D = dNum.value; render(); });
     $('entryList').addEventListener('change', e => { st.entry = e.target.value; render(); });
     $('colorList').addEventListener('change', e => { st.color = e.target.value; render(); });
-    $('usageList').addEventListener('change', e => { st.usage = e.target.value; render(); if (st.usage !== 'vide') setMode('coupe'); });
+    $('usageList').addEventListener('change', e => { st.usage = e.target.value; render(); if (st.usage !== 'vide') setMode('int'); });
     $('outdoorList').addEventListener('change', e => { e.target.checked ? st.outdoor.add(e.target.value) : st.outdoor.delete(e.target.value); render(); setMode('ext'); });
     $('winClear').addEventListener('click', () => { st.windows = new Set(); render(); });
     $('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.go); });
@@ -336,7 +348,7 @@
     $('next').addEventListener('click', () => go(st.step + 1));
     view.onPick = i => { if (st.step !== 1) return; st.windows.has(i) ? st.windows.delete(i) : st.windows.add(i); render(); };
 
-    setRange(st.freq); view.resize(); render();
+    setRange(st.freq); view.resize(); render(); stepView();
     return { get config() { return current; }, go, view, setMode, setNight, toggleWindow: i => view.onPick(i) };
   }
 
