@@ -7,7 +7,8 @@
 'use strict';
 (function (global) {
 
-  const LIMITS = { zipBytes: 80 * 1024 * 1024, modelBytes: 15 * 1024 * 1024 };
+  // archive complète : 400 Mo ; un modèle : 40 Mo (au-delà, le navigateur ralentit ou manque de mémoire)
+  const LIMITS = { zipBytes: 400 * 1024 * 1024, modelBytes: 40 * 1024 * 1024 };
   const SUPPORTED = ['glb', 'gltf'];
   const LATER = ['obj', 'fbx'];
 
