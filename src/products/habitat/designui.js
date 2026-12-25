@@ -24,6 +24,7 @@
   const VENT = window.Vent;
   let ventArrows = false;
   const glbCache = new Map();   // id -> modèle .glb lu (Design3D.parseGLB)
+  let planZone = 'all';         // filtre d'affichage du plan : 'all' | 'int' | 'ext'
   const mm = v => Math.round(v * 1000), cm = v => Math.round(v * 100);
   const fr = (v, d) => v.toFixed(d === undefined ? 2 : d).replace('.', ',');
   const $ = id => document.getElementById(id);
@@ -82,6 +83,7 @@
       <div class="toolbar">
         <span class="group-title">Plan</span>
         <label>Niveau<select id="dsLevel"><option value="0">Rez-de-chaussée</option><option value="1">Mezzanine</option></select></label>
+        <label>Zone<select id="dsZoneView"><option value="all">Intérieur et extérieur</option><option value="int">Intérieur seulement</option><option value="ext">Extérieur seulement</option></select></label>
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
@@ -155,6 +157,7 @@
     if (window.SplitLayout) window.SplitLayout.mountAll(); // NOMAD-2026-008 Lot 1 : cadres réglables
     syncInputs();
     $('dsLevel').addEventListener('change', e => { level = +e.target.value; sel = null; drawAll(); });
+    $('dsZoneView').addEventListener('change', e => { planZone = e.target.value; sel = null; drawAll(); });
     $('dsKmPattern').addEventListener('change', e => { kmSet.pattern = e.target.value; });
     $('dsKmDensity').addEventListener('change', e => { kmSet.density = +e.target.value; });
     $('dsKmCenter').addEventListener('change', e => { kmSet.center = e.target.value; });
@@ -176,7 +179,8 @@
       if ($('dsAddType').value.indexOf('decor:') === 0) return decAddItem($('dsAddType').value.slice(6));
       const it = Z.newItem($('dsAddType').value, 0, 0, level);
       if (it.type === 'escalier' || it.type === 'echelle') { it.level = 0; it.h = st.mezz.h; }
-      st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; } changed();
+      st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; }
+      if (planZone === 'ext') { planZone = 'int'; $('dsZoneView').value = 'int'; } changed();
     });
     if ($('dsAddO')) $('dsAddO').addEventListener('click', () => {
       const O = Z.OPENINGS.find(o => o.type === $('dsAddOpen').value);
@@ -400,7 +404,7 @@
       });
     }
     // éléments
-    st.items.filter(it => (it.level || 0) === lvl || (lvl === 1 && (it.type === 'escalier' || it.type === 'echelle'))).forEach(it => {
+    st.items.filter(it => ((it.level || 0) === lvl || (lvl === 1 && (it.type === 'escalier' || it.type === 'echelle'))) && zoneShown(it)).forEach(it => {
       const L = Z.libOf(it.type), issues = Z.checkItem(model, st, it), on = sel && sel.kind === 'item' && sel.id === it.id;
       const ghost = lvl === 1 && (it.level || 0) === 0; // trémie de l'escalier vue depuis la mezzanine
       const a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -494,7 +498,7 @@
   function selectedItemOnLevel() {
     if (!sel || sel.kind !== 'item') return null;
     const it = st.items.find(i => i.id === sel.id);
-    return it && (it.level || 0) === level ? it : null;
+    return it && (it.level || 0) === level && zoneShown(it) ? it : null;
   }
   function drawRotHandle(ctx, dpr) {
     const it = selectedItemOnLevel(); if (!it) return;
@@ -517,7 +521,7 @@
     return Math.hypot(p.x - h.x, p.z - h.z) < tol ? it : null;
   }
   function hitItem(p) {
-    const list = st.items.filter(it => (it.level || 0) === level).slice().reverse();
+    const list = st.items.filter(it => (it.level || 0) === level && zoneShown(it)).slice().reverse();
     return list.find(it => Z.pointIn(p, Z.itemPolygon(it)));
   }
   function hitOpening(p) {
@@ -590,6 +594,8 @@
     ctx.restore();
   }
   // zone d'un objet : « ext » doit rester hors du dôme, « int » doit rester dedans ; sans zone : règle d'origine
+  // filtre « Zone » du plan : un objet sans zone compte comme intérieur
+  function zoneShown(it) { return planZone === 'all' || (planZone === 'ext') === (it.zone === 'ext'); }
   function misplaced(it) { const out = outsideDome(it); return it.zone === 'ext' ? !out : out; }
   function zoneWhy(it) { return it.zone === 'ext' ? 'objet extérieur posé à l\'intérieur' : it.zone === 'int' ? 'objet intérieur posé à l\'extérieur' : ''; }
   function deleteWithUndo(it, orig, why) {
@@ -672,7 +678,7 @@
     if (saveWarn) h += '<div class="ds-warn">⚠ Les modèles importés sont trop lourds pour la sauvegarde automatique du navigateur : utilisez « Exporter l\'aménagement (.json) » pour les garder.</div>';
     if (st.mezz.on && !Z.mezzPolygon(model, st.mezz)) h += '<div class="ds-warn">⚠ La mezzanine est trop haute : le plancher dépasse le sommet du dôme.</div>';
     else if (st.mezz.on && s.mezzSit < 0.5) h += '<div class="ds-warn">⚠ Sur la mezzanine, il reste moins d\'1 m sous la toile presque partout : baisser le plancher (le dôme fait ' + fr(s.height) + ' m de haut).</div>';
-    const rows = st.items.map(it => { const iss = Z.checkItem(model, st, it); return `<tr data-sel="item:${esc(it.id)}"${sel && sel.id === it.id ? ' class="on"' : ''}><td><b>${esc(it.name)}</b></td><td>${it.level ? 'Mezzanine' : 'Rez'}</td><td>${cm(it.w)} × ${cm(it.d)} × ${cm(it.h)} cm</td><td>${esc(it.rot || 0)}°</td><td>${iss.length ? '<span class="ds-warn">⚠ ' + iss.join(' · ') + '</span>' : '✓'}</td></tr>`; }).join('') +
+    const rows = st.items.filter(zoneShown).map(it => { const iss = Z.checkItem(model, st, it); return `<tr data-sel="item:${esc(it.id)}"${sel && sel.id === it.id ? ' class="on"' : ''}><td><b>${esc(it.name)}</b></td><td>${it.level ? 'Mezzanine' : 'Rez'}</td><td>${cm(it.w)} × ${cm(it.d)} × ${cm(it.h)} cm</td><td>${esc(it.rot || 0)}°</td><td>${iss.length ? '<span class="ds-warn">⚠ ' + iss.join(' · ') + '</span>' : '✓'}</td></tr>`; }).join('') +
       st.openings.map(op => { const g = openingGeom(op); return `<tr data-sel="open:${op.id}"${sel && sel.id === op.id ? ' class="on"' : ''}><td><b>${Z.OPENINGS.find(o => o.type === op.type).label}</b></td><td>Rez, côté ${g.edge + 1}</td><td>${cm(op.w)} × ${cm(op.h)} cm, allège ${cm(op.sill || 0)}</td><td></td><td>${(c => c.length ? '<span style="color:#a8650f">ⓘ ' + c.join(' · ') + '</span>' : '✓')(openingCheck(op))}</td></tr>`; }).join('');
     h += rows ? '<table class="clickable"><tr><th>Élément</th><th>Niveau</th><th>Dimensions</th><th>Rotation</th><th>Place</th></tr>' + rows + '</table>' : '<div class="muted">Aucun élément pour l\'instant.</div>';
     $('dsList').innerHTML = h;
@@ -1255,7 +1261,9 @@
     const zone = decRecZone(r), it = Z.newItem(Z.LIBRARY[0].type, zone === 'ext' ? (model ? model.radius : 3) + 1 : 0, 0, level);
     const rc = v => Math.max(0.05, Math.round(v * 100) / 100);
     it.name = r.name; it.model = mid; it.zone = zone; it.w = rc(r.size[0]); it.h = rc(r.size[1]); it.d = rc(r.size[2]);
-    st.items.push(it); sel = { kind: 'item', id: it.id }; changed();
+    st.items.push(it); sel = { kind: 'item', id: it.id };
+    if (planZone !== 'all' && planZone !== zone) { planZone = zone; $('dsZoneView').value = zone; }
+    changed();
   }
   function decWire() {
     const bar = $('dsDecorBar'); if (!bar) return;
