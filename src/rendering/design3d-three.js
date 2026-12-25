@@ -110,6 +110,8 @@
     // aération (vent.js) : flèches d'air, entrées en bleu, sortie par la coupole en orange
     let ventGroup = new T.Group(); scene.add(ventGroup);
     const clip = new T.Plane(new T.Vector3(0, 0, -1), 1e6);
+    // plan de coupe horizontal : ne coupe que la couverture (toile / liège), jamais la structure
+    const capTop = new T.Plane(new T.Vector3(0, -1, 0), 1e6);
     let hiQ = true;
     const tex = { real: null, maq: null };
     const texSet = maq => (tex[maq ? 'maq' : 'real'] = tex[maq ? 'maq' : 'real'] || { planks: planks(maq), grain: grain(maq), fabric: fabric(), cork: cork(), grass: grass() });
@@ -119,7 +121,7 @@
 
     // matériau selon le code matière de design3d.js
     function material(code, clipOn, maq, alpha) {
-      const tx = texSet(maq), cp = clipOn ? [clip] : null;
+      const tx = texSet(maq), cp = code === 5 ? (clipOn ? [clip, capTop] : [capTop]) : (clipOn ? [clip] : null);
       const base = { vertexColors: true, clippingPlanes: cp, side: T.DoubleSide };
       switch (code) {
         case 1: return new T.MeshStandardMaterial(Object.assign(base, { map: tx.planks, roughness: 0.62, metalness: 0 }));
@@ -188,6 +190,7 @@
       photoStop();
       style = opts.style;
       cover = opts.cover === 'liege' ? 'liege' : 'toile';
+      capTop.constant = opts.coverTop > 0 ? opts.coverTop : 1e6;   // couverture coupée à cette hauteur (m)
       const maq = opts.style === 'maquette';
       scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
       // géométrie modélisée (sans les .glb : ils sont chargés par le GLTFLoader)
