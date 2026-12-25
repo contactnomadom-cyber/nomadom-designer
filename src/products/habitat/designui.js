@@ -1162,7 +1162,7 @@
     h += '</div>';
     if (p.later.length) h += '<div class="muted" style="margin-top:4px">Pas encore lus (formats .obj et .fbx à venir) : ' + p.later.map(l => esc(DL.stemName(l.path) + '.' + l.ext)).join(', ') + '</div>';
     if (p.ignored) h += '<div class="muted">' + p.ignored + ' fichier(s) non modèle ignoré(s) (textures, licence, notes…).</div>';
-    h += '<div class="btnrow"><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
+    h += '<div class="btnrow"><button data-dec-act="check-all">Tout cocher</button><button data-dec-act="check-none">Tout décocher</button><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
     el.innerHTML = h;
   }
   async function decAddPicked() {
@@ -1234,7 +1234,10 @@
       const b = e.target.closest('[data-dec-act]'); if (!b) return;
       const act = b.getAttribute('data-dec-act');
       try {
-        if (act === 'add-picked') await decAddPicked();
+        if (act === 'check-all' || act === 'check-none') {
+          if (decPreview) { decPreview.models.forEach(m => { m.pick = act === 'check-all' && !!m.glb && !m.error; }); decRenderPreview(); }
+        }
+        else if (act === 'add-picked') await decAddPicked();
         else if (act === 'close-preview') { decPreview = null; decRenderPreview(); }
         else if (act === 'export') await decExport();
         else if (act === 'del') {
