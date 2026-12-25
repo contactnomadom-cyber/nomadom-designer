@@ -47,6 +47,16 @@
     "quadri-ui-src":      "src/products/quadrisphere/quadri-ui.js",
     "bibliotheque-ui-src":"src/ui/bibliotheque-ui.js",
     "projets-ui-src":     "src/ui/projets-ui.js",
+    "tarifs-src":         "src/client/tarifs.js",
+    "prix-src":           "src/client/prix.js",
+    "scene3d-src":        "src/client/scene3d.js",
+    "catalogue-data":     "src/client/catalogue-vide.json",
+    "catalogue-src":      "src/client/catalogue.js",
+    "client-app-src":     "src/client/client-app.js",
+    "vitrine-ui-src":     "src/ui/vitrine-ui.js",
     "main":               "src/app/app.js"
+  },
+  "texts": {
+    "vitrine-shell":      "src/client/index.html"
   }
 }

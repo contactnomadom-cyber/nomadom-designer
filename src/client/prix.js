@@ -32,8 +32,8 @@
   function estimate(cfg, T, opts) {
     const lines = [], o = opts || {};
     const Dkit = T.kitDiametre === 'sol' ? o.floorDiameter : cfg.diameter;
-    const kit = Dkit === undefined || Dkit === null ? null : kitPrice(T.kit[cfg.frequency], Math.round(Dkit * 1000) / 1000);
-    lines.push({ id: 'kit', label: 'Dôme ' + cfg.frequency + ' Ø ' + cfg.diameter.toFixed(2).replace('.', ',') + ' m (structure et toile)', qty: 1,
+    const kit = cfg.offCatalogue || Dkit === undefined || Dkit === null ? null : kitPrice(T.kit[cfg.frequency], Math.round(Dkit * 1000) / 1000);
+    lines.push({ id: 'kit', label: (cfg.modelName ? 'Modèle « ' + cfg.modelName + ' » — ' : '') + 'Dôme ' + cfg.frequency + ' Ø ' + cfg.diameter.toFixed(2).replace('.', ',') + ' m (structure et toile)', qty: 1,
       amount: kit === null ? null : round(kit) });
     const n = (cfg.windows || []).length;
     if (n) lines.push({ id: 'fenetres', label: 'Fenêtres PVC cristal', qty: n, amount: T.fenetre === null || T.fenetre === undefined ? null : round(n * T.fenetre) });

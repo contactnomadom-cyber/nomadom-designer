@@ -14,7 +14,10 @@ const check = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c)
 // ---------- 1. Manifeste : liste blanche ----------
 // Ajouter un module ici doit être justifié en revue (ADR-0004).
 const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 'src/core/status.js', 'tarifs-src': 'src/client/tarifs.js',
-  'prix-src': 'src/client/prix.js', 'scene3d-src': 'src/client/scene3d.js', 'client-app-src': 'src/client/client-app.js' };
+  'prix-src': 'src/client/prix.js', 'scene3d-src': 'src/client/scene3d.js', 'client-app-src': 'src/client/client-app.js',
+  // NOMAD-2026-014 : modèles choisis dans l'onglet Vitrine de l'atelier — module pur (forme, ouvertures, entrée, couleur, meubles)
+  // et son catalogue (vide à l'assemblage ; rempli seulement par l'onglet Vitrine, contrôlé en section 2 bis)
+  'catalogue-src': 'src/client/catalogue.js', 'catalogue-data': 'src/client/catalogue-vide.json' };
 // bibliothèques publiques admises (NOMAD-2026-011) : Three.js seul, licence MIT, aucun code Nomad'Om
 const LIBS = { 'threekit-src': 'vendor/three/threekit-r169.js' };
 const FORBIDDEN = [/^src\/app\//, /^src\/textile\//, /^src\/fabrication\//, /^src\/products\//, /^src\/ui\//, /^src\/rendering\//, /^src\/geometry\//, /^vendor\//];
@@ -49,8 +52,20 @@ check(!leaks.length, 'aucun extrait de code atelier dans la vitrine' + (leaks.le
 // dans la page ET dans les textes affichés par client-app.js
 const FAB_WORDS = /patron|gabarit|découpe|laize|couture|plan de coupe|montant|débit/i;
 check(!FAB_WORDS.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
-['src/client/client-app.js', 'src/client/scene3d.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
+['src/client/client-app.js', 'src/client/scene3d.js', 'src/client/catalogue.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
   'aucun terme de fabrication dans les textes de ' + path.basename(f)));
+
+// ---------- 2 bis. Catalogue des modèles (NOMAD-2026-014) : seulement ce qu'un visiteur voit ----------
+const cm = html.match(/<script type="application\/json" id="catalogue-data">([\s\S]*?)<\/script>/);
+let cat = null; try { cat = cm && JSON.parse(cm[1]); } catch (e) { cat = null; }
+check(cat && cat.kind === 'nomadom-catalogue' && cat.version === 1 && Array.isArray(cat.models), 'catalogue des modèles lisible (' + (cat ? cat.models.length : '?') + ' modèle(s))');
+if (cat) {
+  const KEYS = ['id', 'name', 'description', 'color', 'frequency', 'params', 'diameter', 'phi', 'windows', 'entry', 'items', 'faceCount'];
+  const PKEYS = ['detail', 'subdivMethod', 'symmetry', 'partial', 'alignTheBase'], IKEYS = ['type', 'label', 'x', 'z', 'rot', 'w', 'd', 'h'];
+  check(cat.models.every(m => Object.keys(m).every(k => KEYS.includes(k)) && Object.keys(m.params || {}).every(k => PKEYS.includes(k)) &&
+    (m.items || []).every(it => Object.keys(it).every(k => IKEYS.includes(k)))), 'catalogue : aucune autre donnée que forme, ouvertures, entrée, couleur, meubles');
+  check(!FAB_WORDS.test(cm[1]), 'catalogue : aucun terme de fabrication');
+}
 
 // ---------- 3. Géométrie : 3V Kruschke Ø 5,00 m identique à la référence ----------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vitrine-'));

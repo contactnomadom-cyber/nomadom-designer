@@ -4,6 +4,18 @@ La vitrine est **un seul fichier** : `dist/nomadom-vitrine.html` (≈ 1 Mo, ≈ 
 Elle marche sans internet et sans extension WordPress : tout est dedans (moteur du dôme, scène 3D, prix).
 
 ## Fabriquer le fichier
+**Avec tes modèles (recommandé, NOMAD-2026-014)** : dans Nomad'Om Designer, onglet **Vitrine** :
+1. coche les projets enregistrés (onglet Projet) à montrer ; règle leur nom affiché, une description courte et la couleur de toile ;
+2. « 👁 Voir la vitrine » pour l'essayer dans l'onglet ;
+3. « ⬇ Publier le fichier de la vitrine » : le navigateur enregistre `nomadom-vitrine.html`, à mettre en ligne comme ci-dessous.
+
+La vitrine reprend de chaque projet : la forme (Base), les ouvertures tracées (une ouverture qui touche le sol devient l'entrée,
+avec sa porte d'aplomb ou son sas ; les autres deviennent des fenêtres), les portes et fenêtres posées dans le Design, les meubles
+du Design (pas ceux de la mezzanine) et la couleur. Le visiteur part du modèle et peut encore tout changer.
+Un modèle hors du catalogue de vente (ex. 2V) s'affiche « sur devis, à valider en atelier », prix du kit « à chiffrer ».
+Rien de la fabrication n'est publié ; un nom qui contient un mot d'atelier est refusé.
+
+**Sans modèle** (vitrine seule, pour les tests) :
 ```bash
 node scripts/build.mjs --manifest build/manifest.client.json
 ```

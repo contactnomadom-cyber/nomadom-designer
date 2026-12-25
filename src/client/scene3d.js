@@ -319,9 +319,39 @@
       const w = new T.Mesh(ge, DM.wall); w.castShadow = w.receiveShadow = true; w.position.set(0, PLAT, z0); return w;
     }
 
+    // meuble du Design (atelier), à ses cotes : largeur w (x), profondeur d (z, dos vers -z), hauteur h
+    const glass = new T.MeshPhysicalMaterial({ color: 0xdfeef2, roughness: 0.05, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false });
+    function itemMesh(it) {
+      const w = it.w, d = it.d, h = it.h, t = it.type;
+      if (t === 'lit1' || t === 'lit2' || t === 'lit2xl') { const g = bed(); g.scale.set(w / 1.75, 1, d / 2.15); return g; }
+      if (t === 'canape') { const g = sofa(); g.scale.set(w / 2.0, h / 0.85, d / 0.9); return g; }
+      if (t === 'table') return table(w, d, h);
+      if (t === 'tableR') return grp(cyl(w / 2, w / 2, 0.045, MAT.wood, 0, h - 0.045, 0, 36), cyl(0.05, 0.08, h - 0.045, MAT.woodDark, 0, 0, 0, 12));
+      if (t === 'chaise') return chair();
+      if (t === 'poele') return grp(cyl(Math.min(w, d) * 0.48, Math.min(w, d) * 0.48, h * 0.72, MAT.stove, 0, 0.06, 0, 24), cyl(0.07, 0.07, 1.2, MAT.metal, 0, h * 0.78, 0, 12));
+      if (t === 'plan' || t === 'evier' || t === 'cuisson') { const g = grp(rbox(w, h - 0.04, d, 0.02, MAT.wood), rbox(w + 0.02, 0.04, d + 0.02, 0.01, MAT.cream, 0, h - 0.04));
+        if (t === 'evier') g.add(cyl(Math.min(w, d) * 0.28, Math.min(w, d) * 0.24, 0.02, MAT.metal, 0, h, 0, 20));
+        if (t === 'cuisson') g.add(box(w * 0.7, 0.015, d * 0.7, MAT.stove, 0, h, 0));
+        return g; }
+      if (t === 'frigo') return rbox(w, h, d, 0.03, MAT.white);
+      if (t === 'douche') return grp(rbox(w, 0.06, d, 0.02, MAT.white), (() => { const m = new T.Mesh(new T.BoxGeometry(0.015, Math.min(h, 1.9), d), glass); m.position.set(w / 2, Math.min(h, 1.9) / 2 + 0.06, 0); return m; })(),
+        (() => { const m = new T.Mesh(new T.BoxGeometry(w, Math.min(h, 1.9), 0.015), glass); m.position.set(0, Math.min(h, 1.9) / 2 + 0.06, d / 2); return m; })());
+      if (t === 'wc') return grp(rbox(w * 0.76, 0.4, d * 0.78, 0.12, MAT.white, 0, 0, 0.05), rbox(w * 0.72, 0.42, 0.16, 0.04, MAT.white, 0, 0.36, -d / 2 + 0.08));
+      if (t === 'lavabo') return grp(rbox(w, h * 0.92, d, 0.02, MAT.wood), cyl(Math.min(w, d) * 0.36, Math.min(w, d) * 0.3, 0.08, MAT.white, 0, h * 0.92, 0, 18));
+      if (t === 'escalier' || t === 'echelle') { const g = new T.Group(), n = t === 'echelle' ? 9 : 11;
+        for (let k = 0; k < n; k++) g.add(box(w, 0.04, d / n * 1.2, MAT.wood, 0, h * (k + 1) / (n + 1), -d / 2 + d * (k + 0.5) / n)); return g; }
+      if (t === 'rond') return cyl(w / 2, w / 2, h, MAT.sand, 0, 0, 0, 32);
+      return rbox(w, h, d, 0.03, MAT.sand);
+    }
+
     // aménagements intérieurs : chaque objet porte son nom (étiquettes de la vue « par dedans »)
     function buildInterior() {
       while (inG.children.length) inG.remove(inG.children[0]);
+      if (st.usage === 'modele' && st.layout) {           // modèle de l'atelier : meubles du Design, à leur place (repère du dôme)
+        const k = st.layoutScale || 1, M = new T.Group(); inG.add(M);
+        st.layout.forEach(it => { const g = at(itemMesh(it), it.x * k, it.z * k, -it.rot * Math.PI / 180, PLAT); g.userData.label = it.label; M.add(g); appear(g); });
+        return;
+      }
       const rb = geo.rb, f = Math.min(1.05, rb / 2.45), L = [];
       const ang = Math.atan2(geo.dir.x, geo.dir.z);
       const R = new T.Group(); R.rotation.y = ang; inG.add(R);             // repère : +z = vers l'entrée
@@ -544,13 +574,13 @@
     const api = {
       kind: '3d', onPick: null,
       update(u) {
-        const key = u.dome.params.detail + '|' + u.dome.params.radius;
+        const key = u.domeKey || u.dome.params.detail + '|' + u.dome.params.radius;
         const newDome = key !== st.key, oldR = geo ? geo.R : null;
         if (newDome) { st.dome = u.dome; st.sizes = u.sizes; st.key = key; geo = domeGeo(u.dome); placeLandscape(geo); lamp.position.set(0, geo.apexY - 0.7, 0); }
         const winKey = [...u.windows].sort((a, b) => a - b).join(','), outKey = [...u.outdoor].sort().join(',');
-        const colorChanged = u.color !== st.color, entryChanged = newDome || u.entry !== st.entry || colorChanged, usageChanged = newDome || u.usage !== st.usage;
+        const colorChanged = u.color !== st.color, entryChanged = newDome || u.entry !== st.entry || colorChanged, layKey = u.layout ? JSON.stringify([u.layout, u.layoutScale]) : '', usageChanged = newDome || u.usage !== st.usage || layKey !== st.layKey;
         const outChanged = newDome || outKey !== [...st.outdoor].sort().join(','), winChanged = winKey !== [...st.windows].sort((a, b) => a - b).join(',');
-        st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor);
+        st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor); st.layout = u.layout || null; st.layoutScale = u.layoutScale || 1; st.layKey = layKey;
         coverMat.color.set(st.color); coverMat.sheenColor.set(st.color);
         if (newDome) { buildDome(); buildGuides();
           if (oldR) { const k0 = oldR / geo.R; tween(0.7, k => { domeG.scale.setScalar(lerp(k0, 1, k)); inG.scale.copy(domeG.scale); }); }

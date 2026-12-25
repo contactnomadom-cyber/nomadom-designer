@@ -1,0 +1,104 @@
+// ---------------------------------------------------------
+// vitrine-ui.js — onglet « Vitrine » (NOMAD-2026-014) : choisir parmi les projets enregistrés (onglet Projet)
+// ceux que la vitrine du site expose, les voir dans la vitrine, puis publier son fichier HTML.
+// Image : garnir la vitrine de la boutique avec des pièces choisies sur les étagères de l'atelier ;
+// seul ce qui se voit passe la porte (forme, ouvertures, entrée, couleur, meubles), rien de la fabrication (ADR-0004).
+// Calculs : src/client/catalogue.js (pur, testé sous Node). Ici : seulement l'affichage et les boutons.
+// ---------------------------------------------------------
+(function (global) {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const P = global.Projets, C = global.Catalogue, T = global.Tarifs;
+  const root = $('viewVitrine'), tab = $('tabVitrine');
+  if (!P || !C || !T || !root || !tab) return;
+  // mots réservés à l'atelier : un nom ou une description qui en contient un n'est pas publié (même liste que le coffre-fort de la vitrine)
+  const RESERVED = /patron|gabarit|d[ée]coupe|laize|couture|plan de coupe|montant|d[ée]bit/i;
+  const KEY = 'nomadom.vitrine.v1', OUT = 'nomadom-vitrine.html';
+  const VIEWS = ['viewBase', 'viewCover', 'viewInfo', 'viewDesign', 'viewQuadri', 'viewBibli', 'viewProjet'];
+  const TABS = ['tabBase', 'tabCover', 'tabInfo', 'tabDesign', 'tabQuadri', 'tabBibli', 'tabProjet'];
+  const ENTRY = { aplomb: 'porte d\'aplomb', sas: 'sas d\'entrée', zip: 'ouverture zippée' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = () => { try { return global.localStorage; } catch (e) { return null; } };
+  let msg = '', msgKind = '';
+
+  // réglages de l'onglet : { models: { idProjet: { on, name, description, color } } }
+  function prefs() { try { const j = JSON.parse(store().getItem(KEY) || 'null'); if (j && typeof j.models === 'object') return j; } catch (e) { /* illisible : on repart de zéro */ } return { models: {} }; }
+  function savePrefs(p) { try { store().setItem(KEY, JSON.stringify(p)); } catch (e) { msg = '⚠ Réglages de la vitrine non gardés (mémoire du navigateur refusée).'; msgKind = 'warn'; } }
+  const projects = () => { const s = store(); return s ? P.load(s).list : []; };
+
+  // catalogue publié = projets cochés, dans l'ordre du carnet
+  function build() {
+    const pr = prefs(), libs = { DomeEngine: global.DomeEngine, Ouvertures: global.Ouvertures, reserved: RESERVED }, report = [], models = [];
+    projects().forEach(e => { const o = pr.models[e.id] || {}; if (!o.on) { report.push({ e, o }); return; }
+      const r = C.fromProject(e, o, libs); report.push({ e, o, r }); if (r.ok) models.push(r.model); });
+    return { catalogue: { kind: C.KIND, version: C.VERSION, models }, report };
+  }
+  // fichier de la vitrine : sa page (insérée à l'assemblage) + les modules déjà présents dans l'atelier + le catalogue
+  function vitrineHtml(catalogue) {
+    const shell = JSON.parse($('vitrine-shell').textContent);
+    return C.assemble(shell, id => { const el = $(id); return el ? el.textContent : null; }, catalogue);
+  }
+  function geomStatus(m) {
+    try { const d = global.DomeEngine.generateDome(Object.assign({ base: 'Icosahedron', subdivClass: 'I', radius: m.diameter / 2 }, m.params)), s = global.Status.geometry(d, m.params.subdivMethod);
+      return global.Status.ICON[s.level] + ' ' + global.Status.WORD[s.level]; } catch (e) { return ''; }
+  }
+
+  function itemHtml(x) {
+    const e = x.e, o = x.o, r = x.r, id = esc(e.id);
+    let h = '<div class="vt-item' + (o.on ? ' on' : '') + '"><label class="vt-chk"><input type="checkbox" data-vt-on="' + id + '"' + (o.on ? ' checked' : '') + '> <b>' + esc(e.name) + '</b></label>' +
+      '<span class="vt-date">' + esc(String(e.date || '').slice(0, 10)) + '</span>';
+    if (o.on) {
+      h += '<div class="vt-form"><label>Nom affiché <input data-vt-f="name" data-vt-id="' + id + '" value="' + esc(o.name != null ? o.name : e.name) + '" maxlength="60"></label>' +
+        '<label>Description <input data-vt-f="description" data-vt-id="' + id + '" value="' + esc(o.description || '') + '" maxlength="160" placeholder="ex. chambre d\'hôtes avec salle d\'eau"></label>' +
+        '<label>Couleur de toile <select data-vt-f="color" data-vt-id="' + id + '">' + T.couleurs.map(c => '<option value="' + esc(c.id) + '"' + ((o.color || T.couleurs[0].id) === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '</select></label></div>';
+      if (r && r.ok) { const m = r.model;
+        h += '<div class="vt-sum">' + esc(m.frequency + ' ' + m.params.subdivMethod + ' ' + m.params.partial + ' · Ø ' + String(m.diameter).replace('.', ',') + ' m') + ' · ' + esc(geomStatus(m)) +
+          ' · entrée : ' + esc(m.entry ? ENTRY[m.entry] : 'au choix du visiteur') + ' · ' + m.windows.length + ' fenêtre(s) · ' + m.items.length + ' meuble(s)</div>';
+        if (r.notes.length) h += '<ul class="vt-notes">' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>'; }
+      else if (r) h += '<div class="vt-notes err">⚠ Non publiable : ' + esc(r.errors.join(' ; ')) + '</div>';
+    }
+    return h + '</div>';
+  }
+  let rendering = false;   // un champ qui perd le focus pendant le redessin déclenche « change » : pas de redessin imbriqué
+  function render() { if (rendering) return; rendering = true; try { draw(); } finally { rendering = false; } }
+  function draw() {
+    const b = build(), n = b.catalogue.models.length;
+    root.innerHTML = '<div class="vt-wrap"><h2>Vitrine du site</h2>' +
+      '<p class="vt-help">Coche les projets enregistrés (onglet Projet) à montrer aux visiteurs. La vitrine reprend leur forme (Base), leurs ouvertures et leur porte, ' +
+      'les meubles du Design et la couleur choisie ici ; le visiteur part de ce modèle et peut encore le changer. Rien de la fabrication n\'est publié. ' +
+      'Un modèle hors du catalogue de vente s\'affiche « sur devis, à valider en atelier ».</p>' +
+      '<div class="vt-msg ' + msgKind + '">' + esc(msg) + '</div>' +
+      (b.report.length ? b.report.map(itemHtml).join('') : '<p class="vt-empty">Aucun projet enregistré : enregistre d\'abord un dôme (💾 Enregistrer).</p>') +
+      '<div class="vt-bar"><button id="vtPreview"' + (n ? '' : ' disabled') + '>👁 Voir la vitrine (' + n + ' modèle' + (n > 1 ? 's' : '') + ')</button> ' +
+      '<button id="vtPublish">⬇ Publier le fichier de la vitrine</button> <span class="vt-help">fichier « ' + OUT + ' » à déposer sur le site (docs/vitrine-site-web.md)</span></div>' +
+      '<iframe id="vtFrame" title="Aperçu de la vitrine" hidden></iframe></div>';
+  }
+  root.addEventListener('change', ev => {
+    const t = ev.target, p = prefs(), on = t.getAttribute('data-vt-on'), id = t.getAttribute('data-vt-id'), f = t.getAttribute('data-vt-f');
+    if (on) { p.models[on] = Object.assign(p.models[on] || {}, { on: t.checked }); }
+    else if (id && f) { p.models[id] = Object.assign(p.models[id] || { on: true }, { [f]: String(t.value).slice(0, 160) }); }
+    else return;
+    savePrefs(p); msg = ''; render();
+  });
+  root.addEventListener('click', ev => {
+    const t = ev.target;
+    if (t.id === 'vtPreview') { const fr = $('vtFrame'); fr.hidden = false; fr.srcdoc = vitrineHtml(build().catalogue); fr.scrollIntoView({ block: 'start' }); }
+    else if (t.id === 'vtPublish') {
+      const b = build(), html = vitrineHtml(b.catalogue);
+      if (RESERVED.test(JSON.stringify(b.catalogue))) { msg = '⚠ Publication refusée : un texte du catalogue contient un mot réservé à l\'atelier.'; msgKind = 'err'; render(); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = OUT; document.body.appendChild(a); a.click(); a.remove();
+      global.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      msg = '✔ Fichier « ' + OUT + ' » enregistré : ' + b.catalogue.models.length + ' modèle(s), ' + Math.round(html.length / 1024) + ' ko.'; msgKind = 'ok'; render();
+    }
+  });
+
+  function show() {
+    VIEWS.forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
+    TABS.forEach(id => { const el = $(id); if (el) el.classList.remove('active'); });
+    root.style.display = ''; tab.classList.add('active'); render();
+  }
+  function hide() { root.style.display = 'none'; tab.classList.remove('active'); const fr = $('vtFrame'); if (fr) { fr.srcdoc = ''; fr.hidden = true; } }
+  tab.addEventListener('click', show);
+  TABS.concat(['btnSaveQuick']).forEach(id => { const el = $(id); if (el) el.addEventListener('click', hide); });
+  global.VitrineUI = { show, hide, build, vitrineHtml };
+})(typeof window !== 'undefined' ? window : globalThis);

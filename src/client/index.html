@@ -48,7 +48,7 @@
   h2 { font-family: var(--serif); font-weight: 400; font-size: 27px; line-height: 1.1; margin: 4px 0 0; letter-spacing: -.2px; }
   .lead { color: var(--ink-dim); font-size: 13.5px; margin: -6px 0 0; line-height: 1.45; }
   .step { display: flex; flex-direction: column; gap: 14px; }
-  .step[hidden] { display: none; }
+  .step[hidden], [hidden] { display: none !important; }
   label.lbl { display: block; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 6px; font-weight: 600; }
   select, input[type=number] { width: 100%; padding: 9px 10px; font: inherit; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -100,6 +100,13 @@
   #next { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 20px; border-radius: 24px; border: 0; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
   #next i { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-2); align-items: center; justify-content: center; font-style: normal; }
   #next[hidden] { display: none; }
+  /* modèles de l'atelier */
+  #introModels { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+  #introModels > span { width: 100%; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+  .mcard { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; max-width: 240px; font: inherit; }
+  .mcard b { font-size: 14px; } .mcard small { font-size: 12px; color: var(--ink-dim); } .mcard:hover { border-color: var(--accent-2); }
+  #modelBox { display: flex; flex-direction: column; gap: 10px; }
+  .tag-model { align-self: flex-start; font-size: 12.5px; padding: 4px 10px; border-radius: 12px; background: var(--card); color: var(--accent); }
   /* accueil */
   #intro { position: absolute; left: 0; top: 0; bottom: 0; width: min(560px, 46%); padding: 110px 40px 40px; display: none; flex-direction: column; gap: 18px;
     background: linear-gradient(90deg, rgba(244,238,227,.97) 55%, rgba(244,238,227,0)); }
@@ -172,6 +179,7 @@
       <p>Choisissez l'usage et la taille, ouvrez des fenêtres, entrez dedans : le prix estimatif s'affiche à chaque choix.</p>
       <button type="button" id="start">Composer mon dôme <i>→</i></button>
       <div id="lineup" aria-label="Choisir une taille"></div>
+      <div id="introModels" hidden aria-label="Nos modèles"></div>
     </div>
   </div>
 
@@ -182,11 +190,16 @@
       <section class="step" data-step="0">
         <h2>Pour quoi faire ?</h2>
         <p class="lead">Nous vous proposons une taille et un aménagement ; tout reste modifiable ensuite.</p>
+        <div id="modelBox" hidden><label class="lbl">Partir d'un de nos modèles</label>
+          <div id="modelList" class="tiles" role="radiogroup" aria-label="Nos modèles"></div>
+          <label class="lbl">Ou choisir selon l'usage</label></div>
         <div id="purposeList" class="tiles" role="radiogroup" aria-label="Usage"></div>
       </section>
 
       <section class="step" data-step="1" hidden>
         <h2>Quelle taille ?</h2>
+        <div class="tag-model" id="modelTag" hidden></div>
+        <div class="warn" id="modelNote" hidden>Modèle hors catalogue : sur devis, à valider en atelier. Son prix vous est donné avec le devis.</div>
         <div id="sizeChips" class="chips" aria-label="Diamètres"></div>
         <div class="card">
           <div class="big"><b id="bigD"></b><span>m de diamètre</span></div>
@@ -253,6 +266,7 @@
         <div class="hint" id="missing"></div>
         <div class="hint" id="taxNote"></div>
         <div class="warn" id="quoteWarn" hidden></div>
+        <div class="warn" id="modelWarn" hidden>Modèle hors catalogue : sur devis, à valider en atelier.</div>
         <a id="quote" href="#">Demander mon devis</a>
         <a class="hint" id="resume" href="#">Lien pour revoir cette configuration</a>
       </section>
@@ -270,6 +284,8 @@
 <script id="tarifs-src">{{MODULE:tarifs-src}}</script>
 <script id="prix-src">{{MODULE:prix-src}}</script>
 <script id="scene3d-src">{{MODULE:scene3d-src}}</script>
+<script type="application/json" id="catalogue-data">{{MODULE:catalogue-data}}</script>
+<script id="catalogue-src">{{MODULE:catalogue-src}}</script>
 <script id="client-app-src">{{MODULE:client-app-src}}</script>
 </body>
 </html>

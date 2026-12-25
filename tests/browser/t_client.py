@@ -95,7 +95,8 @@ with sync_playwright() as p:
     pg.click('#prev'); check(visible() == [3] and pg.is_checked('input[name=entry][value=sas]'), 'Retour : l\'entrée choisie est gardée')
     # étape 5 : aménagement
     pg.click('#steps button[data-go="1"]'); check(visible() == [1], 'clic sur l\'étape 2 (Taille, aménagement)')
-    check(pg.locator('input[name=usage]').count() == 6 and pg.locator('input[name=outdoor]').count() == 5, '6 aménagements intérieurs, 5 extérieurs')
+    check(pg.locator('#usageList > label:not([hidden]) input[name=usage]').count() == 6 and pg.locator('input[name=outdoor]').count() == 5, '6 aménagements intérieurs, 5 extérieurs')
+    check(pg.is_hidden('#usageModel') and pg.locator('#introModels').is_hidden(), 'sans modèle de l\'atelier : ni « Celui du modèle » ni « Nos modèles »')
     n0 = pg.evaluate('() => clientApp.view.info().outside')
     pg.check('input[name=usage][value=chambre]'); settle(pg)
     check(pg.evaluate('() => clientApp.view.mode') == 'int' and pg.get_attribute('#tools [data-mode=int]', 'aria-pressed') == 'true', 'choix « Chambre » → vue « par dedans »')

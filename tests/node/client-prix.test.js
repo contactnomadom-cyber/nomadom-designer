@@ -91,6 +91,24 @@ for (const m of C.CATALOGUE) { const d = C.buildDome(C.configFor(m.id, m.default
   check(o.length >= 6 && new Set(o).size === o.length && o.every(i => { const y = d.faces[i].pointIds.reduce((s, id) => s + d.pointById.get(id).y / 3, 0); return (y - y0) / (y1 - y0) >= 0.12; }),
     m.id + ' : fenêtres du bouton « + » (' + o.length + ' places, aucune au ras du sol)'); }
 
+// ---------- NOMAD-2026-014 : modèles de l'atelier ----------
+const K = require(mods['catalogue']); globalThis.Catalogue = K;
+const nf = (p, D) => E.generateDome(Object.assign({ base: 'Icosahedron', subdivClass: 'I', radius: D / 2 }, p)).faces.length;
+const P3 = { detail: 3, subdivMethod: 'Kruschke', symmetry: 'Pentad', partial: '7/12', alignTheBase: false }, P2 = { detail: 2, subdivMethod: 'Chords', symmetry: 'Pentad', partial: '1/2', alignTheBase: false };
+C.setCatalogue({ kind: K.KIND, version: 1, models: [
+  { id: 'm3', name: 'Suite', params: P3, diameter: 6, phi: 0.5, windows: [40], entry: 'aplomb', color: 'sable', items: [{ type: 'lit2', x: 0, z: 0, rot: 0, w: 1.4, d: 1.9, h: 0.5 }], faceCount: nf(P3, 6) },
+  { id: 'm2', name: 'Atelier 2V', params: P2, diameter: 5.3, phi: 0, windows: [], entry: 'sas', items: [], faceCount: nf(P2, 5.3) }] });
+const c3 = C.configFor('3V', 6, { model: 'm3', usage: 'modele', windows: [40], color: 'sable' }), s3 = C.publicSizes(C.buildDome(c3));
+const e3 = P.estimate(c3, T, { floorDiameter: s3.floorDiameter });
+check(!c3.offCatalogue && c3.usage === 'modele' && near(e3.lines[0].amount, P.estimate(C.configFor('3V', 6, {}), T, { floorDiameter: s3.floorDiameter }).lines[0].amount) && /Modèle « Suite »/.test(e3.lines[0].label), 'modèle au catalogue (3V Kruschke Ø 6 m) : prix du kit comme un dôme du catalogue');
+const c2 = C.configFor('2V', 5.3, { model: 'm2' }), e2 = P.estimate(c2, T, { floorDiameter: C.publicSizes(C.buildDome(c2)).floorDiameter });
+check(c2.offCatalogue && e2.lines[0].amount === null && e2.total === 0, 'modèle hors catalogue (2V Ø 5,30 m) : kit « à chiffrer »');
+check(/Modèle : Atelier 2V \(hors catalogue : sur devis, à valider en atelier\)/.test(decodeURIComponent(C.buildQuoteUrl(c2))), 'e-mail : modèle hors catalogue signalé');
+const q3 = C.decodeConfig('?' + C.encodeConfig(c3), { faceCount: () => 0, entries: ['aplomb'], colors: ['sable'] });
+check(/m=m3/.test(C.encodeConfig(c3)) && q3.model === 'm3' && JSON.stringify(q3.windows) === '[40]' && q3.diameter === 6, 'lien de reprise : modèle retrouvé avec ses fenêtres');
+check(C.decodeConfig('?f=2V&d=5.3&m=zz', { faceCount: () => 0 }) === null, 'lien de reprise : modèle inconnu et 2V refusés');
+check(C.buildDome(c3).faces.length === nf(P3, 6) && C.configFor('3V', 99, { model: 'm3' }).diameter === 12, 'modèle : dôme reconstruit, diamètre borné');
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(nFail ? '\n' + nFail + ' contrôle(s) en échec' : '\nPrix de la vitrine OK');
 process.exit(nFail ? 1 : 0);

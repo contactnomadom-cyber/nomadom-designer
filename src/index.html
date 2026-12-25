@@ -282,6 +282,23 @@
   #viewProjet .pj-sum{ font-size: 12px; margin: 4px 0 8px; opacity: .85; }
   #viewProjet .pj-danger{ border-color: #d33; color: #d33; }
   #viewProjet .pj-file{ margin-top: 18px; font-size: 12px; }
+  /* Vitrine (NOMAD-2026-014) */
+  #viewVitrine .vt-wrap{ padding: 14px 18px; max-width: 1100px; }
+  #viewVitrine h2{ margin: 0 0 6px; }
+  #viewVitrine button, #viewVitrine input, #viewVitrine select{ font-family: var(--mono); font-size: 12px; }
+  #viewVitrine button{ padding: 5px 10px; cursor: pointer; }
+  #viewVitrine .vt-help, #viewVitrine .vt-empty, #viewVitrine .vt-date{ color: var(--muted, #8a8a8a); font-size: 12px; }
+  #viewVitrine .vt-date{ margin-left: 8px; }
+  #viewVitrine .vt-item{ border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+  #viewVitrine .vt-item.on{ border-color: #3a9; }
+  #viewVitrine .vt-form{ display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 4px; font-size: 12px; }
+  #viewVitrine .vt-form label{ display: flex; flex-direction: column; gap: 3px; } #viewVitrine .vt-form input{ min-width: 220px; }
+  #viewVitrine .vt-sum{ font-size: 12px; opacity: .85; }
+  #viewVitrine .vt-notes{ font-size: 12px; color: #c80; margin: 4px 0 0; } #viewVitrine .vt-notes.err{ color: #d33; }
+  #viewVitrine .vt-msg{ margin: 8px 0; padding: 6px 10px; border-left: 3px solid #888; font-size: 12px; } #viewVitrine .vt-msg:empty{ display: none; }
+  #viewVitrine .vt-msg.ok{ border-color: #3a9; } #viewVitrine .vt-msg.warn{ border-color: #e90; } #viewVitrine .vt-msg.err{ border-color: #d33; }
+  #viewVitrine .vt-bar{ margin: 14px 0; }
+  #viewVitrine iframe{ width: 100%; height: 82vh; min-height: 600px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; margin-top: 8px; }
   #btnSaveQuick{ margin-left: auto; white-space: nowrap; }
   #viewBibli .bib-head h2{ margin: 0 0 4px; }
   #viewBibli .bib-subtabs{ display:flex; gap:6px; margin: 8px 0; }
@@ -325,6 +342,7 @@
     <button id="tabQuadri" title="Pavillon Quadrisphère — gamme événementielle">Quadrisphère</button>
     <button id="tabBibli" title="Bibliothèque de couture : fiches de coutures et patrons">Bibliothèque</button>
     <button id="tabProjet" title="Projet : enregistrer, nommer et retrouver toutes tes configurations">Projet</button>
+    <button id="tabVitrine" title="Vitrine : choisir les projets enregistrés à montrer sur le site et publier la vitrine">Vitrine</button>
     <button id="tabInfo">Informations</button>
     <button id="btnSaveQuick" title="Enregistrer la configuration de tous les onglets sous un nom">💾 Enregistrer</button>
   </nav>
@@ -610,6 +628,7 @@
 <section id="viewDesign" style="display:none"></section>
 <section id="viewBibli" style="display:none"></section>
 <section id="viewProjet" style="display:none"></section>
+<section id="viewVitrine" style="display:none"></section>
 </main>
 
 <footer>
@@ -662,6 +681,15 @@
 <script id="quadri-ui-src">{{MODULE:quadri-ui-src}}</script>
 <script id="bibliotheque-ui-src">{{MODULE:bibliotheque-ui-src}}</script>
 <script id="projets-ui-src">{{MODULE:projets-ui-src}}</script>
+<!-- Vitrine (NOMAD-2026-014) : sa page et ses propres modules, gardés en texte pour assembler son fichier -->
+<script type="application/json" id="vitrine-shell">{{TEXT:vitrine-shell}}</script>
+<script id="tarifs-src">{{MODULE:tarifs-src}}</script>
+<script type="text/plain" id="prix-src">{{MODULE:prix-src}}</script>
+<script type="text/plain" id="scene3d-src">{{MODULE:scene3d-src}}</script>
+<script type="application/json" id="catalogue-data">{{MODULE:catalogue-data}}</script>
+<script id="catalogue-src">{{MODULE:catalogue-src}}</script>
+<script type="text/plain" id="client-app-src">{{MODULE:client-app-src}}</script>
+<script id="vitrine-ui-src">{{MODULE:vitrine-ui-src}}</script>
 </body>
 </html>
 

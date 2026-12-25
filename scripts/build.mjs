@@ -19,6 +19,16 @@ html = html.replace(/\{\{MODULE:([a-z0-9-]+)\}\}/g, (_, id) => {
   if (/<\/script/i.test(code)) throw new Error('« </script » interdit dans ' + man.modules[id]);
   return code;
 });
+// textes (manifeste « texts ») : fichier inséré comme chaîne JSON, « < » échappé (ex. la page de la vitrine dans l'atelier, NOMAD-2026-014)
+const texts = man.texts || {}, usedT = new Set();
+html = html.replace(/\{\{TEXT:([a-z0-9-]+)\}\}/g, (_, id) => {
+  if (!texts[id]) throw new Error('Texte inconnu dans le gabarit : ' + id);
+  if (usedT.has(id)) throw new Error('Texte inséré deux fois : ' + id);
+  usedT.add(id);
+  return JSON.stringify(fs.readFileSync(path.join(root, texts[id]), 'utf8')).replace(/</g, '\\u003c');
+});
+const unusedT = Object.keys(texts).filter(k => !usedT.has(k));
+if (unusedT.length) throw new Error('Textes du manifeste sans marqueur dans le gabarit : ' + unusedT.join(', '));
 const unused = Object.keys(man.modules).filter(k => !used.has(k));
 if (unused.length) throw new Error('Modules du manifeste sans marqueur dans le gabarit : ' + unused.join(', '));
 fs.mkdirSync(path.dirname(outFile), { recursive: true });

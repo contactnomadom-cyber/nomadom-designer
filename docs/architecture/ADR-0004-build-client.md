@@ -38,3 +38,11 @@ Le point 5 (« rendu 3D léger, sans Three.js ») est remplacé, à la demande d
 - le dessin 2D reste en **secours** (appareil sans WebGL, ou `?vue=2d`) ;
 - le fichier passe d'environ 50 ko à environ 1 Mo (≈ 280 ko compressé) ;
 - le coffre-fort admet Three.js **par son nom exact** (liste `LIBS`) ; tout autre fichier de `vendor/` reste refusé ; la liste blanche compte 6 modules Nomad'Om : dome-engine, status, tarifs, prix, scene3d, client-app.
+
+## Amendement — NOMAD-2026-014 (25/12/2026), à valider par Nathan
+- Deux modules s'ajoutent à la liste blanche de la vitrine : `src/client/catalogue.js` (pur : forme, indices des triangles ouverts, entrée, couleur, meubles)
+  et son catalogue `src/client/catalogue-vide.json` (vide à l'assemblage).
+- Le catalogue n'est rempli que par l'onglet **Vitrine** de l'atelier, à partir des projets enregistrés. Le coffre-fort (`tests/node/t_client_vault.test.js`)
+  contrôle que le catalogue ne contient que ces clés et aucun terme d'atelier ; l'onglet refuse un nom ou une description qui en contient.
+- L'atelier embarque la page et les modules de la vitrine (≈ 155 ko) et refait le fichier de la vitrine **à l'identique octet pour octet**
+  quand le catalogue est vide (tests/node/client-catalogue.test.js).

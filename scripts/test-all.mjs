@@ -52,11 +52,13 @@ const suites = [
   { key: 'lumber', name: 'Liste de débits du bois et des panneaux', cmd: ['node', [N('lumber.test.js'), MODS]] },
   { key: 'mezz_frame', name: 'Ossature de la mezzanine', cmd: ['node', [N('mezz-frame.test.js'), MODS]] },
   { key: 't_client_vault', name: 'Vitrine : coffre-fort (aucun code atelier, référence 3V, lien devis)', cmd: ['node', [N('t_client_vault.test.js'), vitrine]] },
-  { key: 'client_prix', name: 'Vitrine : prix estimatif et lien de reprise (NOMAD-2026-010)', cmd: ['node', [N('client-prix.test.js'), vitrine]] }
+  { key: 'client_prix', name: 'Vitrine : prix estimatif et lien de reprise (NOMAD-2026-010)', cmd: ['node', [N('client-prix.test.js'), vitrine]] },
+  { key: 'client_catalogue', name: 'Vitrine : modèles tirés des projets de l\'atelier (NOMAD-2026-014)', cmd: ['node', [N('client-catalogue.test.js'), html, vitrine]] }
 ];
 const browser = quick ? ['t_beta.py', 't_status.py', 't_names.py']
   : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_bibliotheque.py', 't_panneaux.py', 't_gabarits_laize.py', 't_gabarits_marges.py', 't_laize_manquante.py', 't_gabarits_rouleau.py', 't_refs_projet.py', 't_projets.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
 // vitrine publique : test navigateur sur dist/nomadom-vitrine.html (NOMAD-2026-010)
+if (!noBrowser && !quick) suites.push({ key: 't_vitrine_tab', name: 'Navigateur · t_vitrine_tab.py (onglet Vitrine)', browser: true, cmd: ['python3', [W('t_vitrine_tab.py'), html]] });
 if (!noBrowser && !quick) suites.push({ key: 't_client', name: 'Navigateur · t_client.py (vitrine)', browser: true, cmd: ['python3', [W('t_client.py'), vitrine]] });
 if (!noBrowser) browser.forEach(b => suites.push({ key: b.replace(/\.py$/, ''), name: 'Navigateur · ' + b, browser: true,
   cmd: ['python3', b === 't_beta.py' ? [W(b), html, path.join(CHECK, 'beta')] : [W(b), html]] }));
