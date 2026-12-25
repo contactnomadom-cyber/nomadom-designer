@@ -280,10 +280,11 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Décidé (25/12/2026) : modèles 3D (.glb), sur le même principe que l'import .glb existant de l'aménagement Design. Le lit, la chaise et la mezzanine actuels restent des blocs dessinés par le code (dimensions et couleurs), pas des fichiers 3D.
 - Précisions de Nathan (25/12/2026) : le décor doit être **intégré à l'application** (dans la bibliothèque) **et** pouvoir être **importé** depuis l'ordinateur. Il doit aussi pouvoir **gérer** la bibliothèque (ajouter ou supprimer des éléments intégrés).
 - Parcours voulu : 1) choisir une archive locale ; 2) la prévisualiser, choisir les extensions acceptées et sélectionner les objets à importer dans la bibliothèque ; 3) gérer la bibliothèque et supprimer des éléments.
+- Décidé (25/12/2026) : conservation en **combinaison** : (a) dans le navigateur pour l'usage courant ; (b) export de la bibliothèque en `.zip` pour la sauvegarde ; (c) objets utilisés dans un projet inclus dans son fichier `.json`, pour que la visionneuse client les affiche. Formats : toutes les extensions acceptées, à l'intérieur d'une archive `.zip` (`.glb`, `.gltf` avec ses fichiers, `.obj`, `.fbx`).
+- Point de vigilance : `.fbx` et `.obj` demandent chacun un lecteur supplémentaire, qui alourdit l'application. À mesurer avant de l'accepter définitivement.
 - Questions ouvertes ❓
   1. Nathan a-t-il déjà des fichiers .glb de plantes, arbres, piscine, étang, ou faut-il en chercher de libres de droits ?
-  2. Formats acceptés à l'import : seulement .glb et .gltf (dans une archive .zip), ou aussi .obj et .fbx ?
-  3. Où garder les objets importés : dans le navigateur de l'ordinateur (disparaissent si le cache est vidé), ou dans le fichier de projet exporté ?
+  2. Faut-il ajouter les lecteurs `.obj` et `.fbx` dès le départ, ou d'abord `.glb` et `.gltf`, puis les autres après mesure du poids ?
   2. Ces objets se posent-ils sur le plan au sol, dans la vue 3D, ou les deux ?
 
 ## 18. Export de projet pour la visionneuse client du site web — 💡 (25/12/2026)
