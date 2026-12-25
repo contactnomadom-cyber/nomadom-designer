@@ -1189,22 +1189,35 @@
     await decRefresh();
     decSetMsg(picks.length + ' objet(s) ajouté(s) à la bibliothèque.');
   }
-  let decFilter = 'all';
+  let decSel = new Set();   // ids des objets cochés dans la bibliothèque
   const decRecZone = r => r.zone === 'ext' ? 'ext' : 'int';
   function decRenderLib() {
     const el = $('dsDecorLib'); if (!el) return;
-    const shown = decRecs.filter(r => decFilter === 'all' || decRecZone(r) === decFilter);
-    let h = '<div class="sheet-head"><b>Bibliothèque (' + shown.length + (shown.length !== decRecs.length ? ' sur ' + decRecs.length : '') + ')</b>' +
-      '<select data-dec-filter style="font-size:12px"><option value="all"' + (decFilter === 'all' ? ' selected' : '') + '>Intérieur et extérieur</option><option value="int"' + (decFilter === 'int' ? ' selected' : '') + '>Intérieur seulement</option><option value="ext"' + (decFilter === 'ext' ? ' selected' : '') + '>Extérieur seulement</option></select>' +
+    const known = new Set(decRecs.map(r => r.id)); decSel.forEach(id => { if (!known.has(id)) decSel.delete(id); });
+    let h = '<div class="sheet-head"><b>Bibliothèque (' + decRecs.length + ')</b>' +
       (decRecs.length ? '<button data-dec-act="export">Exporter la bibliothèque en .zip</button>' : '') + '</div>';
     if (!decRecs.length) h += '<div class="muted" style="margin-top:4px">Vide. Importe une archive .zip ci-dessus pour la remplir.</div>';
-    shown.forEach(r => {
-      const th = decThumbs.get(r.id) || '';
-      h += '<div style="' + decCardStyle + '">' + (th ? '<img src="' + th + '" width="160" height="120" alt="">' : '<span style="height:120px" class="muted">…</span>') +
-        '<b>' + esc(r.name) + '</b><span class="muted">' + decZoneLabel(decRecZone(r)) + ' · ' + decDims(r.size) + '</span>' +
-        '<button class="danger" data-dec-act="del" data-dec-id="' + esc(r.id) + '">Supprimer</button></div>';
-    });
-    if (decRecs.length && !shown.length) h += '<div class="muted" style="margin-top:4px">Aucun objet dans cette zone.</div>';
+    else {
+      h += '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">';
+      [['int', 'Intérieur', 'Extérieur', 'ext'], ['ext', 'Extérieur', 'Intérieur', 'int']].forEach(([zone, label, otherLabel, other]) => {
+        const list = decRecs.filter(r => decRecZone(r) === zone), nSel = list.filter(r => decSel.has(r.id)).length;
+        h += '<div style="flex:1 1 380px;min-width:0"><div class="sheet-head"><b>' + label + ' (' + list.length + ')</b><span class="muted">' + nSel + ' coché(s)</span></div>' +
+          '<div class="btnrow" style="margin-top:4px">' +
+          '<button data-dec-act="sel-all" data-dec-list="' + zone + '"' + (list.length ? '' : ' disabled') + '>Tout sélectionner</button>' +
+          '<button data-dec-act="sel-none" data-dec-list="' + zone + '"' + (nSel ? '' : ' disabled') + '>Tout désélectionner</button>' +
+          '<button data-dec-act="move" data-dec-from="' + zone + '" data-dec-to="' + other + '"' + (nSel ? '' : ' disabled') + '>Déplacer vers ' + otherLabel + '</button></div>';
+        if (!list.length) h += '<div class="muted" style="margin-top:6px">Aucun objet.</div>';
+        list.forEach(r => {
+          const th = decThumbs.get(r.id) || '';
+          h += '<div style="' + decCardStyle + '"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-dec-sel="' + esc(r.id) + '"' + (decSel.has(r.id) ? ' checked' : '') + '> <b>' + esc(r.name) + '</b></label>' +
+            (th ? '<img src="' + th + '" width="160" height="120" alt="">' : '<span style="height:120px" class="muted">…</span>') +
+            '<span class="muted">' + decDims(r.size) + '</span>' +
+            '<button class="danger" data-dec-act="del" data-dec-id="' + esc(r.id) + '">Supprimer</button></div>';
+        });
+        h += '</div>';
+      });
+      h += '</div>';
+    }
     el.innerHTML = h;
   }
   function decRefreshAddOptions() {
@@ -1255,13 +1268,27 @@
       if (i !== null && decPreview) decPreview.models[+i].pick = e.target.checked;
       const z = e.target.getAttribute('data-dec-zone');
       if (z !== null && decPreview) decPreview.models[+z].zone = e.target.value === 'ext' ? 'ext' : 'int';
-      if (e.target.hasAttribute('data-dec-filter')) { decFilter = e.target.value; decRenderLib(); }
+      const sid = e.target.getAttribute('data-dec-sel');
+      if (sid !== null) { if (e.target.checked) decSel.add(sid); else decSel.delete(sid); decRenderLib(); }
     });
     bar.addEventListener('click', async e => {
       const b = e.target.closest('[data-dec-act]'); if (!b) return;
       const act = b.getAttribute('data-dec-act');
       try {
-        if (act === 'zone-int' || act === 'zone-ext') {
+        if (act === 'sel-all' || act === 'sel-none') {
+          const list = b.getAttribute('data-dec-list');
+          decRecs.filter(r => decRecZone(r) === list).forEach(r => { if (act === 'sel-all') decSel.add(r.id); else decSel.delete(r.id); });
+          decRenderLib();
+        }
+        else if (act === 'move') {
+          const from = b.getAttribute('data-dec-from'), to = b.getAttribute('data-dec-to');
+          const moving = decRecs.filter(r => decRecZone(r) === from && decSel.has(r.id));
+          for (const r of moving) await decPut(Object.assign({}, r, { zone: to }));
+          moving.forEach(r => decSel.delete(r.id));
+          await decRefresh();
+          decSetMsg(moving.length + ' objet(s) déplacé(s) vers ' + (to === 'ext' ? 'l\'extérieur' : 'l\'intérieur') + '.');
+        }
+        else if (act === 'zone-int' || act === 'zone-ext') {
           if (decPreview) { decPreview.models.forEach(m => { m.zone = act === 'zone-ext' ? 'ext' : 'int'; }); decRenderPreview(); }
         }
         else if (act === 'check-all' || act === 'check-none') {
