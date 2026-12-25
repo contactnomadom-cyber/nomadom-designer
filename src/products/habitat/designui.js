@@ -549,7 +549,7 @@
         if (!e.shiftKey) a = Math.round(a / 15) * 15;
         drag.it.rot = Math.round(((a % 360) + 360) % 360 * 10) / 10; drag.moved = true; drawPlanScreen(); return;
       }
-      if (drag.kind === 'item') { drag.it.x = Math.round((p.x + drag.dx) / 0.05) * 0.05; drag.it.z = Math.round((p.z + drag.dz) / 0.05) * 0.05; drag.moved = true; dropOut = outsideDome(drag.it) ? drag.it.id : null; drawPlanScreen(); }
+      if (drag.kind === 'item') { drag.it.x = Math.round((p.x + drag.dx) / 0.05) * 0.05; drag.it.z = Math.round((p.z + drag.dz) / 0.05) * 0.05; drag.moved = true; dropOut = misplaced(drag.it) ? drag.it.id : null; drawPlanScreen(); }
       else if (drag.kind === 'open') {
         // l'ouverture glisse le long de la paroi : côté le plus proche + décalage
         const B = model.base, n = B.length; let best = null;
@@ -560,7 +560,7 @@
       }
     });
     window.addEventListener('pointerup', () => { const was = drag; drag = null; rotating = null; dropOut = null;
-      if (was && was.kind === 'item' && was.moved && outsideDome(was.it)) { deleteWithUndo(was.it, was.orig); return; }
+      if (was && was.kind === 'item' && was.moved && misplaced(was.it)) { deleteWithUndo(was.it, was.orig, zoneWhy(was.it)); return; }
       if (was && was.moved) changed(); else if (was && was.kind === 'rot') drawPlanScreen(); });
     cv.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.12 : 1 / 1.12; view.zoom = Math.max(0.5, Math.min(8, view.zoom * k)); view.panX *= k; view.panY *= k; drawPlanScreen(); }, { passive: false });
     cv.addEventListener('dblclick', () => { view = { zoom: 1, panX: 0, panY: 0 }; drawPlanScreen(); });
@@ -589,14 +589,17 @@
     ctx.strokeText('relâcher pour supprimer', C.x, b.y + 14 * dpr); ctx.fillStyle = '#b23a2f'; ctx.fillText('relâcher pour supprimer', C.x, b.y + 14 * dpr);
     ctx.restore();
   }
-  function deleteWithUndo(it, orig) {
+  // zone d'un objet : « ext » doit rester hors du dôme, « int » doit rester dedans ; sans zone : règle d'origine
+  function misplaced(it) { const out = outsideDome(it); return it.zone === 'ext' ? !out : out; }
+  function zoneWhy(it) { return it.zone === 'ext' ? 'objet extérieur posé à l\'intérieur' : it.zone === 'int' ? 'objet intérieur posé à l\'extérieur' : ''; }
+  function deleteWithUndo(it, orig, why) {
     const idx = st.items.indexOf(it);
     st.items = st.items.filter(i => i !== it); if (sel && sel.id === it.id) sel = null;
     changed();
     let box = $('dsUndo');
     if (!box) { box = document.createElement('div'); box.id = 'dsUndo'; box.className = 'overlay-sel'; box.style.left = 'auto'; box.style.right = '8px';
       $('dsPlan').parentNode.appendChild(box); }
-    box.innerHTML = '🗑 ' + esc(it.name) + ' supprimé <button style="font-family:var(--mono);font-size:11px;padding:3px 8px;margin-left:6px;cursor:pointer">Annuler</button>';
+    box.innerHTML = '🗑 ' + esc(it.name) + ' supprimé' + (why ? ' (' + esc(why) + ')' : '') + ' <button style="font-family:var(--mono);font-size:11px;padding:3px 8px;margin-left:6px;cursor:pointer">Annuler</button>';
     box.style.display = '';
     box.querySelector('button').onclick = () => {
       Object.assign(it, orig); st.items.splice(Math.min(idx, st.items.length), 0, it); sel = { kind: 'item', id: it.id };
@@ -1135,9 +1138,10 @@
     decSetMsg('Lecture de « ' + file.name + ' »…');
     const u8 = new Uint8Array(await file.arrayBuffer());
     const entries = await DL.readZip(u8), scan = DL.scanEntries(entries);
+    const zoneOf = decZonesFromManifest(entries);
     const p = { name: file.name, models: [], later: scan.later, ignored: scan.ignored };
     for (const m of scan.models) {
-      const it = { name: m.name, glb: m.glb, error: m.error, size: null, thumb: '', pick: !!m.glb && !m.error };
+      const it = { name: m.name, glb: m.glb, error: m.error, size: null, thumb: '', pick: !!m.glb && !m.error, zone: zoneOf[m.path] || 'int' };
       if (m.glb && !m.error) {
         try { it.size = await decSize(m.glb); it.thumb = await decThumb(m.glb); }
         catch (e) { it.error = 'modèle illisible'; it.pick = false; }
@@ -1146,6 +1150,14 @@
     }
     decPreview = p; decRenderPreview(); decSetMsg('');
   }
+  // zones écrites dans le manifest d'une bibliothèque exportée : { chemin du fichier : 'int' | 'ext' }
+  function decZonesFromManifest(entries) {
+    const out = {}, man = entries.find(e => e.name === 'manifest.json');
+    if (!man) return out;
+    try { (JSON.parse(new TextDecoder().decode(man.bytes)).objets || []).forEach(o => { if (o && (o.zone === 'int' || o.zone === 'ext')) out[o.file] = o.zone; }); } catch (e) {}
+    return out;
+  }
+  const decZoneLabel = z => z === 'ext' ? 'Extérieur' : 'Intérieur';
   function decRenderPreview() {
     const el = $('dsDecorPreview'); if (!el) return;
     if (!decPreview) { el.innerHTML = ''; return; }
@@ -1155,6 +1167,7 @@
     p.models.forEach((m, i) => {
       const ok = !!m.glb && !m.error;
       h += '<label style="' + decCardStyle + '"><span><input type="checkbox" data-dec-pick="' + i + '"' + (m.pick ? ' checked' : '') + (ok ? '' : ' disabled') + '> ' + esc(m.name) + '</span>' +
+        '<select data-dec-zone="' + i + '" style="font-size:11px;margin:2px 0"><option value="int"' + (m.zone !== 'ext' ? ' selected' : '') + '>Intérieur</option><option value="ext"' + (m.zone === 'ext' ? ' selected' : '') + '>Extérieur</option></select>' +
         (m.thumb ? '<img src="' + m.thumb + '" width="160" height="120" alt="">' : '<span style="height:120px;display:flex;align-items:center;justify-content:center" class="muted">aperçu indisponible</span>') +
         (m.size ? '<span class="muted">' + decDims(m.size) + '</span>' : '') +
         (m.error ? '<span class="ds-warn">' + esc(m.error) + '</span>' : '') + '</label>';
@@ -1162,7 +1175,7 @@
     h += '</div>';
     if (p.later.length) h += '<div class="muted" style="margin-top:4px">Pas encore lus (formats .obj et .fbx à venir) : ' + p.later.map(l => esc(DL.stemName(l.path) + '.' + l.ext)).join(', ') + '</div>';
     if (p.ignored) h += '<div class="muted">' + p.ignored + ' fichier(s) non modèle ignoré(s) (textures, licence, notes…).</div>';
-    h += '<div class="btnrow"><button data-dec-act="check-all">Tout cocher</button><button data-dec-act="check-none">Tout décocher</button><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
+    h += '<div class="btnrow"><button data-dec-act="check-all">Tout cocher</button><button data-dec-act="check-none">Tout décocher</button><button data-dec-act="zone-int">Tout en intérieur</button><button data-dec-act="zone-ext">Tout en extérieur</button><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
     el.innerHTML = h;
   }
   async function decAddPicked() {
@@ -1170,32 +1183,40 @@
     if (!picks.length) return decSetMsg('Coche au moins un modèle valide.', true);
     for (const m of picks) {
       const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      await decPut({ id, name: m.name, glb: new Uint8Array(m.glb), size: m.size || [1, 1, 1], created: Date.now() });
+      await decPut({ id, name: m.name, zone: m.zone === 'ext' ? 'ext' : 'int', glb: new Uint8Array(m.glb), size: m.size || [1, 1, 1], created: Date.now() });
     }
     decPreview = null; decRenderPreview();
     await decRefresh();
     decSetMsg(picks.length + ' objet(s) ajouté(s) à la bibliothèque.');
   }
+  let decFilter = 'all';
+  const decRecZone = r => r.zone === 'ext' ? 'ext' : 'int';
   function decRenderLib() {
     const el = $('dsDecorLib'); if (!el) return;
-    let h = '<div class="sheet-head"><b>Bibliothèque (' + decRecs.length + ')</b>' +
+    const shown = decRecs.filter(r => decFilter === 'all' || decRecZone(r) === decFilter);
+    let h = '<div class="sheet-head"><b>Bibliothèque (' + shown.length + (shown.length !== decRecs.length ? ' sur ' + decRecs.length : '') + ')</b>' +
+      '<select data-dec-filter style="font-size:12px"><option value="all"' + (decFilter === 'all' ? ' selected' : '') + '>Intérieur et extérieur</option><option value="int"' + (decFilter === 'int' ? ' selected' : '') + '>Intérieur seulement</option><option value="ext"' + (decFilter === 'ext' ? ' selected' : '') + '>Extérieur seulement</option></select>' +
       (decRecs.length ? '<button data-dec-act="export">Exporter la bibliothèque en .zip</button>' : '') + '</div>';
     if (!decRecs.length) h += '<div class="muted" style="margin-top:4px">Vide. Importe une archive .zip ci-dessus pour la remplir.</div>';
-    decRecs.forEach(r => {
+    shown.forEach(r => {
       const th = decThumbs.get(r.id) || '';
       h += '<div style="' + decCardStyle + '">' + (th ? '<img src="' + th + '" width="160" height="120" alt="">' : '<span style="height:120px" class="muted">…</span>') +
-        '<b>' + esc(r.name) + '</b><span class="muted">' + decDims(r.size) + '</span>' +
+        '<b>' + esc(r.name) + '</b><span class="muted">' + decZoneLabel(decRecZone(r)) + ' · ' + decDims(r.size) + '</span>' +
         '<button class="danger" data-dec-act="del" data-dec-id="' + esc(r.id) + '">Supprimer</button></div>';
     });
+    if (decRecs.length && !shown.length) h += '<div class="muted" style="margin-top:4px">Aucun objet dans cette zone.</div>';
     el.innerHTML = h;
   }
   function decRefreshAddOptions() {
     const sel = $('dsAddType'); if (!sel) return;
     sel.querySelectorAll('optgroup[data-dec]').forEach(g => g.remove());
     if (!decRecs.length) return;
-    const g = document.createElement('optgroup'); g.label = 'Décor (bibliothèque)'; g.setAttribute('data-dec', '1');
-    decRecs.forEach(r => { const o = document.createElement('option'); o.value = 'decor:' + r.id; o.textContent = r.name + ' (' + r.size.map(v => fr(v)).join('×') + ' m)'; g.appendChild(o); });
-    sel.appendChild(g);
+    [['int', 'Décor intérieur'], ['ext', 'Décor extérieur']].forEach(([zone, label]) => {
+      const list = decRecs.filter(r => decRecZone(r) === zone); if (!list.length) return;
+      const g = document.createElement('optgroup'); g.label = label; g.setAttribute('data-dec', '1');
+      list.forEach(r => { const o = document.createElement('option'); o.value = 'decor:' + r.id; o.textContent = r.name + ' (' + r.size.map(v => fr(v)).join('×') + ' m)'; g.appendChild(o); });
+      sel.appendChild(g);
+    });
   }
   async function decRefresh() {
     decRecs = ((await decAll()) || []).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -1204,7 +1225,7 @@
   }
   async function decExport() {
     if (!decRecs.length) return decSetMsg('Bibliothèque vide : rien à exporter.', true);
-    const zip = DL.exportLibrary(decRecs.map(r => ({ id: r.id, name: r.name, glb: r.glb })));
+    const zip = DL.exportLibrary(decRecs.map(r => ({ id: r.id, name: r.name, zone: decRecZone(r), glb: r.glb })));
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = document.createElement('a'); a.href = url; a.download = 'bibliotheque-decor.zip';
     document.body.appendChild(a); a.click(); a.remove();
@@ -1218,9 +1239,9 @@
     st.models = st.models || [];
     if (!st.models.some(m => m.id === mid)) st.models.push({ id: mid, name: r.name, data: bufToB64(r.glb) });
     loadModel(st.models.find(m => m.id === mid));
-    const it = Z.newItem(Z.LIBRARY[0].type, 0, 0, level);
+    const zone = decRecZone(r), it = Z.newItem(Z.LIBRARY[0].type, zone === 'ext' ? (model ? model.radius : 3) + 1 : 0, 0, level);
     const rc = v => Math.max(0.05, Math.round(v * 100) / 100);
-    it.name = r.name; it.model = mid; it.w = rc(r.size[0]); it.h = rc(r.size[1]); it.d = rc(r.size[2]);
+    it.name = r.name; it.model = mid; it.zone = zone; it.w = rc(r.size[0]); it.h = rc(r.size[1]); it.d = rc(r.size[2]);
     st.items.push(it); sel = { kind: 'item', id: it.id }; changed();
   }
   function decWire() {
@@ -1229,12 +1250,21 @@
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { await decOpenArchive(f); } catch (err) { decSetMsg(err.message || 'archive illisible', true); }
     });
-    bar.addEventListener('change', e => { const i = e.target.getAttribute('data-dec-pick'); if (i !== null && decPreview) decPreview.models[+i].pick = e.target.checked; });
+    bar.addEventListener('change', e => {
+      const i = e.target.getAttribute('data-dec-pick');
+      if (i !== null && decPreview) decPreview.models[+i].pick = e.target.checked;
+      const z = e.target.getAttribute('data-dec-zone');
+      if (z !== null && decPreview) decPreview.models[+z].zone = e.target.value === 'ext' ? 'ext' : 'int';
+      if (e.target.hasAttribute('data-dec-filter')) { decFilter = e.target.value; decRenderLib(); }
+    });
     bar.addEventListener('click', async e => {
       const b = e.target.closest('[data-dec-act]'); if (!b) return;
       const act = b.getAttribute('data-dec-act');
       try {
-        if (act === 'check-all' || act === 'check-none') {
+        if (act === 'zone-int' || act === 'zone-ext') {
+          if (decPreview) { decPreview.models.forEach(m => { m.zone = act === 'zone-ext' ? 'ext' : 'int'; }); decRenderPreview(); }
+        }
+        else if (act === 'check-all' || act === 'check-none') {
           if (decPreview) { decPreview.models.forEach(m => { m.pick = act === 'check-all' && !!m.glb && !m.error; }); decRenderPreview(); }
         }
         else if (act === 'add-picked') await decAddPicked();

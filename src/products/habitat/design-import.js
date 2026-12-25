@@ -85,6 +85,10 @@
           if (it.shape !== 'rect' && it.shape !== 'circle') { err(where + ' : forme invalide'); return; }
           o.shape = it.shape;
         }
+        if (it.zone !== undefined) {
+          if (it.zone !== 'int' && it.zone !== 'ext') { err(where + ' : zone invalide (int = intérieur, ext = extérieur)'); return; }
+          o.zone = it.zone;
+        }
         out.items.push(o);
       });
     }

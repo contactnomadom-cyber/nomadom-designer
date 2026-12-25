@@ -178,7 +178,7 @@
       while (used.has(file)) file = base + '_' + (k++);
       used.add(file);
       entries.push({ name: 'objets/' + file + '.glb', bytes: r.glb });
-      manifest.push({ id: r.id, name: r.name, file: 'objets/' + file + '.glb' });
+      manifest.push({ id: r.id, name: r.name, zone: r.zone === 'ext' ? 'ext' : 'int', file: 'objets/' + file + '.glb' });
     });
     entries.unshift({ name: 'manifest.json', bytes: JSON.stringify({ version: 1, objets: manifest }, null, 2) });
     return writeZip(entries);
