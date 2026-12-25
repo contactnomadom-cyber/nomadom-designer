@@ -2,10 +2,12 @@
   "template": "src/client/index.html",
   "output": "dist/nomadom-vitrine.html",
   "modules": {
+    "threekit-src": "vendor/three/threekit-r169.js",
     "dome-engine-src": "src/core/dome-engine.js",
     "status-src": "src/core/status.js",
     "tarifs-src": "src/client/tarifs.js",
     "prix-src": "src/client/prix.js",
+    "scene3d-src": "src/client/scene3d.js",
     "client-app-src": "src/client/client-app.js"
   }
 }

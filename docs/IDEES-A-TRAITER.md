@@ -266,14 +266,15 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   1. Étape 0 : test navigateur dédié à ajouter pour le retour « Développer » ?
   2. Gabarit trop large pour une voisine elle-même trop étroite : avertissement seul, ou autre solution à décider ?
 
-## 16. Design : aménager aussi l'extérieur du dôme — 💡 (24/12/2026)
+## 16. Design : aménager aussi l'extérieur du dôme — 🛠 vitrine faite (NOMAD-2026-011, 25/12/2026) · atelier à faire (24/12/2026)
+- Fait dans la vitrine (décor seulement, sans prix ni débit) : terrasse en bois, transats, salon de jardin, brasero, jardinières, arbres, étang.
 - Demande de Nathan (24/12/2026) : « dans Design je veux avoir du contenu pour aménager l'extérieur aussi », pas seulement l'intérieur.
 - Questions ouvertes ❓
   1. Quels éléments : terrasse, plancher extérieur, auvent, escalier, mobilier, végétation, autre ?
   2. Pour l'atelier seulement, ou aussi pour la vitrine publique (ADR-0004) ?
   3. Simple décor (aperçu 3D), ou avec des calculs et des débits (terrasse, auvent) ?
 
-## 17. Simulateur public inspiré de domoschaja.com — 🛠 étape 1 faite sur `feature/nomad-2026-010-vitrine-prix` (NOMAD-2026-010, 24/12/2026) · prix du kit repris de nomadom.be
+## 17. Simulateur public inspiré de domoschaja.com — 🛠 étapes 1 et 2 faites (3D : `feature/nomad-2026-011-vitrine-3d`) sur `feature/nomad-2026-010-vitrine-prix` (NOMAD-2026-010, 24/12/2026) · prix du kit repris de nomadom.be
 - Demande de Nathan (24/12/2026) : « une analyse approfondie de domoschaja.com car je veux le même simulateur ».
 - Décidé : s'en inspirer pour les fonctions (ce que le visiteur choisit et voit), **sans recopier** son code, ses images ni sa marque (droits, même règle que l'idée 10). Base de départ : la vitrine (NOMAD-2026-009, ADR-0004).
 - Analyse faite le 24/12/2026 (fonctions + technique) : parcours en 7 étapes (Usage, Taille, Ouvertures, Entrée, Finition, Chantier, Devis) ; Three.js 0.160 avec ombres, paysage, mobilier intérieur et extérieur, jour/nuit, vue en coupe « 7 couches », vue de l'intérieur ; prix = kit selon la taille + ouvertures × prix unitaire + entrée + finitions extérieure et intérieure, clé en main au m², transport selon la distance (carte OpenStreetMap) ; fin du parcours par un message WhatsApp pré-rempli et un lien qui rouvre la configuration.
@@ -284,6 +285,8 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   3. Prix du kit repris du simulateur de nomadom.be (24/12/2026) : « à partir de », au diamètre au sol, 5 à 9 m (13 450 à 22 100 € HTVA, ébène ou vert). Fenêtres PVC et entrées : à chiffrer par Nathan.
   4. Écarts entre le site et le moteur : le simulateur du site sous-estime la hauteur du 5/9 (2,80 m au lieu de 3,02 m pour 5 m au sol) ; il passe en 4V à 6,5 m au sol (la vitrine à 6 m de sphère) ; il propose un 6V (non vérifié dans le moteur). À aligner ?
   5. Le dôme « sans connecteur » (isolé, livré monté, à partir de 48 700 € HTVA) n'est pas dans la vitrine : à ajouter comme choix de produit ?
+  6. Scène 3D de la vitrine (NOMAD-2026-011, 25/12/2026) : ciel, jour / nuit, paysage, vues extérieur / intérieur / coupe, aménagement intérieur (séjour, chambre, bureau, bien-être) et extérieur (terrasse, transats, salon, brasero, jardinières), animations. Écrite pour Nomad'Om (pas de copie du concurrent). Mise en ligne : `docs/vitrine-site-web.md`.
+  7. Phase 2 des prix : fenêtres, entrées, couleurs, transport, montage ; comparer au concurrent (page privée d'étude des prix).
 - Fait (NOMAD-2026-010) : parcours Taille → Ouvertures → Entrée → Finition → Devis ; clic sur un triangle = fenêtre PVC cristal (avertissement « à valider en atelier ») ; entrées porte d'aplomb, sas, ouverture zippée ; couleurs provisoires écru, sable, gris ; prix HTVA, fourchette ± 15 % ; grille `src/client/tarifs.js` (tout à null = « à chiffrer ») ; e-mail avec lien qui rouvre la configuration. Décisions de Nathan du 24/12/2026 : HTVA, fenêtres sans restriction de triangles.
 
 ## Fait

@@ -31,3 +31,10 @@ Analogie : l'atelier et la vitrine d'un magasin. On ne met pas l'établi et les 
 - Ajouter un module à la vitrine demande de modifier la liste blanche du test : ce changement se voit en revue et doit être justifié.
 - Une évolution du moteur se répercute automatiquement dans la vitrine (même source).
 - Hors périmètre : Nomad Vision (NV1), intégration WordPress, mise en ligne.
+
+## Amendement — NOMAD-2026-011 (25/12/2026), à valider par Nathan
+Le point 5 (« rendu 3D léger, sans Three.js ») est remplacé, à la demande de Nathan (scène 3D du niveau des simulateurs concurrents) :
+- la vitrine embarque **Three.js** (`vendor/three/threekit-r169.js`, bibliothèque publique sous licence MIT, déjà utilisée par l'atelier) et sa scène `src/client/scene3d.js` (ciel, jour / nuit, paysage, aménagement intérieur et extérieur, vues extérieur / intérieur / coupe) ;
+- le dessin 2D reste en **secours** (appareil sans WebGL, ou `?vue=2d`) ;
+- le fichier passe d'environ 50 ko à environ 1 Mo (≈ 280 ko compressé) ;
+- le coffre-fort admet Three.js **par son nom exact** (liste `LIBS`) ; tout autre fichier de `vendor/` reste refusé ; la liste blanche compte 6 modules Nomad'Om : dome-engine, status, tarifs, prix, scene3d, client-app.

@@ -14,12 +14,15 @@ const check = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c)
 // ---------- 1. Manifeste : liste blanche ----------
 // Ajouter un module ici doit être justifié en revue (ADR-0004).
 const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 'src/core/status.js', 'tarifs-src': 'src/client/tarifs.js',
-  'prix-src': 'src/client/prix.js', 'client-app-src': 'src/client/client-app.js' };
+  'prix-src': 'src/client/prix.js', 'scene3d-src': 'src/client/scene3d.js', 'client-app-src': 'src/client/client-app.js' };
+// bibliothèques publiques admises (NOMAD-2026-011) : Three.js seul, licence MIT, aucun code Nomad'Om
+const LIBS = { 'threekit-src': 'vendor/three/threekit-r169.js' };
 const FORBIDDEN = [/^src\/app\//, /^src\/textile\//, /^src\/fabrication\//, /^src\/products\//, /^src\/ui\//, /^src\/rendering\//, /^src\/geometry\//, /^vendor\//];
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8'));
 check(man.template === 'src/client/index.html', 'gabarit de la vitrine : ' + man.template);
 check(man.output === 'dist/nomadom-vitrine.html', 'sortie de la vitrine : ' + man.output);
 Object.entries(man.modules).forEach(([id, file]) => {
+  if (LIBS[id]) { check(LIBS[id] === file, 'bibliothèque ' + id + ' (' + file + ') admise'); return; }
   const bad = FORBIDDEN.find(r => r.test(file));
   check(!bad, 'module ' + id + ' (' + file + ') hors des dossiers interdits');
   check(ALLOWED[id] === file, 'module ' + id + ' (' + file + ') dans la liste blanche');
@@ -28,11 +31,12 @@ Object.entries(man.modules).forEach(([id, file]) => {
 // ---------- 2. Fichier produit : aucun code atelier ----------
 const html = fs.readFileSync(HTML, 'utf8');
 const ids = [...html.matchAll(/<script(?: id="([^"]+)")?>/g)].map(m => m[1] || '(sans id)');
-check(ids.every(id => ALLOWED[id]), 'scripts du fichier : ' + ids.join(', '));
+check(ids.every(id => ALLOWED[id] || LIBS[id]), 'scripts du fichier : ' + ids.join(', '));
+check(Object.keys(LIBS).every(id => /SPDX-License-Identifier: MIT/.test(fs.readFileSync(path.join(root, LIBS[id]), 'utf8'))), 'Three.js : licence MIT dans le fichier');
 // tout module de l'atelier hors liste blanche : un extrait de son code ne doit pas apparaître
 const atelier = JSON.parse(fs.readFileSync(path.join(root, 'build/manifest.json'), 'utf8'));
-const allowedFiles = new Set(Object.values(ALLOWED));
-const allowedText = [...allowedFiles].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + fs.readFileSync(path.join(root, man.template), 'utf8');
+const allowedFiles = new Set(Object.values(ALLOWED).concat(Object.values(LIBS)));
+const allowedText = Object.values(ALLOWED).map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + fs.readFileSync(path.join(root, man.template), 'utf8');
 const leaks = [];
 Object.values(atelier.modules).concat(atelier.template).filter(f => !allowedFiles.has(f)).forEach(f => {
   const src = fs.readFileSync(path.join(root, f), 'utf8'), lines = src.split('\n').map(l => l.trim()).filter(l => l.length > 40 && !allowedText.includes(l));
@@ -45,8 +49,8 @@ check(!leaks.length, 'aucun extrait de code atelier dans la vitrine' + (leaks.le
 // dans la page ET dans les textes affichés par client-app.js
 const FAB_WORDS = /patron|gabarit|découpe|laize|couture|plan de coupe|montant|débit/i;
 check(!FAB_WORDS.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
-check(!FAB_WORDS.test(fs.readFileSync(path.join(root, 'src/client/client-app.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
-  'aucun terme de fabrication dans les textes de client-app.js');
+['src/client/client-app.js', 'src/client/scene3d.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
+  'aucun terme de fabrication dans les textes de ' + path.basename(f)));
 
 // ---------- 3. Géométrie : 3V Kruschke Ø 5,00 m identique à la référence ----------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vitrine-'));
