@@ -77,6 +77,20 @@ const mail = decodeURIComponent(C.buildQuoteUrl(cases[1][0], { estimate: est, en
   .forEach(p => check(mail.includes(p), 'e-mail : contient « ' + p + ' »'));
 check(mail.includes('12\u202f450 €'), 'e-mail : total estimatif 12 450 €');
 
+// ---------- NOMAD-2026-013 : montage, usage, fenêtres du bouton « + » ----------
+check(T.montage.map(m => m.id).join(',') === 'kit,pose,cle' && T.montage[0].prix === 0 && T.montage.slice(1).every(m => m.prix === null), 'montage : kit compris, pose et clé en main à chiffrer');
+const cb = C.configFor('3V', 6, { color: 'ebene', build: 'pose', purpose: 'hebergement', usage: 'suite' }), eb = P.estimate(cb, T, { floorDiameter: C.publicSizes(C.buildDome(cb)).floorDiameter });
+check(eb.lines.some(l => l.id === 'montage' && l.amount === null) && eb.missing === 1, 'devis : ligne « Montage » à chiffrer, hors du total');
+const ek = P.estimate(C.configFor('3V', 6, { color: 'ebene', build: 'kit' }), T, { floorDiameter: C.publicSizes(C.buildDome(cb)).floorDiameter });
+check(ek.missing === 0 && ek.lines.find(l => l.id === 'montage').amount === 0, 'devis : kit monté soi-même, 0 € en plus');
+const enc = C.encodeConfig(cb), dec = C.decodeConfig('?' + enc, { faceCount: () => C.buildDome(cb).faces.length, entries: ['aplomb'], colors: ['ebene'], builds: ['kit', 'pose', 'cle'] });
+check(/p=hebergement/.test(enc) && /b=pose/.test(enc) && dec.purpose === 'hebergement' && dec.build === 'pose' && dec.usage === 'suite', 'lien de reprise : usage et montage retrouvés');
+check(C.decodeConfig('?f=3V&d=6&b=inconnu', { faceCount: () => 999, builds: ['kit'] }).build === null, 'lien de reprise : montage inconnu ignoré');
+check(C.PURPOSES.length === 6 && C.PURPOSES.filter(u => u.frequency).every(u => { const m = C.model(u.frequency); return u.diameter >= m.minD && u.diameter <= m.maxD; }), 'usages : tailles proposées dans le catalogue');
+for (const m of C.CATALOGUE) { const d = C.buildDome(C.configFor(m.id, m.defaultD)), o = C.windowOrder(d), ys = d.points.map(p => p.y), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  check(o.length >= 6 && new Set(o).size === o.length && o.every(i => { const y = d.faces[i].pointIds.reduce((s, id) => s + d.pointById.get(id).y / 3, 0); return (y - y0) / (y1 - y0) >= 0.12; }),
+    m.id + ' : fenêtres du bouton « + » (' + o.length + ' places, aucune au ras du sol)'); }
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(nFail ? '\n' + nFail + ' contrôle(s) en échec' : '\nPrix de la vitrine OK');
 process.exit(nFail ? 1 : 0);

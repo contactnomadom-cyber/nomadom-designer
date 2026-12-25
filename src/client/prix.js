@@ -41,6 +41,8 @@
     if (e) lines.push({ id: 'entree', label: 'Entrée : ' + e.label, qty: 1, amount: e.prix === null || e.prix === undefined ? null : round(e.prix) });
     const c = T.couleurs.find(x => x.id === cfg.color);
     if (c) lines.push({ id: 'couleur', label: 'Couleur de toile : ' + c.label, qty: 1, amount: c.supplement === null || c.supplement === undefined ? null : round(c.supplement) });
+    const b = cfg.build && (T.montage || []).find(x => x.id === cfg.build);
+    if (b) lines.push({ id: 'montage', label: 'Montage : ' + b.label, qty: 1, amount: b.prix === null || b.prix === undefined ? null : round(b.prix) });
     const known = lines.filter(l => l.amount !== null);
     const step = T.arrondi || 0, sum = known.reduce((s, l) => s + l.amount, 0);
     const total = round(step ? Math.round(sum / step) * step : sum), fromOnly = T.presentation === 'a-partir-de';

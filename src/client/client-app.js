@@ -14,9 +14,20 @@
   const QUOTE_EMAIL = 'contact.nomadom@gmail.com';
   const PRODUCT = 'dome-geodesique';
   const PRODUCT_LABEL = 'Dôme géodésique Nomad\'Om';
-  const STEPS = ['Taille', 'Ouvertures', 'Entrée', 'Finition', 'Aménagement', 'Devis'];
+  const STEPS = ['Usage', 'Taille', 'Ouvertures', 'Entrée', 'Finition', 'Montage', 'Devis'];
+  const S = { usage: 0, taille: 1, ouvertures: 2, entree: 3, finition: 4, montage: 5, devis: 6 };
+  // usage du dôme (NOMAD-2026-013) : propose une taille et un aménagement, que le visiteur peut changer ensuite
+  const PURPOSES = [
+    { id: 'hebergement', label: 'Hébergement', detail: 'Glamping, chambre d\'hôtes', usage: 'suite', frequency: '3V', diameter: 6.0 },
+    { id: 'habitat', label: 'Habitation', detail: 'Pour y vivre toute l\'année', usage: 'sejour', frequency: '4V', diameter: 7.0 },
+    { id: 'bureau', label: 'Bureau ou atelier', detail: 'Pour travailler, créer', usage: 'bureau', frequency: '3V', diameter: 4.5 },
+    { id: 'bienetre', label: 'Bien-être', detail: 'Yoga, massages, méditation', usage: 'yoga', frequency: '3V', diameter: 5.5 },
+    { id: 'salle', label: 'Salle', detail: 'Ateliers, réunions, fêtes', usage: 'vide', frequency: '4V', diameter: 8.0 },
+    { id: 'nsp', label: 'Je ne sais pas encore', detail: 'Je veux tout regarder', usage: 'sejour', frequency: null, diameter: null }
+  ];
   // aménagement : pour se projeter, non compris dans le prix (NOMAD-2026-011)
   const USAGES = [
+    { id: 'suite', label: 'Suite', detail: 'Lit, salle d\'eau, kitchenette' },
     { id: 'sejour', label: 'Séjour', detail: 'Canapé, table, poêle à bois' },
     { id: 'chambre', label: 'Chambre', detail: 'Lit double, chevets' },
     { id: 'bureau', label: 'Bureau', detail: 'Table de travail, bibliothèque' },
@@ -27,6 +38,20 @@
     { id: 'terrasse', label: 'Terrasse en bois' }, { id: 'transats', label: 'Transats' }, { id: 'salon', label: 'Salon de jardin' },
     { id: 'brasero', label: 'Brasero' }, { id: 'jardinieres', label: 'Jardinières' }
   ];
+  // petits dessins (SVG) des entrées et des usages
+  const svg = b => '<svg viewBox="0 0 64 44" aria-hidden="true">' + b + '</svg>';
+  const DOME = '<path d="M6 40 A26 26 0 0 1 58 40" fill="#f1e6d3" stroke="#2b2219" stroke-width="1.6"/>';
+  const ENTRY_ICONS = {
+    aplomb: svg(DOME + '<rect x="24" y="17" width="16" height="23" fill="#e9dcc6" stroke="#2b2219" stroke-width="1.6"/><rect x="28" y="21" width="8" height="19" fill="#c08a55"/>'),
+    sas: svg(DOME + '<path d="M22 40 V24 A10 10 0 0 1 42 24 V40" fill="#e9dcc6" stroke="#2b2219" stroke-width="1.6"/><rect x="28" y="25" width="8" height="15" fill="#c08a55"/>'),
+    zip: svg(DOME + '<path d="M20 40 L32 17 L44 40 Z" fill="#d9c7a6" stroke="#2b2219" stroke-width="1.6"/><path d="M32 18 V40" stroke="#2b2219" stroke-width="1.2" stroke-dasharray="2 1.5"/>')
+  };
+  const ico = d => '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const PURPOSE_ICONS = {
+    hebergement: ico('<path d="M3 18h18M5 18V9l7-5 7 5v9M9 18v-5h6v5"/>'), habitat: ico('<path d="M4 11l8-6 8 6v8H4zM10 19v-5h4v5"/>'),
+    bureau: ico('<rect x="3" y="5" width="18" height="11" rx="1"/><path d="M8 20h8M12 16v4"/>'), bienetre: ico('<circle cx="12" cy="5" r="2"/><path d="M12 8v6M6 11l6 3 6-3M8 20l4-6 4 6"/>'),
+    salle: ico('<circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M3 19c1-3 3-5 5-5s4 2 5 5M11 19c1-3 3-5 5-5s4 2 5 5"/>'), nsp: ico('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>')
+  };
   const PVC_WARNING = 'Fenêtres en PVC cristal : option à valider en atelier. La pose d\'une fenêtre dans la toile n\'est pas encore mise au point en atelier ; le prix est indicatif.';
 
   // catalogue réglé par Nathan le 10/11/2026 : 3V de 3 à 6 m, 4V de 6 à 8 m, pas de 2V.
@@ -53,13 +78,31 @@
     return Math.round(r * 100) / 100;
   }
 
-  // configuration complète d'un dôme de la vitrine ; extra = { windows, entry, color, usage, outdoor }
+  // configuration complète d'un dôme de la vitrine ; extra = { windows, entry, color, usage, outdoor, purpose, build }
+  // ordre de pose des fenêtres du bouton « + » : à mi-hauteur, regroupées d'un côté de l'entrée, jamais autour de la porte
+  function windowOrder(dome) {
+    const ys = dome.points.map(p => p.y), y0 = Math.min(...ys), y1 = Math.max(...ys), P = dome.pointById;
+    const sel = dome.lines.filter(l => l.selvage), selSet = new Set(sel.map(l => l.pointIds.slice().sort().join('-')));
+    let entry = -1, best = -9;
+    dome.faces.forEach((f, i) => { for (let k = 0; k < 3; k++) { const a = f.pointIds[k], b = f.pointIds[(k + 1) % 3];
+      if (selSet.has([a, b].sort().join('-'))) { const z = (P.get(a).z + P.get(b).z) / 2, r = Math.hypot((P.get(a).x + P.get(b).x) / 2, z); if (z / r > best) { best = z / r; entry = i; } } } });
+    const near = new Set(dome.faces[entry].pointIds);
+    const list = [];
+    dome.faces.forEach((f, i) => { if (f.pointIds.some(id => near.has(id))) return;
+      const c = f.pointIds.map(id => P.get(id)).reduce((s, p) => [s[0] + p.x / 3, s[1] + p.y / 3, s[2] + p.z / 3], [0, 0, 0]);
+      const h = (c[1] - y0) / (y1 - y0); if (h < 0.12 || h > 0.62) return;
+      const az = Math.atan2(c[0], c[2]), d = Math.abs(Math.atan2(Math.sin(az - 0.8), Math.cos(az - 0.8)));
+      list.push([d + h * 0.6, i]); });
+    return list.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+
   function configFor(id, D, extra) {
     const m = model(id), x = extra || {};
     return { product: PRODUCT, frequency: m.id, method: m.params.subdivMethod, partial: m.params.partial,
       symmetry: m.params.symmetry, diameter: clampDiameter(id, D),
       windows: (x.windows || []).slice().sort((a, b) => a - b), entry: x.entry || null, color: x.color || null,
-      usage: USAGES.some(u => u.id === x.usage) ? x.usage : null, outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)) };
+      usage: USAGES.some(u => u.id === x.usage) ? x.usage : null, outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
+      purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null };
   }
 
   function buildDome(cfg) {
@@ -87,6 +130,8 @@
     if (cfg.color) p.push('c=' + encodeURIComponent(cfg.color));
     if (cfg.usage) p.push('u=' + cfg.usage);
     if (cfg.outdoor && cfg.outdoor.length) p.push('x=' + cfg.outdoor.join('.'));
+    if (cfg.purpose) p.push('p=' + cfg.purpose);
+    if (cfg.build) p.push('b=' + encodeURIComponent(cfg.build));
     return p.join('&');
   }
 
@@ -104,22 +149,24 @@
       .filter(i => isFinite(i) && i >= 0 && i < nFaces);
     const entry = o.entries && o.entries.includes(q.e) ? q.e : null;
     const color = o.colors && o.colors.includes(q.c) ? q.c : null;
-    return configFor(q.f, q.d, { windows, entry, color, usage: q.u, outdoor: (q.x || '').split('.') });
+    const build = o.builds && o.builds.includes(q.b) ? q.b : null;
+    return configFor(q.f, q.d, { windows, entry, color, usage: q.u, outdoor: (q.x || '').split('.'), purpose: q.p, build });
   }
 
   // ---------------- lien « Demander un devis » ----------------
-  // opts = { estimate, entryLabel, colorLabel, resumeUrl } (facultatif)
+  // opts = { estimate, entryLabel, colorLabel, buildLabel, resumeUrl } (facultatif)
   function buildQuoteUrl(cfg, opts) {
     const o = opts || {};
     const params = 'produit=' + cfg.product + '&frequence=' + cfg.frequency + '&methode=' + cfg.method +
       '&coupe=' + cfg.partial + '&diametre=' + cfg.diameter.toFixed(2) + '&fenetres=' + (cfg.windows || []).length +
-      (cfg.entry ? '&entree=' + cfg.entry : '') + (cfg.color ? '&couleur=' + cfg.color : '');
+      (cfg.entry ? '&entree=' + cfg.entry : '') + (cfg.color ? '&couleur=' + cfg.color : '') + (cfg.build ? '&montage=' + cfg.build : '');
     const subject = 'Demande de devis — ' + PRODUCT_LABEL + ' ' + cfg.frequency + ' Ø ' + fmt(cfg.diameter) + ' m';
     let body = 'Bonjour,\n\nJe souhaite recevoir un devis pour ce dôme :\n' +
       '- Produit : ' + PRODUCT_LABEL + '\n- Fréquence : ' + cfg.frequency + '\n- Méthode : ' + cfg.method + ' ' + cfg.partial +
       '\n- Diamètre : ' + fmt(cfg.diameter) + ' m' +
       '\n- Fenêtres PVC cristal : ' + (cfg.windows || []).length +
       (o.entryLabel ? '\n- Entrée : ' + o.entryLabel : '') + (o.colorLabel ? '\n- Couleur de toile : ' + o.colorLabel : '') +
+      (cfg.purpose ? '\n- Usage : ' + PURPOSES.find(u => u.id === cfg.purpose).label : '') + (o.buildLabel ? '\n- Montage : ' + o.buildLabel : '') +
       (cfg.usage ? '\n- Aménagement intérieur envisagé : ' + USAGES.find(u => u.id === cfg.usage).label : '') +
       (cfg.outdoor && cfg.outdoor.length ? '\n- Extérieur envisagé : ' + cfg.outdoor.map(id => OUTDOOR.find(o => o.id === id).label.toLowerCase()).join(', ') : '');
     if (o.estimate) {
@@ -243,7 +290,7 @@
     const want2d = /(?:^|[?&])vue=2d(?:&|$)/.test(String(global.location && global.location.search || ''));
     let view = null;
     if (!want2d && global.ClientScene && global.ClientScene.available()) { try { view = global.ClientScene.create($('view'), { labels: $('labels'),
-      inset: () => (global.innerWidth > 820 ? $('panel').getBoundingClientRect().width + 16 : 0) }); } catch (e) { view = null; } }
+      inset: () => (global.innerWidth <= 820 ? 0 : doc.body.classList.contains('intro') ? -$('intro').getBoundingClientRect().width * 0.8 : $('panel').getBoundingClientRect().width + 16) }); } catch (e) { view = null; } }
     if (!view) {   // secours 2D ; une toile déjà prise par WebGL est remplacée par une neuve
       const old = $('view'), fresh = old.cloneNode(false); old.parentNode.replaceChild(fresh, old);
       view = makeView(fresh); doc.body.classList.add('flat'); }
@@ -252,8 +299,19 @@
     const pageUrl = () => String(global.location && global.location.href || '').split('#')[0].split('?')[0];
 
     freq.innerHTML = CATALOGUE.map(c => '<option value="' + c.id + '">' + c.label + '</option>').join('');
-    $('entryList').innerHTML = T.entrees.map((e, i) => '<label class="opt"><input type="radio" name="entry" value="' + esc(e.id) + '"' + (i ? '' : ' checked') +
-      '><span><b>' + esc(e.label) + '</b><small>' + esc(e.detail || '') + '</small></span><em data-price="entry-' + esc(e.id) + '"></em></label>').join('');
+    $('entryList').innerHTML = T.entrees.map((e, i) => '<label class="pic"><input type="radio" name="entry" value="' + esc(e.id) + '"' + (i ? '' : ' checked') +
+      '>' + (ENTRY_ICONS[e.id] || '') + '<b>' + esc(e.label) + '</b><small>' + esc(e.detail || '') + '</small><em data-price="entry-' + esc(e.id) + '"></em></label>').join('');
+    $('purposeList').innerHTML = PURPOSES.map(u => '<label class="opt tile"><input type="radio" name="purpose" value="' + u.id + '">' + (PURPOSE_ICONS[u.id] || '') +
+      '<span><b>' + esc(u.label) + '</b><small>' + esc(u.detail) + '</small></span></label>').join('');
+    $('buildList').innerHTML = (T.montage || []).map((m, i) => '<label class="opt"><input type="radio" name="build" value="' + esc(m.id) + '"' + (i ? '' : ' checked') +
+      '><span><b>' + esc(m.label) + '</b><small>' + esc(m.detail || '') + '</small></span><em data-price="build-' + esc(m.id) + '"></em></label>').join('');
+    const sizeChips = [];
+    CATALOGUE.forEach(m => { for (let d = Math.ceil(m.minD); d <= m.maxD; d++) if (!sizeChips.some(c => c.d === d)) sizeChips.push({ f: m.id, d }); });
+    $('sizeChips').innerHTML = sizeChips.map(c => '<button type="button" data-f="' + c.f + '" data-d="' + c.d + '">' + c.d + '<small>m</small></button>').join('');
+    $('lineup').innerHTML = sizeChips.map(c => '<button type="button" data-f="' + c.f + '" data-d="' + c.d + '" aria-label="Dôme de ' + c.d + ' m">' +
+      '<svg viewBox="0 0 60 34" style="width:' + (26 + c.d * 7) + 'px"><path d="M4 32 A26 26 0 0 1 56 32 Z" fill="#efe3cf" stroke="#2b2219" stroke-width="1.4"/>' +
+      '<path d="M17 32 L24 15 L36 15 L43 32 M24 15 L30 5 L36 15 M10 26 L17 32 M50 26 L43 32" fill="none" stroke="#2b2219" stroke-width=".8"/><rect x="25" y="22" width="5" height="10" fill="#b08355"/></svg>' +
+      '<small>' + c.d + ' m</small></button>').join('');
     $('colorList').innerHTML = T.couleurs.map((c, i) => '<label class="swatch" title="' + esc(c.label) + '"><input type="radio" name="color" value="' + esc(c.id) + '"' + (i ? '' : ' checked') +
       '><i style="background:' + esc(c.hex) + '"></i><span>' + esc(c.label) + '</span></label>').join('');
     $('winWarn').textContent = PVC_WARNING; $('quoteWarn').textContent = PVC_WARNING;
@@ -263,11 +321,11 @@
     $('steps').innerHTML = STEPS.map((s, i) => '<li><button type="button" data-go="' + i + '" title="' + s + '"><b>' + (i + 1) + '</b><span>' + s + '</span></button></li>').join('');
 
     const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
-      usage: USAGES[0].id, outdoor: new Set(['terrasse', 'transats']) };
-    const fromUrl = decodeConfig(global.location && global.location.search, { faceCount, entries: T.entrees.map(e => e.id), colors: T.couleurs.map(c => c.id) });
+      usage: 'sejour', outdoor: new Set(['terrasse', 'transats']), purpose: null, build: T.montage && T.montage[0] ? T.montage[0].id : null };
+    const fromUrl = decodeConfig(global.location && global.location.search, { faceCount, entries: T.entrees.map(e => e.id), colors: T.couleurs.map(c => c.id), builds: (T.montage || []).map(m => m.id) });
     if (fromUrl) { st.freq = fromUrl.frequency; st.D = fromUrl.diameter; st.windows = new Set(fromUrl.windows);
       if (fromUrl.entry) st.entry = fromUrl.entry; if (fromUrl.color) st.color = fromUrl.color;
-      if (fromUrl.usage) st.usage = fromUrl.usage; st.outdoor = new Set(fromUrl.outdoor); }
+      if (fromUrl.usage) st.usage = fromUrl.usage; st.outdoor = new Set(fromUrl.outdoor); st.purpose = fromUrl.purpose; if (fromUrl.build) st.build = fromUrl.build; }
     let current = null, dome = null;
 
     function setRange(id) {
@@ -276,10 +334,10 @@
       $('diamHint').textContent = 'de ' + fmt(m.minD) + ' à ' + fmt(m.maxD) + ' m';
     }
 
-    const price = v => v === null ? '<span class="tbd">à chiffrer</span>' : PX.euros(v);
+    const price = v => v === null ? '<span class="tbd">à chiffrer</span>' : v === 0 ? 'compris' : PX.euros(v);
 
     function render() {
-      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor] });
+      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor], purpose: st.purpose, build: st.build });
       st.D = cfg.diameter; dRange.value = cfg.diameter; dNum.value = cfg.diameter.toFixed(2); freq.value = cfg.frequency;
       if (!dome || dome.params.detail !== model(cfg.frequency).params.detail || dome.params.radius !== cfg.diameter / 2) dome = buildDome(cfg);
       const sizes = publicSizes(dome), stt = Status.geometry(dome, cfg.method), est = PX.estimate(cfg, T, { floorDiameter: sizes.floorDiameter });
@@ -296,6 +354,11 @@
       doc.querySelectorAll('input[name=entry]').forEach(el => { el.checked = el.value === st.entry; });
       doc.querySelectorAll('input[name=color]').forEach(el => { el.checked = el.value === st.color; });
       doc.querySelectorAll('input[name=usage]').forEach(el => { el.checked = el.value === st.usage; });
+      doc.querySelectorAll('input[name=purpose]').forEach(el => { el.checked = el.value === st.purpose; });
+      doc.querySelectorAll('input[name=build]').forEach(el => { el.checked = el.value === st.build; });
+      (T.montage || []).forEach(m => { const el = doc.querySelector('[data-price="build-' + m.id + '"]'); if (el) el.innerHTML = m.prix === 0 ? 'compris' : price(m.prix === undefined ? null : m.prix); });
+      doc.querySelectorAll('#sizeChips button').forEach(b => b.classList.toggle('on', b.dataset.f === cfg.frequency && +b.dataset.d === cfg.diameter));
+      $('winMinus').disabled = !cfg.windows.length;
       doc.querySelectorAll('input[name=outdoor]').forEach(el => { el.checked = st.outdoor.has(el.value); });
       // devis
       $('quoteTable').innerHTML = est.lines.map(l => '<tr><td>' + esc(l.label) + (l.qty > 1 ? ' × ' + l.qty : '') + '</td><td>' + price(l.amount) + '</td></tr>').join('');
@@ -304,17 +367,17 @@
       $('footTotal').innerHTML = $('total').innerHTML;
       $('range').textContent = est.total > 0 && !from ? 'Fourchette : de ' + PX.euros(est.low) + ' à ' + PX.euros(est.high) + ' (± ' + Math.round(est.marge * 100) + ' %)' : '';
       $('missing').textContent = est.missing ? est.missing + ' poste(s) à chiffrer : le total ne les comprend pas.' : '';
-      $('taxNote').textContent = 'Prix estimatif ' + (est.affichage === 'HTVA' ? 'hors TVA' : 'TVA comprise') + ', hors transport et montage. Le devis définitif vous est envoyé par e-mail.';
+      $('taxNote').textContent = 'Prix estimatif ' + (est.affichage === 'HTVA' ? 'hors TVA' : 'TVA comprise') + ', hors transport. Le devis définitif vous est envoyé par e-mail.';
       $('quoteWarn').hidden = !cfg.windows.length;
       const resume = pageUrl() + '?' + encodeConfig(cfg);
       $('resume').href = resume;
-      const e = T.entrees.find(x => x.id === cfg.entry), c = T.couleurs.find(x => x.id === cfg.color);
-      $('quote').href = buildQuoteUrl(cfg, { estimate: est, entryLabel: e && e.label, colorLabel: c && c.label, resumeUrl: resume });
+      const e = T.entrees.find(x => x.id === cfg.entry), c = T.couleurs.find(x => x.id === cfg.color), bm = (T.montage || []).find(x => x.id === cfg.build);
+      $('quote').href = buildQuoteUrl(cfg, { estimate: est, entryLabel: e && e.label, colorLabel: c && c.label, buildLabel: bm && bm.label, resumeUrl: resume });
       // étapes
       doc.querySelectorAll('.step').forEach(el => { el.hidden = +el.dataset.step !== st.step; });
       doc.querySelectorAll('#steps button').forEach(b => { b.classList.toggle('on', +b.dataset.go === st.step); b.classList.toggle('done', +b.dataset.go < st.step); });
       $('prev').disabled = st.step === 0; $('next').hidden = st.step === STEPS.length - 1;
-      $('view').classList.toggle('picking', st.step === 1);
+      $('view').classList.toggle('picking', st.step === S.ouvertures);
       const hex = (c && c.hex) || '#ece4d0';
       if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor });
       else { view.windows = st.windows; view.color = hex; view.set(dome, sizes); }
@@ -327,8 +390,8 @@
     $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mode) setMode(b.dataset.mode); else if (b.id === 'night') setNight(!view.night); });
     // Taille : cotes et ossature ; Ouvertures : vue extérieure pour toucher les triangles
-    const stepView = () => { if (view.kind !== '3d') return; view.setGuides(st.step === 0);
-      if ((st.step === 0 || st.step === 1) && view.mode !== 'ext') setMode('ext'); };
+    const stepView = () => { if (view.kind !== '3d') return; view.setGuides(st.step === S.taille);
+      if (st.step === S.ouvertures && view.mode !== 'ext') setMode('ext'); };
     const go = i => { st.step = Math.max(0, Math.min(STEPS.length - 1, i)); render(); stepView(); };
     if (view.kind === '3d') {
       $('zoomIn').addEventListener('click', () => view.zoomBy(1 / 1.2)); $('zoomOut').addEventListener('click', () => view.zoomBy(1.2));
@@ -341,18 +404,31 @@
     $('entryList').addEventListener('change', e => { st.entry = e.target.value; render(); });
     $('colorList').addEventListener('change', e => { st.color = e.target.value; render(); });
     $('usageList').addEventListener('change', e => { st.usage = e.target.value; render(); if (st.usage !== 'vide') setMode('int'); });
+    $('purposeList').addEventListener('change', e => { const u = PURPOSES.find(x => x.id === e.target.value); st.purpose = u.id; st.usage = u.usage;
+      if (u.frequency) { if (u.frequency !== st.freq) { st.freq = u.frequency; st.windows = new Set(); setRange(st.freq); } st.D = u.diameter; }
+      render(); setMode(u.usage === 'vide' ? 'ext' : 'int'); });
+    $('buildList').addEventListener('change', e => { st.build = e.target.value; render(); });
+    const pickSize = b => { if (!b) return; if (b.dataset.f !== st.freq) { st.freq = b.dataset.f; st.windows = new Set(); setRange(st.freq); } st.D = +b.dataset.d; render(); };
+    $('sizeChips').addEventListener('click', e => pickSize(e.target.closest('button')));
+    $('winPlus').addEventListener('click', () => { const next = windowOrder(dome).find(i => !st.windows.has(i)); if (next !== undefined) { st.windows.add(next); render(); } });
+    $('winMinus').addEventListener('click', () => { const l = [...st.windows]; if (l.length) { st.windows.delete(l[l.length - 1]); render(); } });
+    // accueil : titre, gamme des tailles, bouton pour commencer (sauté si l'adresse porte une configuration)
+    const start = b => { doc.body.classList.remove('intro'); if (b && b.dataset && b.dataset.d) { pickSize(b); go(S.taille); } if (view.kind === '3d') view.setInset(); };
+    $('start').addEventListener('click', () => start());
+    $('lineup').addEventListener('click', e => start(e.target.closest('button')));
+    if (!fromUrl) { doc.body.classList.add('intro'); if (view.kind === '3d') view.setInset(); }
     $('outdoorList').addEventListener('change', e => { e.target.checked ? st.outdoor.add(e.target.value) : st.outdoor.delete(e.target.value); render(); setMode('ext'); });
     $('winClear').addEventListener('click', () => { st.windows = new Set(); render(); });
     $('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.go); });
     $('prev').addEventListener('click', () => go(st.step - 1));
     $('next').addEventListener('click', () => go(st.step + 1));
-    view.onPick = i => { if (st.step !== 1) return; st.windows.has(i) ? st.windows.delete(i) : st.windows.add(i); render(); };
+    view.onPick = i => { if (st.step !== S.ouvertures) return; st.windows.has(i) ? st.windows.delete(i) : st.windows.add(i); render(); };
 
     setRange(st.freq); view.resize(); render(); stepView();
-    return { get config() { return current; }, go, view, setMode, setNight, toggleWindow: i => view.onPick(i) };
+    return { get config() { return current; }, go, view, setMode, setNight, start, toggleWindow: i => view.onPick(i) };
   }
 
-  const ClientApp = { QUOTE_EMAIL, PRODUCT, CATALOGUE, STEP, STEPS, USAGES, OUTDOOR, PVC_WARNING, model, clampDiameter, configFor, buildDome, publicSizes,
+  const ClientApp = { QUOTE_EMAIL, PRODUCT, CATALOGUE, STEP, STEPS, S, PURPOSES, USAGES, OUTDOOR, PVC_WARNING, windowOrder, model, clampDiameter, configFor, buildDome, publicSizes,
     encodeConfig, decodeConfig, buildQuoteUrl, init };
   if (typeof module !== 'undefined' && module.exports) module.exports = ClientApp;
   else {

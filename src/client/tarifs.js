@@ -37,6 +37,14 @@
       { id: 'zip',    label: 'Ouverture zippée', detail: 'porte souple en toile, fermeture éclair', prix: null }
     ],
 
+    // qui monte le dôme (NOMAD-2026-013) : libellés et prix À CONFIRMER par Nathan.
+    // 'kit' = prix du kit seul (0 € en plus) ; les deux autres sont à chiffrer.
+    montage: [
+      { id: 'kit',  label: 'Je le monte moi-même', detail: 'kit livré, à monter avec vos proches', prix: 0 },
+      { id: 'pose', label: 'Montage par Nomad\'Om', detail: 'nous montons le dôme chez vous', prix: null },
+      { id: 'cle',  label: 'Clé en main',          detail: 'plateau, montage et finitions sur devis', prix: null }
+    ],
+
     // couleurs de toile : les prix « à partir de » de nomadom.be s'entendent en ébène ou vert (nuancier Dickson),
     // donc supplément 0 pour ces deux-là ; écru, sable, gris (choix de Nathan du 24/12/2026) : supplément à chiffrer.
     // Teintes (hex) PROVISOIRES, à confirmer avec le nuancier Dickson.

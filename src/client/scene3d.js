@@ -37,7 +37,7 @@
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+    renderer.toneMapping = T.NeutralToneMapping || T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;   // neutre : garde la teinte de la toile
     renderer.localClippingEnabled = true;
 
     const scene = new T.Scene();
@@ -95,7 +95,7 @@
 
     // ---------------- lumières ----------------
     const hemi = new T.HemisphereLight(0xf2efe8, 0x6b7450, 0.85); scene.add(hemi);
-    const sun = new T.DirectionalLight(0xfff0d8, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    const sun = new T.DirectionalLight(0xfff0d8, 2.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
     const moon = new T.DirectionalLight(0x8fa6ff, 0); moon.position.set(-30, 40, -20); scene.add(moon);
     const lamp = new T.PointLight(0xffc98a, 2, 0, 1.6); scene.add(lamp);
@@ -144,7 +144,7 @@
         [[st, c1], [pl, c2]].forEach(([g, c]) => { const n = g.attributes.position.count, cc = []; for (let j = 0; j < n; j++) cc.push(c.r, c.g, c.b); g.setAttribute('color', new T.Float32BufferAttribute(cc, 3)); parts.push(g); }); }
       return mergeGeos(parts); })();
     const vegMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-    const grassI = new T.InstancedMesh(tuftGeo, MAT.grassBlade, 6000), lavI = new T.InstancedMesh(lavGeo, vegMat, 160), pampaI = new T.InstancedMesh(pampaGeo, vegMat, 14);
+    const grassI = new T.InstancedMesh(tuftGeo, MAT.grassBlade, 6000), lavI = new T.InstancedMesh(lavGeo, vegMat, 160), pampaI = new T.InstancedMesh(pampaGeo, vegMat, 0);
     const stoneI = new T.InstancedMesh(new T.CylinderGeometry(0.28, 0.3, 0.06, 9), MAT.stone, 8), rockI = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), MAT.rock, 9);
     grassI.frustumCulled = false; [lavI, pampaI, rockI].forEach(m => { m.castShadow = true; }); [stoneI, rockI].forEach(m => { m.receiveShadow = true; });
     land.add(grassI, lavI, pampaI, stoneI, rockI);
@@ -156,8 +156,8 @@
       const t1 = new T.Mesh(new T.CylinderGeometry(0.1, 0.16, 1.4, 7).translate(0, 0.7, 0), MAT.trunk); t1.rotation.z = (r() - 0.5) * 0.4;
       const t2 = new T.Mesh(new T.CylinderGeometry(0.06, 0.1, 1.1, 6).translate(0, 0.55, 0), MAT.trunk); t2.position.set(Math.sin(t1.rotation.z) * -1.2, 1.2, 0); t2.rotation.z = (r() - 0.5) * 1.1;
       [t1, t2].forEach(t => { t.castShadow = true; g.add(t); });
-      for (let i = 0; i < 6; i++) { const b = blob(0.55 + r() * 0.45, r() < 0.5 ? MAT.leaf : MAT.leaf2, seed * 10 + i);
-        b.position.set((r() - 0.5) * 1.8, 2.0 + r() * 0.9, (r() - 0.5) * 1.8); g.add(b); }
+      for (let i = 0; i < 11; i++) { const a = r() * 6.28, rr = 0.3 + r() * 0.8, b = blob(0.38 + r() * 0.34, r() < 0.5 ? MAT.leaf : MAT.leaf2, seed * 20 + i);
+        b.position.set(Math.cos(a) * rr + t2.position.x * 0.5, 1.9 + r() * 1.0 + (1 - rr) * 0.3, Math.sin(a) * rr); g.add(b); }
       g.scale.setScalar(s); return g; }
     const trees = new T.Group(); land.add(trees);
     const contact = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), MAT.shadow); contact.position.y = 0.006; contact.renderOrder = 1; scene.add(contact);
@@ -195,13 +195,15 @@
     scene.add(domeG, inG, outG, guideG); domeG.add(entryG);
     let cover = null, wins = null, frames = null, struts = null, hubs = null, plat = null, geo = null;
     const clipV = new T.Plane(new T.Vector3(0, 0, -1), 0), clipH = new T.Plane(new T.Vector3(0, -1, 0), PLAT + CUT);
-    const coverMat = new T.MeshPhysicalMaterial({ color: st.color, roughness: 0.92, sheen: 0.45, sheenRoughness: 0.8, sheenColor: new T.Color(st.color),
-      bumpMap: weave, bumpScale: 0.6, envMapIntensity: 0.6, roughnessMap: null, side: T.DoubleSide, emissive: 0xffb36b, emissiveIntensity: 0, transparent: false });
+    const coverMat = new T.MeshPhysicalMaterial({ color: st.color, roughness: 0.92, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new T.Color(st.color),
+      bumpMap: weave, bumpScale: 0.6, envMapIntensity: 0.35, roughnessMap: null, side: T.DoubleSide, emissive: 0xffb36b, emissiveIntensity: 0, transparent: false });
     const winMat = new T.MeshPhysicalMaterial({ color: 0xcfe4ee, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.3, side: T.DoubleSide,
       depthWrite: false, emissive: 0xffc58a, emissiveIntensity: 0, envMapIntensity: 1.4 });
     // matériaux du dôme et de l'entrée : ce sont eux que les coupes tranchent (jamais le plancher ni les meubles)
-    const DM = { wood: MAT.wood.clone(), woodDark: MAT.woodDark.clone(), hub: MAT.hub.clone(), metal: MAT.metal.clone(), frame: MAT.frame.clone() };
-    const CLIP_BASE = [coverMat, winMat, DM.wood, DM.woodDark, DM.hub, DM.metal, DM.frame];
+    const DM = { wood: MAT.wood.clone(), woodDark: MAT.woodDark.clone(), hub: MAT.hub.clone(), metal: MAT.metal.clone(), frame: MAT.frame.clone(),
+      wall: new T.MeshStandardMaterial({ color: 0xf3ede2, roughness: 0.9, side: T.DoubleSide }) };
+    const CLIP_BASE = [coverMat, winMat, DM.wood, DM.woodDark, DM.hub, DM.metal, DM.frame, DM.wall];
+    const glow = new T.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffc070, emissiveIntensity: 0, roughness: 0.4 });
     let clipped = CLIP_BASE.slice();
     const clipFor = m => m === 'coupe' ? [clipV] : m === 'int' ? [clipH] : [];
 
@@ -304,6 +306,19 @@
         (() => { const f = new T.Mesh(new T.CircleGeometry(0.1, 16), MAT.fire); f.position.set(0, 0.4, 0.241); return f; })()), x, z, 0, PLAT);
     }
 
+    // cloison droite à z0 (repère de l'aménagement) qui épouse la toile, avec une baie de porte [d0, d1]
+    function partition(z0, d0, d1) {
+      const g = geo, top = 2.1, m = 0.12, pts = [];
+      const hw = y => { const dy = PLAT + y - g.cy, v = g.R * g.R - dy * dy - z0 * z0; return v > 0 ? Math.sqrt(v) - m : 0; };
+      const w0 = Math.min(hw(0.01), Math.sqrt(Math.max(0, g.rb * g.rb - z0 * z0)) - m);
+      pts.push(new T.Vector2(-w0, 0)); pts.push(new T.Vector2(w0, 0));
+      for (let i = 1; i <= 12; i++) { const y = top * i / 12; pts.push(new T.Vector2(Math.min(w0, hw(y)), y)); }
+      for (let i = 12; i >= 1; i--) { const y = top * i / 12; pts.push(new T.Vector2(-Math.min(w0, hw(y)), y)); }
+      const sh = new T.Shape(pts), hole = new T.Path(); hole.moveTo(d0, 0.02); hole.lineTo(d1, 0.02); hole.lineTo(d1, 2.0); hole.lineTo(d0, 2.0); hole.lineTo(d0, 0.02); sh.holes.push(hole);
+      const ge = new T.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }); ge.translate(0, 0, -0.04);
+      const w = new T.Mesh(ge, DM.wall); w.castShadow = w.receiveShadow = true; w.position.set(0, PLAT, z0); return w;
+    }
+
     // aménagements intérieurs : chaque objet porte son nom (étiquettes de la vue « par dedans »)
     function buildInterior() {
       while (inG.children.length) inG.remove(inG.children[0]);
@@ -311,14 +326,23 @@
       const ang = Math.atan2(geo.dir.x, geo.dir.z);
       const R = new T.Group(); R.rotation.y = ang; inG.add(R);             // repère : +z = vers l'entrée
       const put = (g, x, z, ry, label) => { const o = at(g, x * f, z * f, ry, PLAT); if (label) o.userData.label = label; L.push(o); };
-      if (st.usage === 'sejour') { put(rug(1.25 * f, 0.95 * f, MAT.linen), 0, -0.35); put(sofa(), 0, -1.45, 0, 'Coin salon'); put(table(0.95, 0.55, 0.42), 0, -0.4, 0);
+      const usage = st.usage === 'suite' && rb < 2.2 ? 'chambre' : st.usage;      // la suite demande au moins 4,4 m au sol
+      if (usage === 'suite') { const zb = -0.85;
+        const wall = partition(zb, 0.25, 0.95); R.add(wall);
+        put(grp(rbox(0.85, 0.06, 0.85, 0.02, MAT.white), box(0.02, 1.9, 0.85, MAT.frame, 0.42, 0.06, 0)), -0.95, -1.55, 0, 'Salle d\'eau');
+        put(grp(rbox(0.38, 0.4, 0.55, 0.12, MAT.white), rbox(0.36, 0.42, 0.16, 0.04, MAT.white, 0, 0.36, -0.22)), 0.15, -1.75, 0);
+        put(grp(rbox(0.6, 0.82, 0.42, 0.02, MAT.wood), cyl(0.17, 0.12, 0.08, MAT.white, 0, 0.82, 0, 18)), 1.05, -1.5, -0.35);
+        put(grp(rbox(0.6, 0.88, 1.6, 0.02, MAT.wood), rbox(0.62, 0.04, 1.62, 0.01, MAT.cream, 0, 0.88), cyl(0.15, 0.15, 0.02, MAT.metal, 0, 0.92, 0.35, 18), box(0.4, 0.02, 0.4, MAT.stove, 0, 0.92, -0.35)),
+          -1.65, 0.3, Math.PI / 2, 'Kitchenette');
+        put(bed(), 0.55, 0.45, 0, 'Lit double 160'); put(rug(0.9, 0.7, MAT.linen), -0.6, 1.2); put(plant(0.6), -1.3, 1.5); }
+      else if (usage === 'sejour') { put(rug(1.25 * f, 0.95 * f, MAT.linen), 0, -0.35); put(sofa(), 0, -1.45, 0, 'Coin salon'); put(table(0.95, 0.55, 0.42), 0, -0.4, 0);
         put(table(1.2, 0.8), 1.15, 0.75, 0.4, 'Table à manger'); put(chair(), 1.33, 0.2, 0.4 + Math.PI); put(chair(), 0.95, 1.3, 0.4); const sv = stove(-1.45 * f, 0.55 * f); sv.userData.label = 'Poêle à bois'; L.push(sv); put(plant(0.7), 1.65, -0.95); put(pouf(MAT.terra), -0.95, -0.25); }
-      else if (st.usage === 'chambre') { put(rug(1.3 * f, 1.0 * f, MAT.cream), 0, 0.45); put(bed(), 0, -0.6, 0, 'Lit double 160'); put(plant(0.55), -1.6, 0.85); put(chair(), 1.45, 0.85, -2.2, 'Coin lecture');
+      else if (usage === 'chambre') { put(rug(1.3 * f, 1.0 * f, MAT.cream), 0, 0.45); put(bed(), 0, -0.6, 0, 'Lit double 160'); put(plant(0.55), -1.6, 0.85); put(chair(), 1.45, 0.85, -2.2, 'Coin lecture');
         put(rbox(0.9, 0.85, 0.45, 0.03, MAT.wood), -1.5, -0.1, Math.PI / 2 - 0.35, 'Commode'); }
-      else if (st.usage === 'bureau') { put(table(1.5, 0.75), 0, -1.25, 0, 'Bureau'); put(chair(), 0, -0.72, Math.PI);
+      else if (usage === 'bureau') { put(table(1.5, 0.75), 0, -1.25, 0, 'Bureau'); put(chair(), 0, -0.72, Math.PI);
         put(grp(rbox(1.0, 1.8, 0.36, 0.02, MAT.wood), box(0.92, 0.03, 0.32, MAT.woodDark, 0, 0.6), box(0.92, 0.03, 0.32, MAT.woodDark, 0, 1.2), box(0.18, 0.26, 0.24, MAT.terra, -0.25, 0.63), box(0.3, 0.22, 0.24, MAT.olive, 0.2, 1.23)), -1.5, 0.15, Math.PI / 2, 'Bibliothèque');
         put(sofa(), 1.3, 0.8, -Math.PI / 2, 'Canapé'); L[L.length - 1].scale.set(0.65, 1, 1); put(plant(0.9), 1.55, -1.2); put(rug(0.9 * f, 0.7 * f, MAT.linen), 0, -0.9); }
-      else if (st.usage === 'yoga') { put(rug(1.45 * f, 1.45 * f, MAT.cream), 0, 0); [-0.85, 0, 0.85].forEach((x, i) => put(rbox(0.62, 0.014, 1.82, 0.005, MAT.mat), x, -0.15, 0, i === 1 ? 'Tapis de yoga' : null));
+      else if (usage === 'yoga') { put(rug(1.45 * f, 1.45 * f, MAT.cream), 0, 0); [-0.85, 0, 0.85].forEach((x, i) => put(rbox(0.62, 0.014, 1.82, 0.005, MAT.mat), x, -0.15, 0, i === 1 ? 'Tapis de yoga' : null));
         [[-1.35, 1.1], [1.35, 1.1], [0, 1.45]].forEach(([x, z], i) => put(pouf(i === 2 ? MAT.terra : MAT.sand), x, z, 0, i === 2 ? 'Coussins' : null));
         [[-1.6, -1.05], [1.6, -1.05]].forEach(([x, z]) => put(plant(0.95), x, z)); }
       L.forEach(g => { R.add(g); appear(g); });
@@ -369,6 +393,9 @@
         const dg = new T.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: false, curveSegments: 64 }).rotateX(-Math.PI / 2);
         const uv = dg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.6);
         const dm = new T.Mesh(dg, [MAT.plank, MAT.plankSide]); dm.castShadow = dm.receiveShadow = true; F.add(dm); L.push(dm);
+        for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5) continue;
+          const bo = grp(cyl(0.05, 0.05, 0.5, MAT.metal, 0, 0, 0, 10), (() => { const h = new T.Mesh(new T.CylinderGeometry(0.065, 0.065, 0.1, 12), glow); h.position.y = 0.52; return h; })());
+          F.add(at(bo, Math.sin(a) * (deckR - 0.15), Math.cos(a) * (deckR - 0.15), 0, 0.22)); }
       }
       const onDeck = (a, d) => [Math.sin(a) * d, Math.cos(a) * d];
       if (st.outdoor.has('transats')) [0.55, 0.9].forEach((a, i) => { const t = grp(rbox(0.64, 0.26, 1.8, 0.03, MAT.wood), rbox(0.6, 0.09, 1.25, 0.04, MAT.white, 0, 0.26, 0.22));
@@ -450,13 +477,13 @@
     function applyLight(n) {
       const el = lerp(0.68, -0.15, n), az = 0.85, sd = new T.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
       sun.position.copy(sd).multiplyScalar(60); sun.target.position.set(0, 0, 0);
-      sun.intensity = 2.4 * (1 - n) * (1 - n); hemi.intensity = lerp(0.85, 0.06, n); moon.intensity = 0.4 * n;
-      scene.environmentIntensity = lerp(0.5, 0.03, n); renderer.toneMappingExposure = lerp(0.95, 1.05, n);
+      sun.intensity = 2.0 * (1 - n) * (1 - n); hemi.intensity = lerp(0.7, 0.06, n); moon.intensity = 0.4 * n;
+      scene.environmentIntensity = lerp(0.5, 0.03, n); renderer.toneMappingExposure = lerp(0.9, 1.05, n);
       skyU.top.value.copy(cTmp.copy(C.dayTop).lerp(C.nightTop, n)); skyU.hor.value.copy(cTmp.copy(C.dayHor).lerp(C.nightHor, n)); scene.fog.color.copy(skyU.hor.value);
       stars.material.opacity = Math.max(0, (n - 0.45) / 0.55);
       lamp.intensity = lerp(3, 30, n);
       coverMat.emissiveIntensity = 0.22 * n * n; winMat.emissiveIntensity = 1.1 * n; winMat.opacity = lerp(0.3, 0.6, n);
-      MAT.shadow.opacity = 1 - n * 0.8; fireLight.intensity = st.fire ? 7 * n : 0;
+      MAT.shadow.opacity = 1 - n * 0.8; glow.emissiveIntensity = 2.2 * n; fireLight.intensity = st.fire ? 7 * n : 0;
     }
 
     // ---------------- boucle d'affichage ----------------
@@ -483,7 +510,7 @@
       const r = canvas.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
       renderer.setSize(w, h, false); camera.aspect = w / h;
       // le panneau couvre la droite de la vue : on décale le centre de l'image vers la gauche
-      if (st.inset > 0 && st.inset < w * 0.6) camera.setViewOffset(w, h, st.inset / 2, 0, w, h); else camera.clearViewOffset();
+      if (st.inset && Math.abs(st.inset) < w * 0.6) camera.setViewOffset(w, h, st.inset / 2, 0, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix(); applyCam(); renderer.render(scene, camera);
     }
     if (global.addEventListener) global.addEventListener('resize', () => { if (o.inset) st.inset = o.inset(); resize(); });
@@ -524,7 +551,7 @@
         const colorChanged = u.color !== st.color, entryChanged = newDome || u.entry !== st.entry || colorChanged, usageChanged = newDome || u.usage !== st.usage;
         const outChanged = newDome || outKey !== [...st.outdoor].sort().join(','), winChanged = winKey !== [...st.windows].sort((a, b) => a - b).join(',');
         st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor);
-        coverMat.color.set(st.color); coverMat.sheenColor.set(st.color).lerp(new T.Color(0xffffff), 0.25);
+        coverMat.color.set(st.color); coverMat.sheenColor.set(st.color);
         if (newDome) { buildDome(); buildGuides();
           if (oldR) { const k0 = oldR / geo.R; tween(0.7, k => { domeG.scale.setScalar(lerp(k0, 1, k)); inG.scale.copy(domeG.scale); }); }
           else tween(1.3, k => domeG.scale.set(1, Math.max(0.001, k), 1));
@@ -540,7 +567,7 @@
         cam.goal = camGoal(m); kick(); },
       // étape Taille : cotes visibles et toile effacée pour montrer l'ossature
       setGuides(on) { st.guides = !!on; guideG.visible = st.guides; st.coverTarget = on ? 0 : 1; kick(); },
-      setInset(px) { st.inset = px || 0; resize(); },
+      setInset(px) { st.inset = px !== undefined ? px : (o.inset ? o.inset() : 0); resize(); },
       zoomBy(f) { zoom(f); },
       setAuto(on) { st.auto = on && !reduce; },
       get mode() { return st.mode; }, get night() { return st.nightTarget; }, get color() { return st.color; },

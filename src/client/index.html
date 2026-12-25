@@ -25,7 +25,7 @@
   .tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; padding: 3px 9px; border-radius: 12px; will-change: transform; }
   .tag.cote { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
   .tag.zone { background: rgba(255,253,248,.92); color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.12); }
-  .brand { position: absolute; left: 24px; top: 20px; font-family: var(--serif); font-size: 24px; letter-spacing: .3px; color: var(--ink); pointer-events: none; }
+  .brand { z-index: 2; position: absolute; left: 24px; top: 20px; font-family: var(--serif); font-size: 24px; letter-spacing: .3px; color: var(--ink); pointer-events: none; }
   .brand small { display: block; font-family: var(--sans); font-size: 11px; letter-spacing: 1.8px; text-transform: uppercase; color: var(--ink-dim); margin-top: 2px; }
   #tools { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; padding: 8px 14px; border-radius: 22px; border: 0; background: rgba(255,253,248,.94);
@@ -100,6 +100,44 @@
   #next { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 20px; border-radius: 24px; border: 0; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
   #next i { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-2); align-items: center; justify-content: center; font-style: normal; }
   #next[hidden] { display: none; }
+  /* accueil */
+  #intro { position: absolute; left: 0; top: 0; bottom: 0; width: min(560px, 46%); padding: 110px 40px 40px; display: none; flex-direction: column; gap: 18px;
+    background: linear-gradient(90deg, rgba(244,238,227,.97) 55%, rgba(244,238,227,0)); }
+  body.intro #intro { display: flex; }
+  body.intro #panel, body.intro #tools, body.intro #hint { display: none; }
+  #intro h1 { font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1.02; margin: 0; letter-spacing: -.5px; }
+  #intro h1 em { color: var(--accent-2); }
+  #intro p { color: var(--ink-dim); font-size: 16px; line-height: 1.5; margin: 0; max-width: 430px; }
+  #start { align-self: flex-start; display: inline-flex; align-items: center; gap: 12px; height: 54px; padding: 0 8px 0 24px; border-radius: 28px; border: 0; background: var(--ink); color: #fff; font-weight: 600; font-size: 16px; cursor: pointer; }
+  #start i { display: inline-flex; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-2); align-items: center; justify-content: center; font-style: normal; }
+  #lineup { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); flex-wrap: wrap; }
+  #lineup button { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #lineup small { font-size: 12px; color: var(--ink-dim); } #lineup button:hover small { color: var(--ink); }
+  /* cartes d'usage, tailles, compteur, dessins d'entrée */
+  .tiles { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt.tile { flex-direction: column; gap: 6px; min-height: 96px; }
+  .opt.tile input { position: absolute; opacity: 0; }
+  .opt .ico { width: 22px; height: 22px; color: var(--ink); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 16px; font-weight: 600; }
+  .chips button small { font-size: 10px; font-weight: 400; margin-left: 1px; }
+  .chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  details.fine { font-size: 13.5px; } details.fine summary { cursor: pointer; color: var(--accent); margin-bottom: 8px; }
+  details.fine[open] { display: flex; flex-direction: column; gap: 10px; }
+  .counter { display: flex; align-items: center; gap: 10px; }
+  .counter span { flex: 1; display: flex; flex-direction: column; } .counter small { color: var(--ink-dim); font-size: 12.5px; }
+  .counter button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 20px; cursor: pointer; }
+  .counter button:disabled { opacity: .35; cursor: default; }
+  #winClear { align-self: flex-start; box-shadow: none; border: 1px solid var(--line); }
+  .pics { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pic { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 10px 8px 12px; border-radius: 16px; background: var(--card); cursor: pointer; border: 2px solid transparent; }
+  .pic:has(input:checked) { border-color: var(--accent-2); background: #fff; }
+  .pic input { position: absolute; opacity: 0; } .pic svg { width: 100%; max-width: 92px; } .pic b { font-size: 13px; } .pic small { font-size: 11.5px; color: var(--ink-dim); } .pic em { font-style: normal; font-size: 12px; font-weight: 600; }
+  @media (max-width: 820px) {
+    #intro { top: auto; width: 100%; padding: 60px 18px 18px; gap: 12px; background: linear-gradient(0deg, rgba(244,238,227,.98) 70%, rgba(244,238,227,0)); }
+    #intro h1 { font-size: 32px; } #intro p { font-size: 14px; } #lineup { display: none; }
+    body.intro #stage { height: 100vh; }
+  }
   @media (max-width: 820px) {
     .wrap { height: auto; overflow: visible; }
     #stage { position: relative; height: 58vh; min-height: 340px; }
@@ -129,6 +167,12 @@
       <button type="button" class="pill round" id="zoomIn" aria-label="Rapprocher">+</button>
     </div>
     <div id="hint">Glissez pour tourner autour du dôme</div>
+    <div id="intro">
+      <h1>Composez votre dôme<br>et voyez <em>son prix</em></h1>
+      <p>Choisissez l'usage et la taille, ouvrez des fenêtres, entrez dedans : le prix estimatif s'affiche à chaque choix.</p>
+      <button type="button" id="start">Composer mon dôme <i>→</i></button>
+      <div id="lineup" aria-label="Choisir une taille"></div>
+    </div>
   </div>
 
   <aside id="panel">
@@ -136,8 +180,14 @@
       <ol id="steps" aria-label="Étapes"></ol>
 
       <section class="step" data-step="0">
+        <h2>Pour quoi faire ?</h2>
+        <p class="lead">Nous vous proposons une taille et un aménagement ; tout reste modifiable ensuite.</p>
+        <div id="purposeList" class="tiles" role="radiogroup" aria-label="Usage"></div>
+      </section>
+
+      <section class="step" data-step="1" hidden>
         <h2>Quelle taille ?</h2>
-        <p class="lead">Choisissez la fréquence et le diamètre : les cotes s'affichent sur l'ossature.</p>
+        <div id="sizeChips" class="chips" aria-label="Diamètres"></div>
         <div class="card">
           <div class="big"><b id="bigD"></b><span>m de diamètre</span></div>
           <dl>
@@ -147,47 +197,54 @@
             <dt>Géométrie</dt><dd id="status"></dd>
           </dl>
         </div>
-        <div>
-          <label class="lbl" for="freq">Fréquence</label>
-          <select id="freq"></select>
-        </div>
-        <div>
-          <label class="lbl" for="diamNum">Diamètre de la sphère (m)</label>
-          <div class="row"><input type="range" id="diamRange" aria-label="Diamètre"><input type="number" id="diamNum"></div>
-          <div class="hint" id="diamHint"></div>
-        </div>
-        <div class="hint">Personnage : 1,75 m. Molette ou deux doigts pour zoomer.</div>
-      </section>
-
-      <section class="step" data-step="1" hidden>
-        <h2>Par où entre la lumière ?</h2>
-        <p class="lead">Touchez un triangle du dôme pour en faire une fenêtre en PVC cristal ; touchez-le à nouveau pour revenir à la toile.</p>
-        <div class="card row"><b id="winCount" style="flex:1"></b><button type="button" class="pill" id="winClear">Tout effacer</button></div>
-        <div class="warn" id="winWarn" hidden></div>
+        <details class="fine">
+          <summary>Réglage fin</summary>
+          <div>
+            <label class="lbl" for="freq">Fréquence</label>
+            <select id="freq"></select>
+          </div>
+          <div>
+            <label class="lbl" for="diamNum">Diamètre de la sphère (m)</label>
+            <div class="row"><input type="range" id="diamRange" aria-label="Diamètre"><input type="number" id="diamNum"></div>
+            <div class="hint" id="diamHint"></div>
+          </div>
+        </details>
+        <label class="lbl">Ainsi peut-il être à l'intérieur</label>
+        <div id="usageList" class="tiles" role="radiogroup" aria-label="Aménagement intérieur"></div>
+        <div class="hint">Aménagement donné pour se projeter : il se dessine à votre mesure. Personnage : 1,75 m.</div>
       </section>
 
       <section class="step" data-step="2" hidden>
-        <h2>Comment entre-t-on ?</h2>
-        <p class="lead">L'entrée donne le premier geste du dôme.</p>
-        <div id="entryList" role="radiogroup" aria-label="Entrée"></div>
+        <h2>Par où entre la lumière ?</h2>
+        <p class="lead">Ajoutez des fenêtres en PVC cristal, ou touchez directement un triangle du dôme pour l'ouvrir ou le refermer.</p>
+        <div class="card counter"><span><b>Fenêtres</b><small id="winCount"></small></span>
+          <button type="button" id="winMinus" aria-label="Une fenêtre de moins">−</button><button type="button" id="winPlus" aria-label="Une fenêtre de plus">+</button></div>
+        <button type="button" class="pill" id="winClear">Tout effacer</button>
+        <div class="warn" id="winWarn" hidden></div>
       </section>
 
       <section class="step" data-step="3" hidden>
-        <h2>Quelle couleur ?</h2>
-        <p class="lead">La teinte de la toile, à voir de jour comme de nuit.</p>
-        <div id="colorList" role="radiogroup" aria-label="Couleur de la toile"></div>
+        <h2>Comment entre-t-on ?</h2>
+        <p class="lead">L'entrée donne le premier geste du dôme.</p>
+        <div id="entryList" class="pics" role="radiogroup" aria-label="Entrée"></div>
       </section>
 
       <section class="step" data-step="4" hidden>
-        <h2>Comment l'habiter ?</h2>
-        <p class="lead">Pour vous projeter : ce décor n'est pas compris dans le prix.</p>
-        <label class="lbl">À l'intérieur</label>
-        <div id="usageList" role="radiogroup" aria-label="Aménagement intérieur"></div>
-        <label class="lbl">À l'extérieur</label>
+        <h2>Couleur et abords</h2>
+        <p class="lead">La teinte de la toile, à voir de jour comme de nuit.</p>
+        <div id="colorList" role="radiogroup" aria-label="Couleur de la toile"></div>
+        <label class="lbl">Autour du dôme</label>
         <div id="outdoorList" aria-label="Aménagement extérieur"></div>
+        <div class="hint">Décor pour se projeter : non compris dans le prix.</div>
       </section>
 
       <section class="step" data-step="5" hidden>
+        <h2>Qui le monte ?</h2>
+        <div id="buildList" role="radiogroup" aria-label="Montage"></div>
+        <div class="hint">Le transport se calcule avec le devis, selon le lieu.</div>
+      </section>
+
+      <section class="step" data-step="6" hidden>
         <h2>Votre devis</h2>
         <div id="summary"></div>
         <table><tbody id="quoteTable"></tbody></table>
