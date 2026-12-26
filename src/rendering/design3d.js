@@ -193,6 +193,8 @@
     const C = k => c255(pal[k]);
     const own = c255(pal.cushion || (extra.libColor || [190, 190, 190]));
     const leg = (x, z, h, r) => cyl(B, F, [x, 0, z], [x, h, z], r || 0.022, C('woodDark'), 2, 10);
+    // objet importé dont le modèle 3D n'est pas (encore) lu : volume simple, jamais la forme du type de base
+    if (it.model) { rbox(B, F, 0, H / 2, 0, W, H, D, Math.min(0.04, W / 4, D / 4, H / 4), [0.78, 0.77, 0.74], 0, 2); return; }
     switch (it.type) {
       case 'lit1': case 'lit2': case 'lit2xl': {
         const fh = 0.22, mh = 0.2;

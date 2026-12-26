@@ -1,0 +1,55 @@
+// Agencements prêts à l'emploi (agencements.js) — retour de Nathan du 26/12/2026
+// Usage : node tests/node/agencements.test.js <dossier des modules>
+'use strict';
+const path = require('path');
+const SRC = path.resolve(process.argv[2] || 'src');
+const E = require(path.join(SRC, 'dome-engine.js')), Z = require(path.join(SRC, 'design.js')), A = require(path.join(SRC, 'agencements.js'));
+const fails = []; let n = 0;
+const check = (ok, msg) => { n++; console.log((ok ? 'OK   ' : 'ÉCHEC ') + msg); if (!ok) fails.push(msg); };
+
+const domes = [
+  ['3V Ø 5 m', E.generateDome({ base: 'Icosahedron', subdivClass: 'I', detail: 3, subdivMethod: 'Kruschke', symmetry: 'Pentad', partial: '7/12', radius: 2.5 })],
+  ['2V Ø 5,30 m', E.generateDome({ base: 'Icosahedron', subdivClass: 'I', detail: 2, subdivMethod: 'Chords', symmetry: 'Pentad', partial: '1/2', radius: 2.65 })],
+  ['3V Ø 7 m', E.generateDome({ base: 'Icosahedron', subdivClass: 'I', detail: 3, subdivMethod: 'Kruschke', symmetry: 'Pentad', partial: '7/12', radius: 3.5 })]
+];
+check(domes[0][1].points.length === 61 && domes[0][1].lines.length === 165, 'dôme de référence 3V inchangé (61 nœuds, 165 montants)');
+check(A.LAYOUTS.map(l => l.id).join(',') === 'suite,studio,sejour,yoga', 'quatre agencements : suite, studio, séjour, yoga');
+
+let k = 0; const seq = () => 'a' + (k++);
+domes.forEach(([name, dome]) => {
+  const model = Z.domeModel(dome), st = Z.defaultState();
+  A.LAYOUTS.forEach(L => {
+    [Math.PI / 2, 0.7].forEach(entry => {
+      const r = A.place(L.id, Z, model, st, entry, seq);
+      const bad = r.items.filter(it => Z.checkItem(model, st, it).length);
+      let over = 0; r.items.forEach((a, i) => r.items.slice(i + 1).forEach(b => { if (A.overlap(Z.itemPolygon(a), Z.itemPolygon(b))) over++; }));
+      const types = new Set(r.items.map(it => it.type));
+      check(r.placed >= 3 && !bad.length && !over && r.items.every(it => Z.LIBRARY.some(l => l.type === it.type) && it.level === 0),
+        name + ' · ' + L.label + ' (entrée ' + entry.toFixed(2) + ') : ' + r.placed + ' meubles, aucun contre la toile ni trop haut, aucun chevauchement' +
+        (bad.length ? ' — ' + bad.map(b => b.name + ' : ' + Z.checkItem(model, st, b).join(', ')).join(' ; ') : '') + (over ? ' — ' + over + ' chevauchement(s)' : '') + (r.notes.length ? ' · ' + r.notes.join(' ; ') : ''));
+      // zone de sécurité du poêle libre de tout meuble
+      const pz = r.items.filter(it => Z.libOf(it.type).clearance).map(it => { const c = Z.libOf(it.type).clearance; return Z.itemPolygon(Object.assign({}, it, { w: it.w + 2 * c, d: it.d + 2 * c })); });
+      check(r.items.every(it => Z.libOf(it.type).clearance || pz.every(P => !A.overlap(P, Z.itemPolygon(it)))), name + ' · ' + L.label + ' : zone de sécurité du poêle libre');
+      // chaque meuble d'un groupe reste près de sa place prévue (chevets à côté du lit)
+      if (L.id === 'suite') { const bedIt = r.items.find(it => /^lit/.test(it.type)), ch = r.items.filter(it => it.name === 'Chevet');
+        check(ch.every(c => Math.hypot(c.x - bedIt.x, c.z - bedIt.z) < bedIt.w / 2 + 0.9), name + ' · suite : chevets à côté du lit'); }
+      // le coin devant l'entrée reste libre (passage d'un mètre)
+      const ex = Math.cos(entry), ez = Math.sin(entry), R = Math.max(...Z.section(model, 0).map(p => Math.hypot(p.x, p.z)));
+      const door = { x: ex * (R - 0.5), z: ez * (R - 0.5) };
+      check(r.items.every(it => Z.itemPolygon(it).every(p => Math.hypot(p.x - door.x, p.z - door.z) > 0.5)), name + ' · ' + L.label + ' : passage libre devant l\'entrée');
+      const bed = ['lit2xl', 'lit2', 'lit1'].some(t => types.has(t)), told = t => types.has(t) || r.notes.some(x => x.indexOf(Z.libOf(t).label) >= 0);
+      if (L.id === 'suite') check(bed && types.has('wc') && told('douche'), name + ' · suite : lit, WC, douche (ou note si la toile est trop basse)');
+      if (L.id === 'studio') check(bed && ['frigo', 'evier', 'cuisson', 'table'].every(t => types.has(t)), name + ' · studio : cuisine, lit, table');
+      if (name === '3V Ø 7 m' && L.id === 'suite') check(types.has('lit2xl') && types.has('douche'), name + ' · suite : grand lit et douche');
+    });
+  });
+});
+// on garde les objets de décor et la mezzanine ; les meubles posés à la main sont remplacés
+{
+  const model = Z.domeModel(domes[2][1]), st = Z.defaultState();
+  st.items = [{ id: 'o', type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 5, z: 0, rot: 0, w: 1, d: 1, h: 2, level: 0 }, Object.assign(Z.newItem('canape', 0, 0, 0), { id: 'c' })];
+  const r = A.place('sejour', Z, model, st, Math.PI / 2, seq);
+  check(r.items.some(it => it.id === 'o') && !r.items.some(it => it.id === 'c'), 'objet de décor gardé, ancien meuble remplacé');
+}
+console.log('\n' + (fails.length ? fails.length + ' contrôle(s) en échec' : 'Agencements OK (' + n + ' contrôles)'));
+process.exit(fails.length ? 1 : 0);

@@ -79,6 +79,20 @@ with sync_playwright() as p:
     stored = pg.evaluate("() => { const k = Object.keys(localStorage).find(k => /design/i.test(k) && !/\\./.test(k.replace('nomadom.', ''))); return k ? localStorage.getItem(k) : ''; }")
     check(rs['ok'] and len(snap_models) == 1 and snap_models[0]['data'] == '' and GLB not in stored,
           'modèle de la bibliothèque gardé par référence : ni dans le carnet ni dans la mémoire courte (mémoire du navigateur épargnée)')
+    # projet restauré en « référence seule » (retour de Nathan du 26/12/2026 : tout devenait des lits) : l'objet garde son modèle 3D
+    pg.evaluate('() => CoverDesign.restore(ProjetUI.capture().design)')
+    pg.click('#tabDesign'); pg.wait_for_timeout(1500)
+    ds = pg.evaluate('() => ({ data: (CoverDesign.state().models[0] || {}).data || "", top: CoverDesign._topView("lib-ol") })')
+    check(ds['data'] == GLB, "projet restauré : l'objet de décor retrouve son modèle 3D (pas la forme d'un lit)")
+    pg.wait_for_function('() => CoverDesign._topView("lib-ol")', timeout=15000)
+    check(pg.evaluate('() => CoverDesign._topView("lib-ol")'), "plan 2D : l'objet importé est dessiné par sa vue de dessus")
+    # agencement prêt à l'emploi : posé, modifiable, objet de décor gardé
+    pg.once('dialog', lambda d: d.accept())
+    pg.select_option('#dsLayout', 'studio'); pg.click('#dsLayoutGo'); pg.wait_for_timeout(500)
+    lay = pg.evaluate('() => CoverDesign.state().items.map(i => i.type + (i.model ? ":" + i.model : ""))')
+    check(len(lay) >= 6 and 'frigo' in lay and 'lit1:lib-ol' in lay, "agencement « Studio avec cuisine » posé, objet de décor gardé (%d éléments)" % len(lay))
+    pg.evaluate('() => CoverDesign.restore(ProjetUI.capture().design)')
+    pg.click('#tabVitrine'); pg.wait_for_timeout(300)
     pg.check('input[data-vt-on="%s"]' % made['id'])
     sumtxt = pg.inner_text('.vt-item.on .vt-sum')
     check('3V Kruschke 7/12' in sumtxt and 'porte d\'aplomb' in sumtxt and '1 fenêtre' in sumtxt and '1 objet(s) intérieur' in sumtxt and '1 extérieur' in sumtxt and '1 en 3D' in sumtxt, 'résumé du modèle : ' + sumtxt)

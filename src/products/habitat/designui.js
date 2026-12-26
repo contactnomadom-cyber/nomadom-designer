@@ -90,6 +90,7 @@
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
+        <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout">${(window.Agencements ? Agencements.LAYOUTS : []).map(l => '<option value="' + l.id + '">' + esc(l.label) + '</option>').join('')}</select><button id="dsLayoutGo">Poser</button></span></label>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
       </div>
       <div class="toolbar foldable folded" id="dsDecorBar"><span class="group-title">Bibliothèque de décor</span><span class="fold-sum">archive .zip · .glb / .gltf</span>
@@ -181,6 +182,15 @@
     $('ds3dStyle').addEventListener('change', e => { style3 = e.target.value; showAmb(); dirty3 = true; draw3D(); });
     $('ds3dAmb').addEventListener('change', e => { amb3 = e.target.value; dirty3 = true; draw3D(); });
     $('dsQual').addEventListener('change', e => { if (eng && eng.setQuality) { eng.setQuality(e.target.value === '1'); draw3D(); } });
+    // agencement prêt à l'emploi : remplace les meubles du rez-de-chaussée (objets de décor et mezzanine gardés), tourné vers l'entrée
+    $('dsLayoutGo').addEventListener('click', () => {
+      if (!window.Agencements) return;
+      const n = st.items.filter(it => !it.model && (it.level || 0) === 0).length;
+      if (n && !confirm('Remplacer les ' + n + ' meuble(s) du rez-de-chaussée par cet agencement ? Les objets de décor et la mezzanine restent.')) return;
+      let k = 0; const r = Agencements.place($('dsLayout').value, Z, model, st, entryAngle(), () => 'i' + Date.now().toString(36) + (k++));
+      st.items = r.items; sel = null; level = 0; $('dsLevel').value = 0; changed();
+      $('dsProps').insertAdjacentHTML('afterbegin', '<div class="' + (r.notes.length ? 'ds-warn' : 'muted') + '">' + esc(r.placed + ' meuble(s) posé(s), tous modifiables.' + (r.notes.length ? ' ' + r.notes.join(' ; ') + '.' : '')) + '</div>');
+    });
     $('dsAdd').addEventListener('click', () => {
       if ($('dsAddType').value.indexOf('decor:') === 0) return decAddItem($('dsAddType').value.slice(6));
       const it = Z.newItem($('dsAddType').value, 0, 0, level);
@@ -296,6 +306,33 @@
   // Dessin du plan — un seul code pour l'écran (canvas) et l'impression (SVG)
   // pen : poly(pts, style) / line / circle / ellipse / text / arc
   // ---------------------------------------------------------
+  // vue de dessus d'un modèle .glb (plan 2D) : rendu orthogonal vu du ciel, fond transparent, calculé une fois par modèle
+  const topViews = new Map(); let topR = null;
+  function topView(m) {
+    if (!m || !m.data) return null;
+    if (topViews.has(m.id)) return topViews.get(m.id) || null;
+    const K = window.THREEKIT; topViews.set(m.id, null);
+    if (!K || !K.GLTFLoader) return null;
+    try {
+      new K.GLTFLoader().parse(b64ToBuf(m.data), '', gltf => {
+        try {
+          const T = K.THREE, obj = gltf.scene, box = new T.Box3().setFromObject(obj), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3());
+          const sx = Math.max(s.x, 0.01), sz = Math.max(s.z, 0.01), mx = Math.max(sx, sz), W = Math.max(8, Math.round(256 * sx / mx)), H = Math.max(8, Math.round(256 * sz / mx));
+          if (!topR) topR = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+          topR.setSize(W, H, false); topR.setClearColor(0x000000, 0);
+          const scene = new T.Scene(); scene.add(obj); scene.add(new T.AmbientLight(0xffffff, 1.3));
+          const dl = new T.DirectionalLight(0xffffff, 1.6); dl.position.set(0.4, 3, 0.8); scene.add(dl);
+          const cam = new T.OrthographicCamera(-sx / 2, sx / 2, sz / 2, -sz / 2, 0.01, s.y + 10);
+          cam.up.set(0, 0, -1); cam.position.set(c.x, box.max.y + 1, c.z); cam.lookAt(c.x, c.y, c.z);
+          topR.render(scene, cam);
+          const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(topR.domElement, 0, 0, W, H);
+          obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+          topViews.set(m.id, { cv, url: cv.toDataURL('image/png') }); if (built) drawPlanScreen();
+        } catch (e) { /* vue de dessus indisponible : le contour reste */ }
+      }, () => {});
+    } catch (e) { /* idem */ }
+    return null;
+  }
   function canvasPen(ctx, k) {
     const apply = s => { ctx.lineWidth = (s.w || 1) * k; ctx.strokeStyle = s.stroke || '#000'; ctx.setLineDash((s.dash || []).map(v => v * k)); };
     return {
@@ -304,6 +341,8 @@
       line(a, b, s) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); apply(s); ctx.stroke(); ctx.setLineDash([]); },
       ellipse(c, rx, ry, rot, s) { ctx.beginPath(); ctx.ellipse(c.x, c.y, Math.abs(rx), Math.abs(ry), rot, 0, Math.PI * 2); if (s.fill) { ctx.fillStyle = s.fill; ctx.fill(); } if (s.stroke !== 'none') { apply(s); ctx.stroke(); } ctx.setLineDash([]); },
       arc(c, r, a0, a1, s) { ctx.beginPath(); ctx.arc(c.x, c.y, r, a0, a1, a1 < a0); apply(s); ctx.stroke(); ctx.setLineDash([]); },
+      image(v, p0, px, py) { const w = v.cv.width, h = v.cv.height; ctx.save();
+        ctx.transform((px.x - p0.x) / w, (px.y - p0.y) / w, (py.x - p0.x) / h, (py.y - p0.y) / h, p0.x, p0.y); ctx.drawImage(v.cv, 0, 0); ctx.restore(); },
       text(t, p, s) { ctx.save(); ctx.translate(p.x, p.y); if (s.rot) ctx.rotate(s.rot); ctx.font = (s.bold ? 'bold ' : '') + (s.size || 9) * k + 'px "IBM Plex Mono",monospace'; ctx.textAlign = s.align || 'center'; ctx.textBaseline = 'middle';
         if (s.halo !== false) { ctx.lineWidth = 3 * k; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.strokeText(t, 0, 0); } ctx.fillStyle = s.color || '#000'; ctx.fillText(t, 0, 0); ctx.restore(); }
     };
@@ -317,11 +356,20 @@
       ellipse(c, rx, ry, rot, s) { out.push(`<ellipse cx="${f(c.x)}" cy="${f(c.y)}" rx="${f(Math.abs(rx))}" ry="${f(Math.abs(ry))}" transform="rotate(${f(rot * 180 / Math.PI)} ${f(c.x)} ${f(c.y)})" fill="${s.fill || 'none'}" ${s.stroke === 'none' ? 'stroke="none"' : st_(s)}/>`); },
       arc(c, r, a0, a1, s) { const p0 = { x: c.x + r * Math.cos(a0), y: c.y + r * Math.sin(a0) }, p1 = { x: c.x + r * Math.cos(a1), y: c.y + r * Math.sin(a1) };
         out.push(`<path d="M${f(p0.x)},${f(p0.y)} A${f(r)},${f(r)} 0 ${Math.abs(a1 - a0) > Math.PI ? 1 : 0} ${a1 > a0 ? 1 : 0} ${f(p1.x)},${f(p1.y)}" fill="none" ${st_(s)}/>`); },
+      image(v, p0, px, py) { const w = v.cv.width, h = v.cv.height;
+        out.push(`<image href="${v.url}" width="${w}" height="${h}" transform="matrix(${[(px.x - p0.x) / w, (px.y - p0.y) / w, (py.x - p0.x) / h, (py.y - p0.y) / h, p0.x, p0.y].map(v => v.toFixed(5)).join(' ')})"/>`); },
       text(t, p, s) { out.push(`<text x="${f(p.x)}" y="${f(p.y)}" font-size="${f((s.size || 9) * k)}" ${s.bold ? 'font-weight="700" ' : ''}text-anchor="${s.align === 'left' ? 'start' : s.align === 'right' ? 'end' : 'middle'}" dominant-baseline="middle" fill="${s.color || '#000'}"${s.rot ? ` transform="rotate(${f(s.rot * 180 / Math.PI)} ${f(p.x)} ${f(p.y)})"` : ''} paint-order="stroke" stroke="#fff" stroke-width="${f(2.5 * k)}">${esc(t)}</text>`); }
     };
   }
 
   // segment de paroi i (bord bas) et position d'une ouverture
+  // direction de l'entrée : porte ou baie du Design, sinon ouverture au sol tracée dans Base, sinon +z
+  function entryAngle() {
+    const d = st.openings.find(o => o.type === 'porte' || o.type === 'baie');
+    if (d) { const g = openingGeom(d); return Math.atan2((g.p0.z + g.p1.z) / 2, (g.p0.x + g.p1.x) / 2); }
+    const CA = window.CoverApp, o = CA && CA.openings ? CA.openings().find(x => x.closedByGround) : null;
+    return o ? Math.atan2(o.center.z, o.center.x) : Math.PI / 2;
+  }
   function openingGeom(op) {
     const B = model.base, n = B.length, i = ((op.edge % n) + n) % n, A = B[i], C = B[(i + 1) % n];
     const L = Math.hypot(C.x - A.x, C.z - A.z), ux = (C.x - A.x) / L, uz = (C.z - A.z) / L;
@@ -418,7 +466,11 @@
       const stroke = issues.length && !ghost ? '#b23a2f' : (on ? '#d8912b' : '#000');
       const fill = ghost ? 'none' : nb ? '#fff' : 'rgba(' + L.color.join(',') + ',0.55)';
       const sty = { stroke, w: on ? 1.8 : 1, fill, dash: ghost ? [4, 3] : null };
-      Z.symbolOps(it).forEach((o, i) => {
+      // objet importé (.glb) : sa vue de dessus, aux cotes de l'objet ; jamais le symbole du type de base
+      const gm = it.model ? (st.models || []).find(m => m.id === it.model) : null, tv = gm ? topView(gm) : null;
+      if (tv && pen.image && !ghost) pen.image(tv, loc(-it.w / 2, -it.d / 2), loc(it.w / 2, -it.d / 2), loc(-it.w / 2, it.d / 2));
+      (it.model ? [{ t: 'rect', x: -it.w / 2, y: -it.d / 2, w: it.w, h: it.d }] : Z.symbolOps(it)).forEach((o, i) => {
+        if (it.model && i === 0) { pen.poly([loc(o.x, o.y), loc(o.x + o.w, o.y), loc(o.x + o.w, o.y + o.h), loc(o.x, o.y + o.h)], Object.assign({}, sty, { fill: tv ? null : sty.fill, dash: tv ? [3, 2] : sty.dash })); return; }
         const s1 = i === 0 ? sty : { stroke, w: o.thin ? 0.45 : 0.8, fill: o.nofill || ghost ? null : (o.fill ? (nb ? '#fff' : 'rgba(255,255,255,0.55)') : null), dash: ghost ? [4, 3] : (o.dash || null) };
         if (o.t === 'rect') pen.poly([loc(o.x, o.y), loc(o.x + o.w, o.y), loc(o.x + o.w, o.y + o.h), loc(o.x, o.y + o.h)], i === 0 ? sty : Object.assign({}, s1, { fill: s1.fill }));
         else if (o.t === 'line') pen.line(loc(o.x1, o.y1), loc(o.x2, o.y2), s1);
@@ -971,13 +1023,16 @@
   // modèles .glb importés : gardés en base64 dans l'aménagement
   function b64ToBuf(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
   function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  // contenu .glb déjà connu (id -> base64) : un aménagement restauré en « référence seule » le retrouve aussitôt
+  const glbData = new Map();
   function loadModel(m) {
-    if (glbCache.has(m.id)) return Promise.resolve(glbCache.get(m.id));
+    if (m.data) glbData.set(m.id, m.data); else if (glbData.has(m.id)) { m.data = glbData.get(m.id); dirty3 = true; }
+    if (glbCache.has(m.id) && m.data) return Promise.resolve(glbCache.get(m.id));
     if (!m.data && /^lib-/.test(m.id))   // référence à la bibliothèque de décor : on y reprend le modèle
       return decTx('readonly', os => os.get(m.id.slice(4))).then(r => {
         if (!r || !r.glb) throw new Error('objet absent de la bibliothèque de décor de ce navigateur : réimporter la bibliothèque');
         m.data = bufToB64(r.glb); dirty3 = true; return loadModel(m); }).catch(err => { m.error = err.message; renderProps(); });
-    return Design3D.parseGLB(b64ToBuf(m.data)).then(g => { glbCache.set(m.id, g); dirty3 = true; if (visible()) draw3D(); return g; })
+    return Design3D.parseGLB(b64ToBuf(m.data)).then(g => { glbCache.set(m.id, g); dirty3 = true; if (visible()) { draw3D(); drawPlanScreen(); } return g; })
       .catch(err => { m.error = err.message; renderProps(); });
   }
   function importGLB(file, it) {
@@ -1365,6 +1420,7 @@
       return { draws: desc.draws, radius: m.radius, height: m.height, mezzH: st.mezz && st.mezz.on ? st.mezz.h : 0,
         glb: glb.map(it => ({ model: it.model, name: it.name, x: it.x, z: it.z, rot: it.rot || 0, w: it.w, d: it.d, h: it.h, level: it.level || 0 })), models: st.models || [] };
     },   // réécrit la mémoire courte sans les modèles de la bibliothèque (NOMAD-2026-014)
+    _topView: id => !!topViews.get(id),
     state: () => st, _model: () => model, _sunScene: () => sunScene(), _vent: () => ventResult(), _mezzFrame: () => mezzFrame()
   };
 })();

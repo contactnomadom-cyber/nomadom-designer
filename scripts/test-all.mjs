@@ -39,6 +39,7 @@ const suites = [
   { key: 'status', name: 'Statuts 🟢🟡🟠🔴', cmd: ['node', [N('status.test.js'), MODS]] },
   { key: 'plan', name: 'Règles du plan de coupe (laize, rangée du bas, comparatif, CSV)', cmd: ['node', [N('plan-rules.test.js'), MODS]] },
   { key: 'design', name: 'Aménagement Design : contrôle des imports (M1)', cmd: ['node', [N('design-import.test.js'), MODS]] },
+  { key: 'agencements', name: 'Aménagement Design : agencements prêts à l\'emploi', cmd: ['node', [N('agencements.test.js'), MODS]] },
   { key: 'decor', name: 'Bibliothèque de décor : archives .zip, .gltf -> .glb, sauvegarde', cmd: ['node', [N('decor-lib.test.js'), MODS]] },
   { key: 'kumiko', name: 'Panneaux Kumiko (moteur)', cmd: ['node', [N('kumiko.test.js'), MODS]] },
   { key: 'kumiko_layout', name: 'Kumiko posé sur le dôme (NOMAD-2026-003)', cmd: ['node', [N('kumiko-layout.test.js'), MODS]] },
