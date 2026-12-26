@@ -71,6 +71,8 @@
   // ---------------------------------------------------------
   function build() {
     const cats = [...new Set(Z.LIBRARY.map(l => l.cat))];
+    const presetOpts = window.Agencements ? '<optgroup label="Éléments des agencements">' + Agencements.PRESETS.map(p => { const L = Z.libOf(p.type);
+      return '<option value="preset:' + p.key + '">' + esc(p.name) + ' (' + cm(p.w || L.w) + '×' + cm(p.d || L.d) + ')</option>'; }).join('') + '</optgroup>' : '';
     const libOpts = cats.map(c => '<optgroup label="' + c + '">' + Z.LIBRARY.filter(l => l.cat === c).map(l => '<option value="' + l.type + '">' + l.label + ' (' + cm(l.w) + '×' + cm(l.d) + ')</option>').join('') + '</optgroup>').join('');
     $('viewDesign').innerHTML = `
       <div class="info-head"><h2>Design — aménagement intérieur</h2><span class="stat" id="dsDome"></span></div>
@@ -89,7 +91,7 @@
         <label>Zone<select id="dsZoneView"><option value="all">Intérieur et extérieur</option><option value="int">Intérieur seulement</option><option value="ext">Extérieur seulement</option></select></label>
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
-        <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
+        <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}${presetOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
         <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout"></select><select id="dsLayoutScope" title="Ce que la pose efface et remplace"><option value="int">en remplaçant l'intérieur</option><option value="ext">en remplaçant l'extérieur</option><option value="all">en remplaçant tout (int. + ext.)</option></select><button id="dsLayoutGo">Poser</button><button id="dsLayoutDel" title="Supprimer cet agencement sauvegardé" disabled>🗑</button></span></label>
         <button id="dsLayoutSave" title="Garder l'aménagement actuel dans la liste des agencements">💾 Sauvegarder l'agencement</button>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
@@ -226,7 +228,9 @@
     });
     $('dsAdd').addEventListener('click', () => {
       if ($('dsAddType').value.indexOf('decor:') === 0) return decAddItem($('dsAddType').value.slice(6));
-      const it = Z.newItem($('dsAddType').value, 0, 0, level);
+      const pv = $('dsAddType').value, pr = pv.indexOf('preset:') === 0 && window.Agencements ? Agencements.PRESETS.find(p => p.key === pv.slice(7)) : null;
+      const it = Z.newItem(pr ? pr.type : pv, 0, 0, level);
+      if (pr) { it.name = pr.name; ['w', 'd', 'h'].forEach(k => { if (pr[k]) it[k] = pr[k]; }); }
       if (it.type === 'escalier' || it.type === 'echelle') { it.level = 0; it.h = st.mezz.h; }
       st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; }
       if (planZone === 'ext') { planZone = 'int'; $('dsZoneView').value = 'int'; } changed();

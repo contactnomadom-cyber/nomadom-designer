@@ -195,7 +195,15 @@
   }
   function saveSaved(storage, list) { try { storage.setItem(KEY, JSON.stringify(list.slice(0, SAVED_MAX))); return true; } catch (e) { return false; } }
 
-  const Agencements = { LAYOUTS, place, overlap, capture, restore, loadSaved, saveSaved, KEY };
+  // éléments nommés des agencements (chevet, penderie, fauteuil…) : proposés aussi dans « Ajouter un élément »
+  const PRESETS = [];
+  LAYOUTS.forEach(L => L.parts.forEach(part => (part.pieces || [part]).forEach(p => {
+    const type = p.type || p.free || p.rows || p.ring, name = p.name;
+    if (!type || !name || PRESETS.some(x => x.name === name)) return;
+    PRESETS.push({ key: name.normalize('NFD').replace(/[^\w]/g, '').toLowerCase(), type, name, w: p.w, d: p.d, h: p.h });
+  })));
+
+  const Agencements = { LAYOUTS, PRESETS, place, overlap, capture, restore, loadSaved, saveSaved, KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = Agencements;
   else global.Agencements = Agencements;
 })(typeof window !== 'undefined' ? window : globalThis);

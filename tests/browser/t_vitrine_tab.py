@@ -88,6 +88,10 @@ with sync_playwright() as p:
     check(pg.evaluate('() => CoverDesign._topView("lib-ol")'), "plan 2D : l'objet importé est dessiné par sa vue de dessus")
     # agencement prêt à l'emploi : posé, modifiable, objet de décor gardé
     pg.on('dialog', lambda d: d.accept('Studio Ardennes') if d.type == 'prompt' else d.accept())   # confirmations et nom de l'agencement
+    # éléments des agencements proposés dans « Ajouter un élément »
+    pg.select_option('#dsAddType', 'preset:fauteuil'); pg.click('#dsAdd'); pg.wait_for_timeout(300)
+    fa = pg.evaluate('() => CoverDesign.state().items.filter(i => i.name === "Fauteuil").map(i => [i.type, i.w, i.d, i.h])')
+    check(fa == [['rect', 0.75, 0.75, 0.8]], "« Ajouter un élément » : Fauteuil des agencements, à ses dimensions (%s)" % fa)
     pg.select_option('#dsLayout', 'studio'); pg.click('#dsLayoutGo'); pg.wait_for_timeout(500)
     lay = pg.evaluate('() => CoverDesign.state().items.map(i => i.type + (i.model ? ":" + i.model : ""))')
     check(len(lay) >= 6 and 'frigo' in lay and 'lit1:lib-ol' in lay, "agencement « Studio avec cuisine » posé, objet de décor gardé (%d éléments)" % len(lay))

@@ -16,6 +16,9 @@ check(domes[0][1].points.length === 61 && domes[0][1].lines.length === 165, 'dô
 check(A.LAYOUTS.map(l => l.id).join(',') === 'suite,studio,sejour,yoga', 'quatre agencements : suite, studio, séjour, yoga');
 
 let k = 0; const seq = () => 'a' + (k++);
+check(['Chevet', 'Cloison', 'Penderie', 'Guéridon', 'Table basse', 'Fauteuil', 'Étagère', 'Rangement', 'Tapis'].every(n => A.PRESETS.some(p => p.name === n)) &&
+  A.PRESETS.every(p => Z.LIBRARY.some(l => l.type === p.type) && /^[a-z]+$/.test(p.key)) && new Set(A.PRESETS.map(p => p.key)).size === A.PRESETS.length,
+  'éléments des agencements proposés à l\'ajout : ' + A.PRESETS.map(p => p.name).join(', '));
 domes.forEach(([name, dome]) => {
   const model = Z.domeModel(dome), st = Z.defaultState();
   A.LAYOUTS.forEach(L => {
