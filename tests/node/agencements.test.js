@@ -68,6 +68,17 @@ domes.forEach(([name, dome]) => {
   check(Math.abs(Math.hypot(it0.x, it0.z) - Math.hypot(o0.x, o0.z)) < 0.01, 'autre entrée : l\'agencement tourne avec la porte');
   const big = A.restore(c.layout, Z, m7, Z.defaultState(), 1.2, seq), stB = Z.defaultState();
   check(big.placed >= st.items.length - 1 && big.items.filter(it => it.zone !== 'ext').every(it => !Z.checkItem(m7, stB, it).length), 'dôme Ø 7 m : agencement reposé, contrôles du Design respectés (' + big.placed + ' éléments)');
+  // pose en remplaçant l'intérieur, l'extérieur, ou tout
+  const cur = [{ id: 'x1', type: 'rond', name: 'Arbre', zone: 'ext', x: 4.2, z: -1, rot: 0, w: 0.8, d: 0.8, h: 3, level: 0 }, Object.assign(Z.newItem('canape', 0, 0.3, 0), { id: 'x2' })];
+  const sI = A.restore(c.layout, Z, m5, Z.defaultState(), 0.4, seq, { scope: 'int', keep: cur.filter(i => i.zone === 'ext') });
+  check(sI.items.some(i => i.id === 'x1') && !sI.items.some(i => i.id === 'x2') && !sI.items.some(i => i.zone === 'ext' && i.id !== 'x1') && sI.placed >= 10, 'remplacer l\'intérieur : extérieur actuel gardé, intérieur du dessin posé');
+  const sE = A.restore(c.layout, Z, m5, Z.defaultState(), 0.4, seq, { scope: 'ext', keep: cur.filter(i => i.zone !== 'ext') });
+  check(sE.items.some(i => i.id === 'x2') && !sE.items.some(i => i.id === 'x1') && sE.placed === 1 && sE.items.some(i => i.model === 'lib-ol'), 'remplacer l\'extérieur : intérieur actuel gardé, objet extérieur du dessin posé');
+  const sA = A.restore(c.layout, Z, m5, Z.defaultState(), 0.4, seq, { scope: 'all', keep: [] });
+  check(sA.placed === st.items.length && !sA.items.some(i => i.id === 'x1' || i.id === 'x2'), 'remplacer tout : seulement le dessin sauvegardé');
+  const pI = A.place('sejour', Z, m5, Z.defaultState(), 0.4, seq, { scope: 'int', keep: [cur[0]] });
+  check(pI.items[0].id === 'x1' && pI.placed >= 4, 'agencement prêt à l\'emploi, intérieur remplacé : extérieur gardé');
+  check(A.place('sejour', Z, m5, Z.defaultState(), 0.4, seq, { scope: 'ext', keep: [cur[1]] }).items.length === 1, 'agencement prêt à l\'emploi, extérieur remplacé : l\'intérieur ne bouge pas');
   const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
   check(A.loadSaved(mem).length === 0 && A.saveSaved(mem, [c.layout]) && A.loadSaved(mem)[0].name === 'Mon studio', 'carnet des agencements : lu et écrit');
   mem.v = '{pas du json'; check(A.loadSaved(mem).length === 0, 'carnet illisible : liste vide, sans erreur');

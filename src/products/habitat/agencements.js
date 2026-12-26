@@ -54,11 +54,14 @@
   }
 
   // pose l'agencement : retourne { items, notes } ; seq() donne des identifiants uniques
-  function place(id, Z, model, state, entryAngle, seq) {
+  // opts.keep : éléments actuels gardés (choix « remplacer l'intérieur / l'extérieur / tout ») ;
+  // sans opts : objets de décor et mezzanine gardés
+  function place(id, Z, model, state, entryAngle, seq, opts) {
     const L = LAYOUTS.find(x => x.id === id); if (!L) return { items: [], notes: ['agencement inconnu'] };
     const ground = Z.section(model, 0), R = Math.max(...ground.map(p => Math.hypot(p.x, p.z)));
     const st0 = Object.assign({}, state, { items: [] }), items = [], notes = [], polys = [];
-    const keep = (state.items || []).filter(it => it.model || (it.level || 0) > 0);   // objets de décor et mezzanine gardés
+    const keep = opts && opts.keep ? opts.keep : (state.items || []).filter(it => it.model || (it.level || 0) > 0);
+    if (opts && opts.scope === 'ext') return { items: keep, placed: 0, notes: ['agencement d\'intérieur : rien à poser dehors'] };
     keep.forEach(it => { if ((it.level || 0) === 0) polys.push(Z.itemPolygon(it)); });
     const mk = spec => { const B = Z.libOf(spec.type); return { id: seq(), type: spec.type, name: spec.name || B.label, x: 0, z: 0, rot: 0,
       w: spec.w || B.w, d: spec.d || B.d, h: spec.h || B.h, level: 0 }; };
@@ -152,33 +155,38 @@
       if (it.model && !/^lib-/.test(it.model)) { notes.push('« ' + it.name + ' » : modèle 3D importé à part, gardé en meuble simple'); }
       const r = Math.hypot(it.x, it.z), a = Math.atan2(it.z, it.x) - entryAngle;
       const o = { type: it.type, name: String(it.name || '').slice(0, 60), a: r3(deg(a)), f: r3(r / R), turn: r3((it.rot || 0) - deg(Math.atan2(it.z, it.x))), w: it.w, d: it.d, h: it.h, level: it.level || 0 };
-      if (it.zone === 'int' || it.zone === 'ext') o.zone = it.zone;
+      o.zone = it.zone === 'ext' || (it.zone !== 'int' && r > R) ? 'ext' : 'int';
       if (it.model && /^lib-/.test(it.model)) { o.model = it.model; const m = (state.models || []).find(x => x.id === it.model); refs[it.model] = m ? String(m.name || '').slice(0, 60) : it.name; }
       items.push(o);
     });
     return { layout: { id: 'u' + Date.now().toString(36), name: String(name || 'Mon agencement').slice(0, 60), items, refs, diameter: r3(2 * R) }, notes };
   }
-  function restore(saved, Z, model, state, entryAngle, seq) {
+  // opts.scope : 'int' | 'ext' | 'all' (éléments du dessin repris) ; opts.keep : éléments actuels gardés, autour desquels on pose
+  function restore(saved, Z, model, state, entryAngle, seq, opts) {
     const R = Math.max(...Z.section(model, 0).map(p => Math.hypot(p.x, p.z))), st0 = Object.assign({}, state, { items: [] });
+    const scope = opts && opts.scope || 'all', keep = opts && opts.keep || [];
     const items = [], notes = [], polys = [];
     const zone = it => { const c = Z.libOf(it.type).clearance || 0; return c ? Z.itemPolygon(Object.assign({}, it, { w: it.w + 2 * c, d: it.d + 2 * c })) : Z.itemPolygon(it); };
     const ext = it => it.zone === 'ext';
     // dehors : pas de contrôle de paroi ni de hauteur ; dedans : les contrôles du Design
     const fits = it => (ext(it) || !Z.checkItem(model, st0, it).length) && !polys.some(Q => (Q.level === (it.level || 0)) && overlap(Q.p, zone(it)));
+    keep.forEach(it => polys.push({ p: zone(it), level: it.level || 0, kept: true }));
     (saved.items || []).forEach(o => {
       if (!Z.LIBRARY.some(l => l.type === o.type)) return;
+      const oz = o.zone === 'ext' || (!o.zone && o.f > 1) ? 'ext' : 'int';
+      if (scope !== 'all' && scope !== oz) return;
       const it = { id: seq(), type: o.type, name: o.name || Z.libOf(o.type).label, x: 0, z: 0, rot: 0, w: o.w, d: o.d, h: o.h, level: o.level || 0 };
       if (o.zone) it.zone = o.zone; if (o.model && /^lib-/.test(o.model)) it.model = o.model;
       const set = (aDeg, f) => { const th = entryAngle + rad(aDeg), r = f * R; it.x = r3(r * Math.cos(th)); it.z = r3(r * Math.sin(th)); it.rot = r3((((o.turn + deg(th)) % 360) + 360) % 360); };
       let ok = false;
       // à sa place relative, il garde ses voisins tels qu'ils étaient (un tapis sous une table) ; déplacé, il ne gêne personne
-      set(o.a, o.f); ok = ext(o) || !Z.checkItem(model, st0, it).length;
+      set(o.a, o.f); ok = (ext(o) || !Z.checkItem(model, st0, it).length) && !polys.some(Q => Q.kept && Q.level === (it.level || 0) && overlap(Q.p, zone(it)));
       for (let df = 0; !ok && df <= 0.5; df += 0.03) for (const dj of JIT) { set(o.a + dj, ext(o) ? o.f + df : Math.max(0, o.f - df)); if ((ok = fits(it))) break; }
       if (ok) { items.push(it); const P = zone(it); polys.push({ p: P, level: it.level }); }
       else notes.push('« ' + it.name + ' » : pas la place dans ce dôme');
     });
     const models = Object.keys(saved.refs || {}).filter(id => items.some(it => it.model === id)).map(id => ({ id, name: saved.refs[id], data: '' }));
-    return { items, placed: items.length, notes, models };
+    return { items: keep.concat(items), placed: items.length, notes, models };
   }
   // carnet des agencements sauvegardés (mémoire du navigateur) : lecture prudente, jamais d'exception
   const KEY = 'nomadom.agencements.v1';

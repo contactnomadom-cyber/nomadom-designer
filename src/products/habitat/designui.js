@@ -90,7 +90,7 @@
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
-        <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout"></select><button id="dsLayoutGo">Poser</button><button id="dsLayoutDel" title="Supprimer cet agencement sauvegardé" disabled>🗑</button></span></label>
+        <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout"></select><select id="dsLayoutScope" title="Ce que la pose efface et remplace"><option value="int">en remplaçant l'intérieur</option><option value="ext">en remplaçant l'extérieur</option><option value="all">en remplaçant tout (int. + ext.)</option></select><button id="dsLayoutGo">Poser</button><button id="dsLayoutDel" title="Supprimer cet agencement sauvegardé" disabled>🗑</button></span></label>
         <button id="dsLayoutSave" title="Garder l'aménagement actuel dans la liste des agencements">💾 Sauvegarder l'agencement</button>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
       </div>
@@ -204,19 +204,23 @@
     });
     $('dsLayoutGo').addEventListener('click', () => {
       if (!window.Agencements) return;
-      const v = $('dsLayout').value;
-      if (v.indexOf('u:') === 0) {   // agencement sauvegardé : il remplace tout l'aménagement (meubles, objets de décor, mezzanine)
+      const v = $('dsLayout').value, scope = $('dsLayoutScope').value;
+      // ce que la pose efface : l'intérieur (meubles, objets, mezzanine), l'extérieur, ou tout ; le reste est gardé
+      const isExt = it => it.zone === 'ext' || (it.zone !== 'int' && outsideDome(it));
+      const gone = st.items.filter(it => scope === 'all' || (scope === 'ext') === isExt(it)), keep = st.items.filter(it => !gone.includes(it));
+      const what = { int: 'l\'intérieur', ext: 'l\'extérieur', all: 'tout l\'aménagement (intérieur et extérieur)' }[scope];
+      let k = 0; const seq = () => 'i' + Date.now().toString(36) + (k++);
+      if (v.indexOf('u:') === 0) {   // agencement sauvegardé
         const x = Agencements.loadSaved(localStorage).find(l => l.id === v.slice(2)); if (!x) return fillLayouts();
-        if (st.items.length && !confirm('Remplacer tout l\'aménagement actuel (' + st.items.length + ' éléments) par « ' + x.name + ' » ?')) return;
-        let k = 0; const r = Agencements.restore(x, Z, model, st, entryAngle(), () => 'i' + Date.now().toString(36) + (k++));
+        if (gone.length && !confirm('Effacer ' + what + ' (' + gone.length + ' élément(s)) et poser « ' + x.name + ' » ?')) return;
+        const r = Agencements.restore(x, Z, model, st, entryAngle(), seq, { scope, keep });
         st.models = (st.models || []).concat(r.models.filter(m => !(st.models || []).some(o => o.id === m.id)));
         st.items = r.items; sel = null; level = 0; $('dsLevel').value = 0; (st.models || []).forEach(loadModel); changed();
         $('dsProps').insertAdjacentHTML('afterbegin', '<div class="' + (r.notes.length ? 'ds-warn' : 'muted') + '">' + esc(r.placed + ' élément(s) posé(s), tous modifiables.' + (r.notes.length ? ' ' + r.notes.join(' ; ') + '.' : '')) + '</div>');
         return;
       }
-      const n = st.items.filter(it => !it.model && (it.level || 0) === 0).length;
-      if (n && !confirm('Remplacer les ' + n + ' meuble(s) du rez-de-chaussée par cet agencement ? Les objets de décor et la mezzanine restent.')) return;
-      let k = 0; const r = Agencements.place($('dsLayout').value, Z, model, st, entryAngle(), () => 'i' + Date.now().toString(36) + (k++));
+      if (gone.length && !confirm('Effacer ' + what + ' (' + gone.length + ' élément(s)) et poser cet agencement ?')) return;
+      const r = Agencements.place(v, Z, model, st, entryAngle(), seq, { keep, scope });
       st.items = r.items; sel = null; level = 0; $('dsLevel').value = 0; changed();
       $('dsProps').insertAdjacentHTML('afterbegin', '<div class="' + (r.notes.length ? 'ds-warn' : 'muted') + '">' + esc(r.placed + ' meuble(s) posé(s), tous modifiables.' + (r.notes.length ? ' ' + r.notes.join(' ; ') + '.' : '')) + '</div>');
     });
