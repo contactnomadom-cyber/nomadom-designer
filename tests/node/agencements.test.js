@@ -51,5 +51,26 @@ domes.forEach(([name, dome]) => {
   const r = A.place('sejour', Z, model, st, Math.PI / 2, seq);
   check(r.items.some(it => it.id === 'o') && !r.items.some(it => it.id === 'c'), 'objet de décor gardé, ancien meuble remplacé');
 }
+// agencements sauvegardés : même dôme → mêmes places ; autre dôme → places relatives, contrôles respectés
+{
+  const m5 = Z.domeModel(domes[0][1]), m7 = Z.domeModel(domes[2][1]), st = Z.defaultState();
+  st.items = A.place('studio', Z, m5, st, 0.4, seq).items.concat([{ id: 'o', type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 3.4, z: 0.9, rot: 30, w: 1, d: 1, h: 2, level: 0 },
+    { id: 'g', type: 'rect', name: 'Vase', model: 'm-import', x: 0, z: 0, rot: 0, w: 0.3, d: 0.3, h: 0.5, level: 0 }]);
+  st.models = [{ id: 'lib-ol', name: 'Olivier', data: 'AAAA' }, { id: 'm-import', name: 'Vase', data: 'AAAA' }];
+  const c = A.capture('Mon studio', Z, m5, st, 0.4);
+  check(c.layout.name === 'Mon studio' && c.layout.items.length === st.items.length && !JSON.stringify(c.layout).includes('AAAA') && c.layout.refs['lib-ol'] === 'Olivier' && !c.layout.items.find(i => i.name === 'Vase').model && c.notes.length === 1,
+    'sauvegarde : éléments par rapport à l\'entrée, objet de décor par référence, aucun modèle 3D copié, modèle importé à part signalé');
+  const same = A.restore(JSON.parse(JSON.stringify(c.layout)), Z, m5, Z.defaultState(), 0.4, seq);
+  const d = Math.max(...same.items.map((it, i) => Math.hypot(it.x - st.items[i].x, it.z - st.items[i].z)));
+  check(same.placed === st.items.length && d < 0.01 && same.items.every((it, i) => Math.abs(((it.rot - (st.items[i].rot || 0)) % 360 + 540) % 360 - 180) < 0.1) && same.models.length === 1,
+    'même dôme, même entrée : tout revient à sa place (écart ' + Math.round(d * 1000) + ' mm, ' + same.placed + '/' + st.items.length + ', ' + same.models.length + ' réf., rot ' + same.items.map((it, i) => Math.round(it.rot - (st.items[i].rot || 0))).join(' ') + ')');
+  const turned = A.restore(c.layout, Z, m5, Z.defaultState(), 0.4 + Math.PI / 2, seq), it0 = turned.items[0], o0 = st.items[0];
+  check(Math.abs(Math.hypot(it0.x, it0.z) - Math.hypot(o0.x, o0.z)) < 0.01, 'autre entrée : l\'agencement tourne avec la porte');
+  const big = A.restore(c.layout, Z, m7, Z.defaultState(), 1.2, seq), stB = Z.defaultState();
+  check(big.placed >= st.items.length - 1 && big.items.filter(it => it.zone !== 'ext').every(it => !Z.checkItem(m7, stB, it).length), 'dôme Ø 7 m : agencement reposé, contrôles du Design respectés (' + big.placed + ' éléments)');
+  const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+  check(A.loadSaved(mem).length === 0 && A.saveSaved(mem, [c.layout]) && A.loadSaved(mem)[0].name === 'Mon studio', 'carnet des agencements : lu et écrit');
+  mem.v = '{pas du json'; check(A.loadSaved(mem).length === 0, 'carnet illisible : liste vide, sans erreur');
+}
 console.log('\n' + (fails.length ? fails.length + ' contrôle(s) en échec' : 'Agencements OK (' + n + ' contrôles)'));
 process.exit(fails.length ? 1 : 0);

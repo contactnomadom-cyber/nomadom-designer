@@ -87,10 +87,22 @@ with sync_playwright() as p:
     pg.wait_for_function('() => CoverDesign._topView("lib-ol")', timeout=15000)
     check(pg.evaluate('() => CoverDesign._topView("lib-ol")'), "plan 2D : l'objet importé est dessiné par sa vue de dessus")
     # agencement prêt à l'emploi : posé, modifiable, objet de décor gardé
-    pg.once('dialog', lambda d: d.accept())
+    pg.on('dialog', lambda d: d.accept('Studio Ardennes') if d.type == 'prompt' else d.accept())   # confirmations et nom de l'agencement
     pg.select_option('#dsLayout', 'studio'); pg.click('#dsLayoutGo'); pg.wait_for_timeout(500)
     lay = pg.evaluate('() => CoverDesign.state().items.map(i => i.type + (i.model ? ":" + i.model : ""))')
     check(len(lay) >= 6 and 'frigo' in lay and 'lit1:lib-ol' in lay, "agencement « Studio avec cuisine » posé, objet de décor gardé (%d éléments)" % len(lay))
+    # sauvegarder l'agencement : il rejoint la liste, après les agencements prêts à l'emploi, et se repose
+    pg.click('#dsLayoutSave'); pg.wait_for_timeout(300)
+    opts = pg.evaluate('() => [...document.querySelectorAll("#dsLayout option")].map(o => o.textContent)')
+    check(opts[:4] == ['Suite (lit + bain)', 'Studio avec cuisine', 'Séjour / salon', 'Yoga / atelier'] and opts[4:] == ['Studio Ardennes'] and not pg.is_disabled('#dsLayoutDel'),
+          'agencement sauvegardé : dans la liste après les prêts à l\'emploi (%s)' % ' · '.join(opts))
+    before_l = pg.evaluate('() => CoverDesign.state().items.length')
+    pg.evaluate('() => CoverDesign.restore(Object.assign({}, CoverDesign.state(), { items: [] }))')
+    pg.click('#dsLayoutGo'); pg.wait_for_timeout(600)
+    after_l = pg.evaluate('() => CoverDesign.state().items.map(i => i.model || i.type)')
+    check(len(after_l) == before_l and 'lib-ol' in after_l, 'agencement sauvegardé reposé : %d éléments, objet de décor compris' % len(after_l))
+    pg.click('#dsLayoutDel'); pg.wait_for_timeout(300)
+    check(pg.evaluate('() => document.querySelectorAll("#dsLayout option").length') == 4, 'agencement sauvegardé supprimé de la liste')
     pg.evaluate('() => CoverDesign.restore(ProjetUI.capture().design)')
     pg.click('#tabVitrine'); pg.wait_for_timeout(300)
     pg.check('input[data-vt-on="%s"]' % made['id'])

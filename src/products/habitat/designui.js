@@ -90,7 +90,8 @@
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
-        <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout">${(window.Agencements ? Agencements.LAYOUTS : []).map(l => '<option value="' + l.id + '">' + esc(l.label) + '</option>').join('')}</select><button id="dsLayoutGo">Poser</button></span></label>
+        <label>Agencement prêt à l'emploi<span style="display:flex;gap:4px"><select id="dsLayout"></select><button id="dsLayoutGo">Poser</button><button id="dsLayoutDel" title="Supprimer cet agencement sauvegardé" disabled>🗑</button></span></label>
+        <button id="dsLayoutSave" title="Garder l'aménagement actuel dans la liste des agencements">💾 Sauvegarder l'agencement</button>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
       </div>
       <div class="toolbar foldable folded" id="dsDecorBar"><span class="group-title">Bibliothèque de décor</span><span class="fold-sum">archive .zip · .glb / .gltf</span>
@@ -183,8 +184,36 @@
     $('ds3dAmb').addEventListener('change', e => { amb3 = e.target.value; dirty3 = true; draw3D(); });
     $('dsQual').addEventListener('change', e => { if (eng && eng.setQuality) { eng.setQuality(e.target.value === '1'); draw3D(); } });
     // agencement prêt à l'emploi : remplace les meubles du rez-de-chaussée (objets de décor et mezzanine gardés), tourné vers l'entrée
+    fillLayouts();
+    $('dsLayout').addEventListener('change', () => { $('dsLayoutDel').disabled = $('dsLayout').value.indexOf('u:') !== 0; });
+    // sauvegarder l'aménagement actuel : il rejoint la liste, après les agencements prêts à l'emploi
+    $('dsLayoutSave').addEventListener('click', () => {
+      if (!window.Agencements || !st.items.length) return alertBox('Rien à sauvegarder : l\'aménagement est vide.');
+      const name = prompt('Nom de l\'agencement', 'Mon agencement'); if (name === null) return;
+      const c = Agencements.capture(name.trim() || 'Mon agencement', Z, model, st, entryAngle()), list = Agencements.loadSaved(localStorage);
+      list.push(c.layout);
+      if (!Agencements.saveSaved(localStorage, list)) return alertBox('Sauvegarde impossible : mémoire du navigateur pleine.');
+      fillLayouts('u:' + c.layout.id);
+      $('dsProps').insertAdjacentHTML('afterbegin', '<div class="muted">✔ « ' + esc(c.layout.name) + ' » sauvegardé (' + c.layout.items.length + ' éléments).' + (c.notes.length ? ' ' + esc(c.notes.join(' ; ')) + '.' : '') + '</div>');
+    });
+    $('dsLayoutDel').addEventListener('click', () => {
+      const v = $('dsLayout').value; if (v.indexOf('u:') !== 0) return;
+      const list = Agencements.loadSaved(localStorage), x = list.find(l => l.id === v.slice(2));
+      if (!x || !confirm('Supprimer l\'agencement « ' + x.name + ' » de la liste ?')) return;
+      Agencements.saveSaved(localStorage, list.filter(l => l !== x)); fillLayouts();
+    });
     $('dsLayoutGo').addEventListener('click', () => {
       if (!window.Agencements) return;
+      const v = $('dsLayout').value;
+      if (v.indexOf('u:') === 0) {   // agencement sauvegardé : il remplace tout l'aménagement (meubles, objets de décor, mezzanine)
+        const x = Agencements.loadSaved(localStorage).find(l => l.id === v.slice(2)); if (!x) return fillLayouts();
+        if (st.items.length && !confirm('Remplacer tout l\'aménagement actuel (' + st.items.length + ' éléments) par « ' + x.name + ' » ?')) return;
+        let k = 0; const r = Agencements.restore(x, Z, model, st, entryAngle(), () => 'i' + Date.now().toString(36) + (k++));
+        st.models = (st.models || []).concat(r.models.filter(m => !(st.models || []).some(o => o.id === m.id)));
+        st.items = r.items; sel = null; level = 0; $('dsLevel').value = 0; (st.models || []).forEach(loadModel); changed();
+        $('dsProps').insertAdjacentHTML('afterbegin', '<div class="' + (r.notes.length ? 'ds-warn' : 'muted') + '">' + esc(r.placed + ' élément(s) posé(s), tous modifiables.' + (r.notes.length ? ' ' + r.notes.join(' ; ') + '.' : '')) + '</div>');
+        return;
+      }
       const n = st.items.filter(it => !it.model && (it.level || 0) === 0).length;
       if (n && !confirm('Remplacer les ' + n + ' meuble(s) du rez-de-chaussée par cet agencement ? Les objets de décor et la mezzanine restent.')) return;
       let k = 0; const r = Agencements.place($('dsLayout').value, Z, model, st, entryAngle(), () => 'i' + Date.now().toString(36) + (k++));
@@ -363,6 +392,15 @@
   }
 
   // segment de paroi i (bord bas) et position d'une ouverture
+  // liste des agencements : prêts à l'emploi, puis ceux sauvegardés dans ce navigateur
+  function fillLayouts(pick) {
+    const el = $('dsLayout'); if (!el || !window.Agencements) return;
+    const mine = Agencements.loadSaved(localStorage);
+    el.innerHTML = '<optgroup label="Prêts à l\'emploi">' + Agencements.LAYOUTS.map(l => '<option value="' + l.id + '">' + esc(l.label) + '</option>').join('') + '</optgroup>' +
+      (mine.length ? '<optgroup label="Mes agencements">' + mine.map(l => '<option value="u:' + esc(l.id) + '">' + esc(l.name) + '</option>').join('') + '</optgroup>' : '');
+    if (pick) el.value = pick;
+    $('dsLayoutDel').disabled = el.value.indexOf('u:') !== 0;
+  }
   // direction de l'entrée : porte ou baie du Design, sinon ouverture au sol tracée dans Base, sinon +z
   function entryAngle() {
     const d = st.openings.find(o => o.type === 'porte' || o.type === 'baie');

@@ -139,7 +139,55 @@
     return { items: keep.concat(items), placed: items.length, notes };
   }
 
-  const Agencements = { LAYOUTS, place, overlap };
+  // ---- agencements sauvegardés par l'atelier ----
+  // Chaque élément est gardé par rapport à l'entrée (angle) et au rayon du dôme (fraction) : reposé dans un autre dôme,
+  // il reprend la même place relative ; s'il n'y passe plus, il cherche une place voisine, sinon il est laissé de côté.
+  // Objets de décor : seulement la référence à la bibliothèque (« lib-… ») ; un modèle 3D importé à part n'est pas gardé.
+  const SAVED_MAX = 40, ITEM_MAX = 120;
+  function capture(name, Z, model, state, entryAngle) {
+    const R = Math.max(...Z.section(model, 0).map(p => Math.hypot(p.x, p.z))), notes = [], refs = {};
+    const items = [];
+    (state.items || []).forEach(it => {
+      if (items.length >= ITEM_MAX) return;
+      if (it.model && !/^lib-/.test(it.model)) { notes.push('« ' + it.name + ' » : modèle 3D importé à part, gardé en meuble simple'); }
+      const r = Math.hypot(it.x, it.z), a = Math.atan2(it.z, it.x) - entryAngle;
+      const o = { type: it.type, name: String(it.name || '').slice(0, 60), a: r3(deg(a)), f: r3(r / R), turn: r3((it.rot || 0) - deg(Math.atan2(it.z, it.x))), w: it.w, d: it.d, h: it.h, level: it.level || 0 };
+      if (it.zone === 'int' || it.zone === 'ext') o.zone = it.zone;
+      if (it.model && /^lib-/.test(it.model)) { o.model = it.model; const m = (state.models || []).find(x => x.id === it.model); refs[it.model] = m ? String(m.name || '').slice(0, 60) : it.name; }
+      items.push(o);
+    });
+    return { layout: { id: 'u' + Date.now().toString(36), name: String(name || 'Mon agencement').slice(0, 60), items, refs, diameter: r3(2 * R) }, notes };
+  }
+  function restore(saved, Z, model, state, entryAngle, seq) {
+    const R = Math.max(...Z.section(model, 0).map(p => Math.hypot(p.x, p.z))), st0 = Object.assign({}, state, { items: [] });
+    const items = [], notes = [], polys = [];
+    const zone = it => { const c = Z.libOf(it.type).clearance || 0; return c ? Z.itemPolygon(Object.assign({}, it, { w: it.w + 2 * c, d: it.d + 2 * c })) : Z.itemPolygon(it); };
+    const ext = it => it.zone === 'ext';
+    // dehors : pas de contrôle de paroi ni de hauteur ; dedans : les contrôles du Design
+    const fits = it => (ext(it) || !Z.checkItem(model, st0, it).length) && !polys.some(Q => (Q.level === (it.level || 0)) && overlap(Q.p, zone(it)));
+    (saved.items || []).forEach(o => {
+      if (!Z.LIBRARY.some(l => l.type === o.type)) return;
+      const it = { id: seq(), type: o.type, name: o.name || Z.libOf(o.type).label, x: 0, z: 0, rot: 0, w: o.w, d: o.d, h: o.h, level: o.level || 0 };
+      if (o.zone) it.zone = o.zone; if (o.model && /^lib-/.test(o.model)) it.model = o.model;
+      const set = (aDeg, f) => { const th = entryAngle + rad(aDeg), r = f * R; it.x = r3(r * Math.cos(th)); it.z = r3(r * Math.sin(th)); it.rot = r3((((o.turn + deg(th)) % 360) + 360) % 360); };
+      let ok = false;
+      // à sa place relative, il garde ses voisins tels qu'ils étaient (un tapis sous une table) ; déplacé, il ne gêne personne
+      set(o.a, o.f); ok = ext(o) || !Z.checkItem(model, st0, it).length;
+      for (let df = 0; !ok && df <= 0.5; df += 0.03) for (const dj of JIT) { set(o.a + dj, ext(o) ? o.f + df : Math.max(0, o.f - df)); if ((ok = fits(it))) break; }
+      if (ok) { items.push(it); const P = zone(it); polys.push({ p: P, level: it.level }); }
+      else notes.push('« ' + it.name + ' » : pas la place dans ce dôme');
+    });
+    const models = Object.keys(saved.refs || {}).filter(id => items.some(it => it.model === id)).map(id => ({ id, name: saved.refs[id], data: '' }));
+    return { items, placed: items.length, notes, models };
+  }
+  // carnet des agencements sauvegardés (mémoire du navigateur) : lecture prudente, jamais d'exception
+  const KEY = 'nomadom.agencements.v1';
+  function loadSaved(storage) {
+    try { const v = JSON.parse(storage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string' && Array.isArray(x.items)).slice(0, SAVED_MAX) : []; } catch (e) { return []; }
+  }
+  function saveSaved(storage, list) { try { storage.setItem(KEY, JSON.stringify(list.slice(0, SAVED_MAX))); return true; } catch (e) { return false; } }
+
+  const Agencements = { LAYOUTS, place, overlap, capture, restore, loadSaved, saveSaved, KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = Agencements;
   else global.Agencements = Agencements;
 })(typeof window !== 'undefined' ? window : globalThis);
