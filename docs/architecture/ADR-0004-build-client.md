@@ -46,3 +46,14 @@ Le point 5 (« rendu 3D léger, sans Three.js ») est remplacé, à la demande d
   contrôle que le catalogue ne contient que ces clés et aucun terme d'atelier ; l'onglet refuse un nom ou une description qui en contient.
 - L'atelier embarque la page et les modules de la vitrine (≈ 155 ko) et refait le fichier de la vitrine **à l'identique octet pour octet**
   quand le catalogue est vide (tests/node/client-catalogue.test.js).
+
+## Amendement — NOMAD-2026-015 (26/12/2026), décision de Nathan : « moteur atelier »
+
+- Demande : la vitrine montre un modèle **tel qu'il sort de l'atelier** (Kumiko, mezzanine, ouvertures, plancher, portes, meubles).
+- Décidé : l'atelier calcule le rendu 3D de l'onglet Design et n'en publie que les **triangles colorés** (13 octets par point,
+  précision 2 mm, compressés) et la place des objets de décor .glb. Aucun nom, aucune cote, aucune liste de pièces.
+- La vitrine reçoit le **seul moteur d'affichage** de l'atelier (`src/rendering/design3d-three.js`, exception nommée dans le
+  coffre-fort, sans aucun terme de fabrication). Le constructeur de scène (`design3d.js`) et les modules de fabrication restent interdits.
+- Visiteur : modèle fixé, seule la couleur de la toile change ; « Configurer un autre dôme » revient au configurateur simple.
+- Limite assumée : un visiteur averti peut extraire la forme 3D visible (comme d'une photo en 3D) ; pas les plans ni les débits.
+

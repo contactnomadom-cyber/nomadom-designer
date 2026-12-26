@@ -67,6 +67,32 @@
     return { catalogue: { kind: C.KIND, version: C.VERSION, models, assets }, report };
   }
   // fichier de la vitrine : sa page (insérée à l'assemblage) + les modules déjà présents dans l'atelier + le catalogue
+  // rendu 3D de l'atelier pour chaque modèle (NOMAD-2026-015) : chaque projet est rejoué un instant dans l'atelier,
+  // le Design en donne les triangles colorés, puis le dôme en cours est remis tel quel
+  const toB64s = u8 => toB64(u8);
+  async function gzip(u8) {
+    const cs = new global.CompressionStream('gzip'), out = new global.Response(new global.Blob([u8]).stream().pipeThrough(cs));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  async function withScenes(b) {
+    const D = global.CoverDesign, PU = global.ProjetUI, cat = b.catalogue;
+    if (!D || !D.sceneForVitrine || !PU || !global.CompressionStream) return b;
+    const done = b.report.filter(x => x.r && x.r.ok), packs = [];
+    const here = done.some(x => x.e.id !== CURRENT) ? PU.capture() : null;
+    try {
+      done.forEach(x => {
+        if (x.e.id !== CURRENT) PU.restore(x.e.snap);
+        const sc = D.sceneForVitrine(); if (!sc) { x.r.notes.push('rendu 3D de l\'atelier indisponible : vue simplifiée'); return; }
+        const p = C.packScene(sc.draws), glb = sc.glb.map(it => Object.assign({}, it, { model: C.assetId(it.model) }));
+        glb.filter(it => !cat.assets[it.model]).forEach(it => x.r.notes.push('« ' + it.name + ' » : modèle 3D absent, non montré dans le rendu de l\'atelier'));
+        packs.push({ id: x.r.model.id, meta: { radius: sc.radius, height: sc.height, mezzH: sc.mezzH, yaw: x.r.model.phi, draws: p.draws, glb: glb.filter(it => cat.assets[it.model]) }, bytes: p.bytes });
+      });
+    } finally { if (here) PU.restore(here); }
+    cat.scenes = {};
+    // filtrées comme à la réception : seulement les nombres admis (aucun nom, aucune autre donnée)
+    for (const p of packs) { const sc = C.cleanScene(Object.assign(p.meta, { data: toB64s(await gzip(p.bytes)) }), cat.assets); if (sc) cat.scenes[p.id] = sc; }
+    return b;
+  }
   function vitrineHtml(catalogue) {
     const shell = JSON.parse($('vitrine-shell').textContent);
     return C.assemble(shell, id => { const el = $(id); return el ? el.textContent : null; }, catalogue);
@@ -116,15 +142,22 @@
   });
   root.addEventListener('click', ev => {
     const t = ev.target;
-    if (t.id === 'vtPreview') { const fr = $('vtFrame'); fr.hidden = false; fr.srcdoc = vitrineHtml(build().catalogue); fr.scrollIntoView({ block: 'start' }); }
-    else if (t.id === 'vtPublish') {
-      const b = build(), html = vitrineHtml(b.catalogue);
+    if (t.id !== 'vtPreview' && t.id !== 'vtPublish') return;
+    if (busy) return; busy = true; t.disabled = true; const label = t.textContent; t.textContent = '⏳ Rendu 3D de l\'atelier…';
+    withScenes(build()).then(b => act(t.id, b)).catch(err => { msg = '⚠ ' + err.message; msgKind = 'err'; render(); })
+      .finally(() => { busy = false; t.disabled = false; t.textContent = label; });
+  });
+  let busy = false;
+  function act(id, b) {
+    if (id === 'vtPreview') { const fr = $('vtFrame'); fr.hidden = false; fr.srcdoc = vitrineHtml(b.catalogue); fr.scrollIntoView({ block: 'start' }); }
+    else {
+      const html = vitrineHtml(b.catalogue);
       if (RESERVED.test(JSON.stringify(C.textOnly(b.catalogue)))) { msg = '⚠ Publication refusée : un texte du catalogue contient un mot réservé à l\'atelier.'; msgKind = 'err'; render(); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = OUT; document.body.appendChild(a); a.click(); a.remove();
       global.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       msg = '✔ Fichier « ' + OUT + ' » enregistré : ' + b.catalogue.models.length + ' modèle(s), ' + Math.round(html.length / 1024) + ' ko.'; msgKind = 'ok'; render();
     }
-  });
+  }
 
   function show() {
     VIEWS.forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });

@@ -13,7 +13,9 @@ La vitrine reprend de chaque projet : la forme (Base), les ouvertures tracées (
 avec sa porte d'aplomb ou son sas ; les autres deviennent des fenêtres), les portes et fenêtres posées dans le Design, les meubles
 du Design (pas ceux de la mezzanine), les objets de la bibliothèque de décor (intérieur et extérieur, avec leur modèle 3D .glb ;
 au-delà d'environ 18 Mo de modèles, les suivants sont montrés en volume simple) et la couleur. Choisir un modèle montre son aménagement à lui,
-sans le décor proposé par la vitrine. Le visiteur part du modèle et peut encore tout changer.
+sans le décor proposé par la vitrine. Depuis NOMAD-2026-015, le modèle est montré **avec le rendu 3D de l'onglet Design**
+(Kumiko, mezzanine, plancher, portes, ouvertures, meubles) : il est fixé, le visiteur choisit seulement la couleur de la toile,
+ou « Configurer un autre dôme » pour repartir du configurateur simple.
 Un modèle hors du catalogue de vente (ex. 2V) s'affiche « sur devis, à valider en atelier », prix du kit « à chiffrer ».
 Rien de la fabrication n'est publié ; un nom qui contient un mot d'atelier est refusé.
 

@@ -110,14 +110,14 @@
     // aération (vent.js) : flèches d'air, entrées en bleu, sortie par la coupole en orange
     let ventGroup = new T.Group(); scene.add(ventGroup);
     const clip = new T.Plane(new T.Vector3(0, 0, -1), 1e6);
-    // plan de coupe horizontal : ne coupe que la couverture (toile / liège), jamais la structure
+    // plan de section horizontal : ne coupe que la couverture (toile / liège), jamais la structure
     const capTop = new T.Plane(new T.Vector3(0, -1, 0), 1e6);
     let hiQ = true;
     const tex = { real: null, maq: null };
     const texSet = maq => (tex[maq ? 'maq' : 'real'] = tex[maq ? 'maq' : 'real'] || { planks: planks(maq), grain: grain(maq), fabric: fabric(), cork: cork(), grass: grass() });
     const glbCache = new Map(); // id -> Promise(gltf)
     let content = new T.Group(); scene.add(content);
-    let bounds = { r: 4, h: 3 }, style = 'real', cover = 'toile';
+    let bounds = { r: 4, h: 3 }, style = 'real', cover = 'toile', tint = null;   // tint : couleur de toile imposée (vitrine)
 
     // matériau selon le code matière de design3d.js
     function material(code, clipOn, maq, alpha) {
@@ -146,7 +146,7 @@
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
         idx.forEach((i, j) => { const o = i * 13;
           pos.set([data[o], data[o + 1], data[o + 2]], j * 3); nor.set([data[o + 3], data[o + 4], data[o + 5]], j * 3);
-          for (let k = 0; k < 3; k++) col[j * 3 + k] = Math.pow(data[o + 6 + k], 2.2); // couleurs sRGB -> linéaire
+          for (let k = 0; k < 3; k++) col[j * 3 + k] = Math.pow(tint && code === 5 ? tint[k] : data[o + 6 + k], 2.2); // couleurs sRGB -> linéaire
           // coordonnées de texture « monde » : plancher et sol à plat, bois le long de la pièce
           const ax = Math.abs(data[o + 3]), ay = Math.abs(data[o + 4]);
           if (code === 1 || code === 7) { uv[j * 2] = data[o] / 2; uv[j * 2 + 1] = data[o + 2] / 2; if (code === 7) { uv[j * 2] *= 2; uv[j * 2 + 1] *= 2; } }
@@ -187,7 +187,7 @@
 
     // construit toute la scène à partir de l'aménagement
     function update(Z, model, st, opts, onAsync) {
-      photoStop();
+      photoStop(); tint = null;
       style = opts.style;
       cover = opts.cover === 'liege' ? 'liege' : 'toile';
       capTop.constant = opts.coverTop > 0 ? opts.coverTop : 1e6;   // couverture coupée à cette hauteur (m)
@@ -202,22 +202,38 @@
         const st2 = Object.assign({}, st, { items: st.items.filter(it => !glbItems.has(it.id)) });
         draws = global.Design3D.buildScene(Z, model, st2, Object.assign({}, opts, { models: new Map() })).draws;
       }
+      fill(draws, st.items.filter(it => glbItems.has(it.id)), id => (st.models.find(x => x.id === id) || {}).data, st.mezz.h, maq, onAsync);
+      look(model, opts, maq);
+    }
+    // scène déjà calculée par l'atelier (vitrine, NOMAD-2026-015) : mêmes matières, lumière, ciel et ombres que l'onglet Design
+    // sc = { draws: [{ data: Float32Array (13 / sommet), alpha, shadow }], glb: [{ model, x, z, rot, w, d, h, level }], radius, height, mezzH }
+    function show(sc, glbData, opts, onAsync) {
+      photoStop(); style = 'real'; cover = 'toile'; capTop.constant = 1e6;
+      tint = opts.tint || null;
+      scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
+      fill(sc.draws, (sc.glb || []).filter(it => glbData(it.model)), glbData, sc.mezzH || 0, false, onAsync);
+      look({ radius: sc.radius, height: sc.height }, opts, false);
+    }
+    function fill(draws, glbList, glbData, mezzH, maq, onAsync) {
       draws.forEach(d => meshesFrom(d.data, maq, d.alpha || 1, d.shadow !== false).forEach(m => content.add(m)));
       // modèles .glb : posés à leur place, aux dimensions de l'élément
-      st.items.filter(it => glbItems.has(it.id)).forEach(it => {
-        const m = st.models.find(x => x.id === it.model);
-        loadGLB(m.id, m.data).then(gltf => {
+      const box0 = content;
+      glbList.forEach(it => {
+        loadGLB(it.model, glbData(it.model)).then(gltf => {
+          if (content !== box0) return;   // scène remplacée entre-temps
           const obj = gltf.scene.clone(true), box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3());
           const holder = new T.Group(); holder.add(obj);
           obj.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
           holder.scale.set(it.w / (size.x || 1), it.h / (size.y || 1), it.d / (size.z || 1));
           const wrap = new T.Group(); wrap.add(holder);
-          wrap.position.set(it.x, (it.level || 0) ? st.mezz.h : 0, it.z); wrap.rotation.y = -(it.rot || 0) * Math.PI / 180;
+          wrap.position.set(it.x, (it.level || 0) ? mezzH : 0, it.z); wrap.rotation.y = -(it.rot || 0) * Math.PI / 180;
           obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true;
             if (maq) { o.material = new T.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.85 }); } else o.userData.keepMat = true; } });
           content.add(wrap); if (onAsync) onAsync();
         }).catch(() => {});
       });
+    }
+    function look(model, opts, maq) {
       bounds = { r: model.radius, h: model.height };
       // ambiance : la maquette garde son fond neutre ; le rendu réaliste suit l'ambiance choisie
       amb = maq ? null : (AMBIANCES[opts.ambiance] || AMBIANCES.jour);
@@ -288,7 +304,7 @@
 
     // ---------------- rendu photo (lancer de rayons, three-gpu-pathtracer) ----------------
     // Calcule l'image progressivement (échantillons successifs) sur la même scène.
-    // Limites : le plan de coupe n'est pas pris en compte (toile vue entière),
+    // Limites : le plan de section n'est pas pris en compte (toile vue entière),
     // le ciel physique (shader) est remplacé par un ciel en dégradé.
     let pt = null, ptRaf = 0, photo = null;
     const envTexs = {};
@@ -384,7 +400,7 @@
       su.sunPosition.value.copy(d);
       renderer.render(scene, camera);
     }
-    return { isThree: true, update, render, setSun, setVent, photoStart, photoStop, snapshot, photoBusy: () => !!ptRaf, canPhoto: !!K.WebGLPathTracer, setQuality(v) { hiQ = v; sun.castShadow = v; renderer.shadowMap.type = v ? T.PCFSoftShadowMap : T.BasicShadowMap; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); canvas.width = 0; }, renderer };
+    return { isThree: true, update, show, render, setSun, setVent, photoStart, photoStop, snapshot, photoBusy: () => !!ptRaf, canPhoto: !!K.WebGLPathTracer, setQuality(v) { hiQ = v; sun.castShadow = v; renderer.shadowMap.type = v ? T.PCFSoftShadowMap : T.BasicShadowMap; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); canvas.width = 0; }, renderer };
   }
 
   // ciel du rendu photo (lancer de rayons) : dégradé zénith / horizon / sol de l'ambiance ; gris clair en maquette

@@ -20,6 +20,10 @@
   #stage { position: absolute; inset: 0; }
   #view { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; background: var(--bg); }
   #view:active { cursor: grabbing; }
+  #viewAtelier { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; background: var(--bg); }
+  #modelLock { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(255,253,248,.9); box-shadow: 0 1px 5px rgba(0,0,0,.08); font-size: 13px; line-height: 1.45; }
+  #modelLock button { margin-top: 6px; border: 1px solid var(--ink-dim); background: none; border-radius: 14px; padding: 4px 12px; cursor: pointer; }
+  body.locked .unlock-only { display: none !important; }
   #view.picking { cursor: pointer; }
   #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; padding: 3px 9px; border-radius: 12px; will-change: transform; }
@@ -163,6 +167,7 @@
 <div class="wrap">
   <div id="stage">
     <canvas id="view" aria-label="Dôme en 3D : glisser pour tourner autour"></canvas>
+    <canvas id="viewAtelier" hidden aria-label="Modèle de l'atelier en 3D : glisser pour tourner autour"></canvas>
     <div id="labels" aria-hidden="true"></div>
     <div class="brand">Nomad'Om<small>Dômes géodésiques</small></div>
     <div id="tools" role="toolbar" aria-label="Vue">
@@ -186,6 +191,8 @@
   <aside id="panel">
     <div class="body">
       <ol id="steps" aria-label="Étapes"></ol>
+      <div id="modelLock" hidden>Ce modèle est montré tel qu'il sort de notre atelier : forme, ouvertures, plancher, mezzanine, Kumiko et aménagement.
+        Vous choisissez la couleur de la toile, puis demandez le devis.<br><button type="button" id="modelLeave">Configurer un autre dôme</button></div>
 
       <section class="step" data-step="0">
         <h2>Pour quoi faire ?</h2>
@@ -246,8 +253,8 @@
         <h2>Couleur et abords</h2>
         <p class="lead">La teinte de la toile, à voir de jour comme de nuit.</p>
         <div id="colorList" role="radiogroup" aria-label="Couleur de la toile"></div>
-        <label class="lbl">Autour du dôme</label>
-        <div id="outdoorList" aria-label="Aménagement extérieur"></div>
+        <label class="lbl unlock-only">Autour du dôme</label>
+        <div id="outdoorList" class="unlock-only" aria-label="Aménagement extérieur"></div>
         <div class="hint">Décor pour se projeter : non compris dans le prix.</div>
       </section>
 
@@ -284,6 +291,7 @@
 <script id="tarifs-src">{{MODULE:tarifs-src}}</script>
 <script id="prix-src">{{MODULE:prix-src}}</script>
 <script id="scene3d-src">{{MODULE:scene3d-src}}</script>
+<script id="design3d-three-src">{{MODULE:design3d-three-src}}</script>
 <script type="application/json" id="catalogue-data">{{MODULE:catalogue-data}}</script>
 <script id="catalogue-src">{{MODULE:catalogue-src}}</script>
 <script id="client-app-src">{{MODULE:client-app-src}}</script>

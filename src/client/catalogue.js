@@ -32,7 +32,44 @@
   }
   const emptyCatalogue = () => ({ kind: KIND, version: VERSION, models: [] });
   // catalogue sans les modèles 3D (contrôle des textes : le base64 d'un .glb n'est pas du texte)
-  const textOnly = c => Object.assign({}, c, { assets: undefined });
+  const textOnly = c => Object.assign({}, c, { assets: undefined, scenes: undefined });
+
+  // Rendu 3D de l'atelier (NOMAD-2026-015) : triangles colorés du Design, sans aucune donnée de fabrication.
+  // Un sommet = 13 octets : position (entiers de 2 mm), normale, couleur, matière (+ coupe). Compressé par le navigateur.
+  const Q = 500, B64 = /^[A-Za-z0-9+/]*={0,2}$/, MAX_VERTS = 600000;
+  function packScene(draws) {
+    const N = draws.reduce((a, d) => a + d.data.length / 13, 0);
+    const pos = new Int16Array(N * 3), nor = new Int8Array(N * 3), col = new Uint8Array(N * 3), mat = new Uint8Array(N);
+    const cl = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
+    let i = 0;
+    draws.forEach(d => { for (let o = 0; o < d.data.length; o += 13, i++) { const v = d.data;
+      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = cl(v[o + k] * Q, -32767, 32767); nor[i * 3 + k] = cl(v[o + 3 + k] * 127, -127, 127); col[i * 3 + k] = cl(v[o + 6 + k] * 255, 0, 255); }
+      mat[i] = cl(v[o + 9], 0, 120) * 2 + (v[o + 10] > 0.5 ? 1 : 0); } });
+    const bytes = new Uint8Array(N * 13);
+    bytes.set(new Uint8Array(pos.buffer), 0); bytes.set(new Uint8Array(nor.buffer), N * 6); bytes.set(col, N * 9); bytes.set(mat, N * 12);
+    return { draws: draws.map(d => ({ n: d.data.length / 13, alpha: +d.alpha || 1, shadow: d.shadow !== false })), bytes };
+  }
+  function unpackScene(meta, bytes) {
+    const N = meta.draws.reduce((a, d) => a + d.n, 0);
+    if (!bytes || bytes.length !== N * 13) return null;
+    const buf = bytes.slice().buffer, pos = new Int16Array(buf, 0, N * 3), nor = new Int8Array(buf, N * 6, N * 3), col = new Uint8Array(buf, N * 9, N * 3), mat = new Uint8Array(buf, N * 12, N);
+    let i = 0;
+    const draws = meta.draws.map(d => { const f = new Float32Array(d.n * 13);
+      for (let j = 0; j < d.n; j++, i++) { const o = j * 13;
+        for (let k = 0; k < 3; k++) { f[o + k] = pos[i * 3 + k] / Q; f[o + 3 + k] = nor[i * 3 + k] / 127; f[o + 6 + k] = col[i * 3 + k] / 255; }
+        f[o + 9] = mat[i] >> 1; f[o + 10] = mat[i] & 1; }
+      return { data: f, alpha: d.alpha, shadow: d.shadow }; });
+    return draws;
+  }
+  // description d'une scène reçue : nombres bornés, objets .glb dont le modèle existe
+  function cleanScene(x, assets) {
+    if (!isObj(x) || typeof x.data !== 'string' || !B64.test(x.data) || !Array.isArray(x.draws) || !x.draws.length || x.draws.length > 12) return null;
+    const draws = x.draws.map(d => ({ n: Math.round(num(isObj(d) ? d.n : 0, 0, MAX_VERTS, 0)), alpha: num(isObj(d) ? d.alpha : 1, 0.05, 1, 1), shadow: !(isObj(d) && d.shadow === false) }));
+    if (x.draws.reduce((a, d) => a + (isObj(d) && Number.isFinite(+d.n) ? +d.n : Infinity), 0) > MAX_VERTS) return null;
+    const glb = (Array.isArray(x.glb) ? x.glb : []).filter(it => isObj(it) && assets[assetId(it.model)]).slice(0, MAX_ITEMS).map(it => ({ model: assetId(it.model),
+      x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0), w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 1), level: it.level > 0 ? 1 : 0 }));
+    return { radius: num(x.radius, 0.5, 20, 2.5), height: num(x.height, 0.3, 20, 2.5), mezzH: num(x.mezzH, 0, 6, 0), yaw: num(x.yaw, -10, 10, 0), draws, glb, data: x.data };
+  }
 
   // rotation dans le plan (x, z), même sens que les éléments du Design (angle de atan2(z, x))
   const turn = (x, z, phi) => [x * Math.cos(phi) - z * Math.sin(phi), x * Math.sin(phi) + z * Math.cos(phi)];
@@ -144,7 +181,9 @@
           label: cleanText(it.label, 40) || ITEM_LABELS[it.type], zone: it.zone === 'ext' ? 'ext' : 'int', x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0),
           w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 0.8) }, assets[assetId(it.asset)] ? { asset: assetId(it.asset) } : {})) });
     });
-    return { kind: KIND, version: VERSION, models, assets };
+    const scenes = {};
+    if (isObj(c.scenes)) models.forEach(m => { const sc = cleanScene(c.scenes[m.id], assets); if (sc) scenes[m.id] = sc; });
+    return { kind: KIND, version: VERSION, models, assets, scenes };
   }
 
   // tourne un dôme fraîchement calculé (l'entrée du modèle face à la caméra) ; les indices de triangles ne changent pas
@@ -165,7 +204,7 @@
     });
   }
 
-  const Catalogue = { KIND, VERSION, GLB64, textOnly, ITEM_TYPES, ITEM_LABELS, cleanText, emptyCatalogue, baseParams, fromProject, validate, turnDome, turn, assemble };
+  const Catalogue = { KIND, VERSION, GLB64, textOnly, packScene, unpackScene, cleanScene, assetId, ITEM_TYPES, ITEM_LABELS, cleanText, emptyCatalogue, baseParams, fromProject, validate, turnDome, turn, assemble };
   if (typeof module !== 'undefined' && module.exports) module.exports = Catalogue;
   else global.Catalogue = Catalogue;
 })(typeof window !== 'undefined' ? window : globalThis);

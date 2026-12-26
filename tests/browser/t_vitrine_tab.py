@@ -99,24 +99,41 @@ with sync_playwright() as p:
     check(dl.value.suggested_filename == 'nomadom-vitrine.html' and 'Suite Ardennes' in html and 'id="catalogue-data"' in html, 'fichier publié : nomadom-vitrine.html avec le modèle')
     check('✔' in pg.inner_text('.vt-msg'), 'message de publication : ' + pg.inner_text('.vt-msg'))
     v = subprocess.run(['node', os.path.join(ROOT, 'tests/node/t_client_vault.test.js'), out], capture_output=True, text=True)
-    check(v.returncode == 0, 'fichier publié : coffre-fort de la vitrine respecté' + ('' if v.returncode == 0 else ' — ' + v.stdout[-600:]))
+    check(v.returncode == 0, 'fichier publié : coffre-fort de la vitrine respecté' + ('' if v.returncode == 0 else ' — ' + ' / '.join(l for l in v.stdout.splitlines() if 'ÉCHEC' in l)))
     # aperçu dans l'onglet : la vitrine elle-même, avec le modèle
+    before = pg.evaluate('() => JSON.stringify([CoverApp.captureApp(), CoverDesign.snapshot().design])')
     pg.click('#vtPreview'); fr = pg.frame_locator('#vtFrame')
     pg.wait_for_function('() => { const w = document.getElementById("vtFrame").contentWindow; return w && w.clientApp; }', timeout=60000)
     check(fr.locator('.mcard').count() == 1 and 'Suite Ardennes' in fr.locator('.mcard').inner_text(), 'aperçu : carte du modèle sur l\'accueil')
+    after = pg.evaluate('() => JSON.stringify([CoverApp.captureApp(), CoverDesign.snapshot().design])')
+    check(before == after, "aperçu : après le rendu des projets, l'atelier retrouve exactement le dôme en cours")
     fr.locator('.mcard').click(); pg.wait_for_timeout(800)
     c = pg.evaluate('() => document.getElementById("vtFrame").contentWindow.clientApp.config')
     check(c['model'] and c['usage'] == 'modele' and c['entry'] == 'aplomb' and c['color'] == 'sable' and c['windows'] == [made['win']] and not c['offCatalogue'],
           'aperçu : modèle repris (forme, porte, fenêtre, couleur, meubles), au catalogue')
     check(c['outdoor'] == [], 'aperçu : aucun décor ajouté par la vitrine (terrasse, transats…) : seulement celui du modèle')
-    fw = pg.evaluate('() => { const v = document.getElementById("vtFrame").contentWindow.clientApp.view; return v.kind === "3d" ? v.info() : null; }')
-    if fw is not None:
-        zones = pg.evaluate('''() => [...document.getElementById("vtFrame").contentDocument.querySelectorAll('#labels .tag.zone')].map(t => t.textContent)''')
-        check('Grand lit' in zones, 'aperçu 3D : meuble du Design à sa place (' + ' · '.join(zones) + ')')
-        pg.wait_for_function('() => document.getElementById("vtFrame").contentWindow.clientApp.view.info().glbShown >= 1', timeout=30000)
-        fw = pg.evaluate('() => document.getElementById("vtFrame").contentWindow.clientApp.view.info()')
-        check(fw['modelOutside'] == 1 and fw['outside'] == 1 and fw['glbShown'] >= 1, 'aperçu 3D : objet extérieur du Design en 3D (.glb), dehors ; de la vitrine, seul le personnage (échelle)')
-        check(fw['entryFace'] == made['doorFace'], 'aperçu 3D : l\'entrée est la porte tracée dans Base (triangle %s)' % fw['entryFace'])
+    # rendu de l'atelier (NOMAD-2026-015) : le modèle est montré tel que l'onglet Design le dessine, seule la couleur change
+    W = 'document.getElementById("vtFrame").contentWindow'
+    pg.wait_for_function('() => { const a = %s.clientApp.atelier; return a && a.info().ready; }' % W, timeout=60000)
+    ai = pg.evaluate('() => %s.clientApp.atelier.info()' % W)
+    check(ai['verts'] > 1000 and ai['shown'] >= 1, "aperçu : rendu 3D de l'atelier affiché (%d points)" % ai['verts'])
+    check(ai['yaw'] is not None and abs(ai['yaw'] - c['phi']) < 1e-6, 'aperçu : vue tournée vers la porte tracée dans Base')
+    check(ai['glb'] == 1, "aperçu : objet de décor .glb posé dans le rendu de l'atelier")
+    dd = pg.evaluate("""() => { const w = %s, d = w.document, vis = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
+      return { atelier: vis(d.getElementById('viewAtelier')), simple: d.getElementById('view').style.visibility, lock: vis(d.getElementById('modelLock')),
+        steps: [...d.querySelectorAll('#steps button')].filter(b => !b.hidden).map(b => +b.dataset.go), step: d.querySelector('.step:not([hidden])').dataset.step,
+        outdoor: vis(d.getElementById('outdoorList')) }; }""" % W)
+    check(dd['atelier'] and dd['simple'] == 'hidden' and dd['lock'], "aperçu : rendu de l'atelier à la place de la vue simplifiée, modèle annoncé comme fixé")
+    check(dd['steps'] == [4, 5, 6] and dd['step'] == '4' and not dd['outdoor'], 'aperçu : seules la couleur, le montage et le devis restent à choisir (%s, étape %s)' % (dd['steps'], dd['step']))
+    if os.environ.get('SHOT'):
+        pg.wait_for_timeout(1500); pg.locator('#vtFrame').screenshot(path=os.environ['SHOT'])
+    t0 = ai['tint']
+    pg.evaluate('() => { const i = %s.document.querySelector("#colorList input:not(:checked)"); i.click(); }' % W); pg.wait_for_timeout(400)
+    t1 = pg.evaluate('() => %s.clientApp.atelier.info().tint' % W)
+    check(t0 and t1 and t0 != t1, "aperçu : changer la couleur teinte la toile du rendu de l'atelier")
+    fr.locator('#modelLeave').click(); pg.wait_for_timeout(300)
+    back = pg.evaluate('() => { const w = %s; return { model: w.clientApp.config.model, simple: w.document.getElementById("view").style.visibility, atelier: w.document.getElementById("viewAtelier").hidden }; }' % W)
+    check(not back['model'] and back['simple'] == '' and back['atelier'], '« Configurer un autre dôme » : retour au configurateur simple')
     pg.click('#tabCover')
     check(not pg.is_visible('#viewVitrine') and pg.is_visible('#viewCover'), 'retour à Cover+ : la vitrine se ferme')
     check(not errs, 'aucune erreur JavaScript' + ((' : ' + ' | '.join(errs)) if errs else ''))

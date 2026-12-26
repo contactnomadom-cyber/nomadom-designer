@@ -20,13 +20,18 @@ const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 's
   'catalogue-src': 'src/client/catalogue.js', 'catalogue-data': 'src/client/catalogue-vide.json' };
 // bibliothèques publiques admises (NOMAD-2026-011) : Three.js seul, licence MIT, aucun code Nomad'Om
 const LIBS = { 'threekit-src': 'vendor/three/threekit-r169.js' };
+// NOMAD-2026-015 (décision de Nathan, 26/12/2026 : « moteur atelier ») : la vitrine montre le rendu de l'onglet Design avec son
+// moteur d'affichage — ce seul fichier de src/rendering/, qui dessine des triangles déjà calculés (aucun calcul de fabrication) ;
+// le constructeur de scène (design3d.js) et tous les modules de fabrication restent interdits
+const RENDER = { 'design3d-three-src': 'src/rendering/design3d-three.js' };
+Object.assign(ALLOWED, RENDER);
 const FORBIDDEN = [/^src\/app\//, /^src\/textile\//, /^src\/fabrication\//, /^src\/products\//, /^src\/ui\//, /^src\/rendering\//, /^src\/geometry\//, /^vendor\//];
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8'));
 check(man.template === 'src/client/index.html', 'gabarit de la vitrine : ' + man.template);
 check(man.output === 'dist/nomadom-vitrine.html', 'sortie de la vitrine : ' + man.output);
 Object.entries(man.modules).forEach(([id, file]) => {
   if (LIBS[id]) { check(LIBS[id] === file, 'bibliothèque ' + id + ' (' + file + ') admise'); return; }
-  const bad = FORBIDDEN.find(r => r.test(file));
+  const bad = RENDER[id] === file ? null : FORBIDDEN.find(r => r.test(file));
   check(!bad, 'module ' + id + ' (' + file + ') hors des dossiers interdits');
   check(ALLOWED[id] === file, 'module ' + id + ' (' + file + ') dans la liste blanche');
 });
@@ -52,6 +57,8 @@ check(!leaks.length, 'aucun extrait de code atelier dans la vitrine' + (leaks.le
 // dans la page ET dans les textes affichés par client-app.js
 const FAB_WORDS = /patron|gabarit|découpe|laize|couture|plan de coupe|montant|débit/i;
 check(!FAB_WORDS.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
+// le moteur d'affichage de l'atelier : aucun terme de fabrication, pas même en commentaire
+Object.values(RENDER).forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8')), 'aucun terme de fabrication dans ' + path.basename(f) + ' (moteur d\'affichage)'));
 ['src/client/client-app.js', 'src/client/scene3d.js', 'src/client/catalogue.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
   'aucun terme de fabrication dans les textes de ' + path.basename(f)));
 
@@ -62,11 +69,16 @@ check(cat && cat.kind === 'nomadom-catalogue' && cat.version === 1 && Array.isAr
 if (cat) {
   const KEYS = ['id', 'name', 'description', 'color', 'frequency', 'params', 'diameter', 'phi', 'windows', 'entry', 'items', 'faceCount'];
   const PKEYS = ['detail', 'subdivMethod', 'symmetry', 'partial', 'alignTheBase'], IKEYS = ['type', 'label', 'zone', 'x', 'z', 'rot', 'w', 'd', 'h', 'asset'];
-  check(Object.keys(cat).every(k => ['kind', 'version', 'models', 'assets'].includes(k)) && cat.models.every(m => Object.keys(m).every(k => KEYS.includes(k)) && Object.keys(m.params || {}).every(k => PKEYS.includes(k)) &&
+  check(Object.keys(cat).every(k => ['kind', 'version', 'models', 'assets', 'scenes'].includes(k)) && cat.models.every(m => Object.keys(m).every(k => KEYS.includes(k)) && Object.keys(m.params || {}).every(k => PKEYS.includes(k)) &&
     (m.items || []).every(it => Object.keys(it).every(k => IKEYS.includes(k)))), 'catalogue : aucune autre donnée que forme, ouvertures, entrée, couleur, meubles');
   // modèles 3D du décor (NOMAD-2026-014) : fichiers .glb seulement (base64 commençant par « glTF »), contrôlés à part des textes
   check(Object.values(cat.assets || {}).every(v => typeof v === 'string' && /^Z2xURg[A-Za-z0-9+/]*={0,2}$/.test(v)), 'catalogue : modèles 3D du décor au format .glb seulement (' + Object.keys(cat.assets || {}).length + ')');
-  check(!FAB_WORDS.test(JSON.stringify(Object.assign({}, cat, { assets: undefined }))), 'catalogue : aucun terme de fabrication');
+  check(!FAB_WORDS.test(JSON.stringify(Object.assign({}, cat, { assets: undefined, scenes: undefined }))), 'catalogue : aucun terme de fabrication');
+  // rendus de l'atelier (NOMAD-2026-015) : des triangles colorés et des objets de décor posés, rien d'autre
+  const SKEYS = ['radius', 'height', 'mezzH', 'yaw', 'draws', 'glb', 'data'], GKEYS = ['model', 'x', 'z', 'rot', 'w', 'd', 'h', 'level'];
+  check(Object.entries(cat.scenes || {}).every(([id, sc]) => cat.models.some(m => m.id === id) && Object.keys(sc).every(k => SKEYS.includes(k)) && /^[A-Za-z0-9+/]*={0,2}$/.test(sc.data) &&
+    sc.draws.every(d => Object.keys(d).every(k => ['n', 'alpha', 'shadow'].includes(k))) && sc.glb.every(g => Object.keys(g).every(k => GKEYS.includes(k)))),
+    'catalogue : rendus de l\'atelier réduits à des triangles colorés (' + Object.keys(cat.scenes || {}).length + ')');
 }
 
 // ---------- 3. Géométrie : 3V Kruschke Ø 5,00 m identique à la référence ----------

@@ -8,6 +8,7 @@
     "tarifs-src": "src/client/tarifs.js",
     "prix-src": "src/client/prix.js",
     "scene3d-src": "src/client/scene3d.js",
+    "design3d-three-src": "src/rendering/design3d-three.js",
     "catalogue-data": "src/client/catalogue-vide.json",
     "catalogue-src": "src/client/catalogue.js",
     "client-app-src": "src/client/client-app.js"

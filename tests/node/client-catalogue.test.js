@@ -85,6 +85,20 @@ const va = C.validate({ kind: C.KIND, version: 1, models: [ro.model], assets: Ob
 check(va.assets['lib-ol'] === G && !va.assets.faux && va.models[0].items.find(i => i.label === 'Olivier').asset === 'lib-ol', 'catalogue reçu : seuls les vrais .glb sont gardés');
 check(!C.validate({ kind: C.KIND, version: 1, models: [ro.model] }).models[0].items.some(i => i.asset), 'catalogue reçu : objet dont le modèle manque → volume simple');
 
+// rendu de l'atelier (NOMAD-2026-015) : triangles emballés à 13 octets par sommet, précision 2 mm
+{
+  const f = new Float32Array([1.2345, 2.5, -3.75, 0, 1, 0, 0.8, 0.6, 0.4, 5, 1, 0, 0, -0.5, 0.001, 4, 0.6, 0, 0.8, 0.2, 0.3, 0.9, 2, 0, 0, 0]);
+  const pk = C.packScene([{ data: f, alpha: 0.62, shadow: false }]), un = C.unpackScene(pk.draws ? { draws: pk.draws } : pk, pk.bytes);
+  const d = un && un[0].data, near = (a, b, e) => Math.abs(a - b) <= e;
+  check(pk.bytes.length === 26 && d && near(d[0], 1.2345, 0.001) && near(d[2], -3.75, 0.001) && near(d[13], -0.5, 0.001) && d[9] === 5 && d[10] === 1 && d[22] === 2 && d[23] === 0 && near(d[6], 0.8, 0.003) && un[0].alpha === 0.62 && un[0].shadow === false,
+    'rendu de l\'atelier : positions à 2 mm près, matière, coupe, couleur, transparence conservées');
+  const sc = C.cleanScene({ radius: 2.5, height: 3, mezzH: 2.2, yaw: 0.4, draws: pk.draws, data: 'QUJD', nom: 'x', glb: [{ model: 'lib-ol', name: 'Olivier', x: 4, z: 0, rot: 0, w: 1, d: 1, h: 2, level: 0 }, { model: 'absent', x: 0, z: 0 }] }, { 'lib-ol': G });
+  check(sc && !('nom' in sc) && sc.glb.length === 1 && !('name' in sc.glb[0]) && sc.mezzH === 2.2, 'rendu de l\'atelier reçu : seuls les nombres admis et les objets dont le modèle 3D existe');
+  check(C.cleanScene({ draws: pk.draws, data: '<script>' }, {}) === null && C.cleanScene({ draws: [{ n: 1e7 }], data: 'QUJD' }, {}) === null, 'rendu de l\'atelier reçu : contenu illisible ou trop gros refusé');
+  const va2 = C.validate({ kind: C.KIND, version: 1, models: [ro.model], assets: { 'lib-ol': G }, scenes: { [ro.model.id]: { radius: 2.5, height: 3, draws: pk.draws, data: 'QUJD', glb: [] }, autre: { draws: pk.draws, data: 'QUJD' } } });
+  check(va2.scenes[ro.model.id] && !va2.scenes.autre, 'catalogue reçu : un rendu seulement pour un modèle du catalogue');
+}
+
 // validation d'un catalogue reçu
 const v = C.validate({ kind: C.KIND, version: 1, models: [Object.assign({}, m, { secret: 'x', windows: [win, -1, 9999, 'a'], entry: 'porte', items: [Object.assign({ cut: 1 }, lit), { type: 'x' }] })] });
 check(v.models.length === 1 && !('secret' in v.models[0]) && JSON.stringify(v.models[0].windows) === JSON.stringify([win]) && v.models[0].entry === null && v.models[0].items.length === 1 && !('cut' in v.models[0].items[0]),

@@ -933,14 +933,19 @@
     $('dsMfThick').style.display = r && r.ok !== undefined && r.thickNeed && (st.mezz.thick || 0) + 1e-9 < r.thickNeed ? '' : 'none';
     $('dsMezzFrame').innerHTML = r ? window.MezzUI.html(r, window.Floor) : '<span class="muted">Mezzanine hors de la paroi à cette hauteur.</span>';
   }
+  // éléments du rendu 3D tirés des onglets Base et Design (ouvertures, Kumiko, portes, plancher, ossature de la mezzanine)
+  function sceneParts() {
+    const openings = st.openings.map(op => Object.assign(openingGeom(op), { type: op.type, h: op.h, sill: op.sill || 0 }));
+    const kumiko = kmSegments();
+    // portes d'aplomb et plancher sur pilotis réglés dans l'onglet Base (NOMAD-2026-005 / 006)
+    const CA = window.CoverApp, doors = CA && CA.doorScenes ? CA.doorScenes() : [], floor = CA && CA.floorScene ? CA.floorScene() : null;
+    const mf = mezzFrame(), mezzFrameScene = mf && mf.joists ? Object.assign({ deckThickness: window.MezzFrame.DECK }, mf) : null;   // ossature de la mezzanine
+    return { openings, kumiko, doors, floor, mezzFrameScene };
+  }
   function draw3D() {
     if (!eng) return draw3DCanvas();
     if (dirty3) {
-      const openings = st.openings.map(op => Object.assign(openingGeom(op), { type: op.type, h: op.h, sill: op.sill || 0 }));
-      const kumiko = kmSegments();
-      // portes d'aplomb et plancher sur pilotis réglés dans l'onglet Base (NOMAD-2026-005 / 006)
-      const CA = window.CoverApp, doors = CA && CA.doorScenes ? CA.doorScenes() : [], floor = CA && CA.floorScene ? CA.floorScene() : null;
-      const mf = mezzFrame(), mezzFrameScene = mf && mf.joists ? Object.assign({ deckThickness: window.MezzFrame.DECK }, mf) : null;   // ossature de la mezzanine
+      const { openings, kumiko, doors, floor, mezzFrameScene } = sceneParts();
       if (eng.isThree) eng.update(Z, model, st, { style: style3, ambiance: amb3, cover: coverMode, coverTop: coverCut === 'rdc' ? (+$('ds3dCutH').value || st.mezz.h) : 0, toile: toileMode, openings, kumiko, doors, floor, mezzFrame: mezzFrameScene }, () => eng.render(cam, toileMode === 'coupe'));
       else eng.setScene(Design3D.buildScene(Z, model, st, { style: style3, toile: toileMode, models: glbCache, openings, kumiko, doors, floor, mezzFrame: mezzFrameScene }));
       cam.target[1] = Math.min(cam.target[1], model.height); dirty3 = false;
@@ -1344,7 +1349,22 @@
       if (built) applyState(r.state); else { st = r.state; save(); }
       return { ok: true };
     },
-    compact() { save(); },   // réécrit la mémoire courte sans les modèles de la bibliothèque (NOMAD-2026-014)
+    compact() { save(); },
+    // rendu 3D réaliste du dôme en cours, réduit à ses triangles (NOMAD-2026-015, vitrine) : aucune donnée de fabrication,
+    // seulement des surfaces colorées ; les objets à modèle .glb sont rendus à part (id, place, cotes)
+    sceneForVitrine() {
+      if (!window.CoverApp || !window.Design3D) return null;
+      const prev = model, m = model = Z.domeModel(window.CoverApp.dome());   // le dôme du projet rejoué, le temps du calcul
+      let desc, glb;
+      try {
+        const { openings, kumiko, doors, floor, mezzFrameScene } = sceneParts();
+        const glbIds = new Set((st.models || []).map(x => x.id)); glb = st.items.filter(it => it.model && glbIds.has(it.model));
+        const st2 = Object.assign({}, st, { items: st.items.filter(it => !glb.includes(it)) });
+        desc = Design3D.buildScene(Z, m, st2, { style: 'real', toile: 'coupe', models: new Map(), openings, kumiko, doors, floor, mezzFrame: mezzFrameScene });
+      } finally { model = prev; dirty3 = true; }
+      return { draws: desc.draws, radius: m.radius, height: m.height, mezzH: st.mezz && st.mezz.on ? st.mezz.h : 0,
+        glb: glb.map(it => ({ model: it.model, name: it.name, x: it.x, z: it.z, rot: it.rot || 0, w: it.w, d: it.d, h: it.h, level: it.level || 0 })), models: st.models || [] };
+    },   // réécrit la mémoire courte sans les modèles de la bibliothèque (NOMAD-2026-014)
     state: () => st, _model: () => model, _sunScene: () => sunScene(), _vent: () => ventResult(), _mezzFrame: () => mezzFrame()
   };
 })();

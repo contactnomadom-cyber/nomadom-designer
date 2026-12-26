@@ -66,8 +66,66 @@
 
   // modèles de l'atelier (onglet Vitrine, NOMAD-2026-014) : catalogue validé par catalogue.js
   let MODELS = [];
-  let ASSETS = {};
-  function setCatalogue(c) { const v = global.Catalogue ? global.Catalogue.validate(c) : { models: [], assets: {} }; MODELS = v.models; ASSETS = v.assets || {}; return MODELS; }
+  let ASSETS = {}, SCENES = {};
+  function setCatalogue(c) { const v = global.Catalogue ? global.Catalogue.validate(c) : { models: [], assets: {} }; MODELS = v.models; ASSETS = v.assets || {}; SCENES = v.scenes || {}; return MODELS; }
+
+  // Rendu de l'atelier (NOMAD-2026-015) : le modèle est montré tel que l'onglet Design le dessine (Kumiko, mezzanine,
+  // plancher, portes, ouvertures, meubles), avec le même moteur 3D ; seule la couleur de la toile peut changer
+  function makeAtelier(canvas) {
+    const E = global.Design3DThree, C = global.Catalogue;
+    if (!E || !C || !canvas || !global.DecompressionStream) return null;
+    let eng = null; try { eng = E.create(canvas); } catch (e) { eng = null; }
+    if (!eng) return null;
+    const cache = new Map();
+    let cur = null, sc = null, draws = null, tint = null, night = false, mode = 'ext', cam = null, shown = 0, token = 0;
+    const b64 = t => { const b = global.atob(t), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    function decode(id) {
+      if (!cache.has(id)) cache.set(id, new global.Response(new global.Blob([b64(SCENES[id].data)]).stream().pipeThrough(new global.DecompressionStream('gzip')))
+        .arrayBuffer().then(buf => C.unpackScene(SCENES[id], new Uint8Array(buf))));
+      return cache.get(id);
+    }
+    // le panneau couvre la droite de l'écran (ordinateur) : le dôme est centré dans la partie visible
+    const frame = () => { if (!cam || !draws) return;
+      const h = canvas.getBoundingClientRect().height || 1, inset = global.innerWidth > 820 ? 442 : 0, off = inset / 2 * 2 * cam.dist * Math.tan(20 * Math.PI / 180) / h;
+      eng.render(Object.assign({}, cam, { target: [cam.target[0] + Math.cos(cam.yaw) * off, cam.target[1], cam.target[2] - Math.sin(cam.yaw) * off] }), mode !== 'ext'); };
+    const glbData = id => ASSETS[id];
+    function put() { if (!draws) return; eng.show({ draws, glb: sc.glb, radius: sc.radius, height: sc.height, mezzH: sc.mezzH }, glbData, { ambiance: night ? 'nuit' : 'jour', tint }, frame); shown++; frame(); }
+    function aim() {
+      const R = sc.radius, H = sc.height, yaw = cam ? cam.yaw : sc.yaw;
+      cam = mode === 'int' ? { yaw, pitch: 0.55, dist: R * 3, target: [0, H * 0.3, 0] }
+        : mode === 'coupe' ? { yaw, pitch: 0.22, dist: R * 3.1, target: [0, H * 0.4, 0] }
+        : { yaw, pitch: 0.3, dist: R * 3.4, target: [0, H * 0.4, 0] };
+    }
+    // glisser = tourner, molette ou pincement = zoom
+    let drag = null; const pts = new Map();
+    canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); drag = null; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId) || !cam) return;
+      const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+        if (drag && drag.pinch) cam.dist = Math.max(1.5, Math.min(40, cam.dist * drag.pinch / d1)); drag = { pinch: d1 }; frame(); return; }
+      cam.yaw -= (e.clientX - prev[0]) * 0.008; cam.pitch = Math.max(0.03, Math.min(1.5, cam.pitch + (e.clientY - prev[1]) * 0.008)); frame(); });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2 && drag && drag.pinch) drag = null; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', e => { if (!cam) return; e.preventDefault(); cam.dist = Math.max(1.5, Math.min(40, cam.dist * (e.deltaY < 0 ? 0.92 : 1.08))); frame(); }, { passive: false });
+    global.addEventListener('resize', frame);
+    return {
+      has: id => !!(id && SCENES[id]),
+      show(id, hex) {
+        const t = hex ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) : null, tintKey = String(t);
+        if (id === cur && tintKey === String(tint)) { frame(); return; }
+        tint = t;
+        if (id === cur && draws) { put(); return; }
+        cur = id; sc = SCENES[id]; draws = null; cam = null; const my = ++token;
+        decode(id).then(d => { if (my !== token || !d) return; draws = d; aim(); put(); });
+      },
+      hide() { cur = null; draws = null; token++; },
+      setMode(m) { mode = m; if (sc) { aim(); frame(); } },
+      setNight(on) { night = !!on; put(); },
+      zoomBy(k) { if (cam) { cam.dist = Math.max(1.5, Math.min(40, cam.dist * k)); frame(); } },
+      info: () => ({ model: cur, ready: !!draws, verts: draws ? draws.reduce((a, d) => a + d.data.length / 13, 0) : 0, shown, mode, night, tint, yaw: cam ? cam.yaw : null, glb: sc ? sc.glb.length : 0 })
+    };
+  }
   const findModel = id => MODELS.find(m => m.id === id) || null;
   // un modèle est « au catalogue » si sa forme et sa taille sont celles d'un dôme vendu (sinon : sur devis, à valider en atelier)
   function catalogueOf(m, D) {
@@ -317,6 +375,8 @@
     if (!want2d && global.ClientScene && global.ClientScene.available()) { try { view = global.ClientScene.create($('view'), { labels: $('labels'),
       inset: () => (global.innerWidth <= 820 ? 0 : doc.body.classList.contains('intro') ? -$('intro').getBoundingClientRect().width * 0.8 : $('panel').getBoundingClientRect().width + 16) }); } catch (e) { view = null; } }
     if (view) { const ce = $('catalogue-data'); try { setCatalogue(ce ? JSON.parse(ce.textContent) : null); } catch (e) { setCatalogue(null); } view.setAssets(ASSETS); }
+    const atelier = Object.keys(SCENES).length ? makeAtelier($('viewAtelier')) : null;
+    const locked = () => !!(atelier && st.model && atelier.has(st.model));
     if (!view) {   // secours 2D ; une toile déjà prise par WebGL est remplacée par une neuve
       const old = $('view'), fresh = old.cloneNode(false); old.parentNode.replaceChild(fresh, old);
       view = makeView(fresh); doc.body.classList.add('flat'); }
@@ -421,23 +481,30 @@
       $('prev').disabled = st.step === 0; $('next').hidden = st.step === STEPS.length - 1;
       $('view').classList.toggle('picking', st.step === S.ouvertures);
       const hex = (c && c.hex) || '#ece4d0';
-      if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor, domeKey: dk,
+      // modèle de l'atelier : son rendu Design à la place de la vue de la vitrine
+      const useAtelier = locked();
+      $('viewAtelier').hidden = !useAtelier; $('view').style.visibility = $('labels').style.visibility = useAtelier ? 'hidden' : '';
+      $('modelLock').hidden = !useAtelier; doc.body.classList.toggle('locked', useAtelier);
+      doc.querySelectorAll('#steps button').forEach(b => { b.hidden = useAtelier && +b.dataset.go < S.finition; });
+      if (useAtelier) { $('prev').disabled = st.step <= S.finition; atelier.show(st.model, hex); } else if (atelier) atelier.hide();
+      if (useAtelier) { /* vue de la vitrine en pause : le rendu de l'atelier la remplace */ }
+      else if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor, domeKey: dk,
         layout: cfg.usage === 'modele' && mm ? mm.items : null, layoutScale: cfg.layoutScale || 1, modelOut: mm ? mm.items.filter(it => it.zone === 'ext') : null });
       else { view.windows = st.windows; view.color = hex; view.set(dome, sizes); }
     }
 
     // boutons de la scène 3D : vue extérieure / intérieure / en coupe, jour / nuit
-    const setMode = m => { if (view.kind !== '3d') return; view.setMode(m);
+    const setMode = m => { if (atelier) atelier.setMode(m); if (view.kind !== '3d') return; view.setMode(m);
       doc.querySelectorAll('#tools [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m))); };
-    const setNight = on => { if (view.kind !== '3d') return; view.setNight(on); $('night').setAttribute('aria-pressed', String(on)); $('night').querySelector('span').textContent = on ? 'Nuit' : 'Jour'; };
+    const setNight = on => { if (atelier) atelier.setNight(on); if (view.kind !== '3d') return; view.setNight(on); $('night').setAttribute('aria-pressed', String(on)); $('night').querySelector('span').textContent = on ? 'Nuit' : 'Jour'; };
     $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mode) setMode(b.dataset.mode); else if (b.id === 'night') setNight(!view.night); });
     // Taille : cotes et ossature ; Ouvertures : vue extérieure pour toucher les triangles
     const stepView = () => { if (view.kind !== '3d') return; view.setGuides(st.step === S.taille);
       if (st.step === S.ouvertures && view.mode !== 'ext') setMode('ext'); };
-    const go = i => { st.step = Math.max(0, Math.min(STEPS.length - 1, i)); render(); stepView(); };
+    const go = i => { st.step = Math.max(locked() ? S.finition : 0, Math.min(STEPS.length - 1, i)); render(); stepView(); };
     if (view.kind === '3d') {
-      $('zoomIn').addEventListener('click', () => view.zoomBy(1 / 1.2)); $('zoomOut').addEventListener('click', () => view.zoomBy(1.2));
+      $('zoomIn').addEventListener('click', () => (locked() ? atelier : view).zoomBy(1 / 1.2)); $('zoomOut').addEventListener('click', () => (locked() ? atelier : view).zoomBy(1.2));
       $('view').addEventListener('pointerdown', () => { $('hint').style.opacity = 0; }, { once: true });
       global.setTimeout(() => { $('hint').style.opacity = 0; }, 7000);
     }
@@ -448,8 +515,11 @@
       // l'aménagement est celui du modèle : intérieur et extérieur du Design, sans décor ajouté par la vitrine
       if (mm.items.some(it => it.zone !== 'ext')) st.usage = 'modele'; else st.usage = 'vide';
       st.outdoor = new Set(); doc.querySelectorAll('input[name=outdoor]').forEach(el => { el.checked = false; });
-      setRange(st.freq); render(); setMode(st.usage === 'modele' ? 'int' : 'ext'); }
+      // rendu de l'atelier : le modèle est fixé (forme, ouvertures, aménagement) ; on passe directement à la couleur
+      if (locked()) st.step = S.finition;
+      setRange(st.freq); render(); setMode(st.usage === 'modele' || locked() ? 'int' : 'ext'); }
     const leaveModel = () => { if (!st.model) return; st.model = null; if (st.usage === 'modele') st.usage = 'sejour'; };
+    $('modelLeave').addEventListener('click', () => { leaveModel(); st.step = 0; render(); setMode('ext'); });
     $('modelList').addEventListener('change', e => applyModel(e.target.value));
     freq.addEventListener('change', () => { leaveModel(); st.freq = freq.value; st.D = model(st.freq).defaultD; st.windows = new Set(); setRange(st.freq); render(); });
     dRange.addEventListener('input', () => { st.D = dRange.value; render(); });
@@ -479,7 +549,7 @@
     view.onPick = i => { if (st.step !== S.ouvertures) return; st.windows.has(i) ? st.windows.delete(i) : st.windows.add(i); render(); };
 
     setRange(st.freq); view.resize(); render(); stepView();
-    return { get config() { return current; }, go, view, setMode, setNight, start, applyModel, toggleWindow: i => view.onPick(i) };
+    return { get config() { return current; }, go, view, atelier, setMode, setNight, start, applyModel, toggleWindow: i => view.onPick(i) };
   }
 
   const ClientApp = { setCatalogue, findModel, catalogueOf, QUOTE_EMAIL, PRODUCT, CATALOGUE, STEP, STEPS, S, PURPOSES, USAGES, OUTDOOR, PVC_WARNING, windowOrder, model, clampDiameter, configFor, buildDome, publicSizes,
