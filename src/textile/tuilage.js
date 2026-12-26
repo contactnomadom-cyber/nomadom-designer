@@ -136,7 +136,21 @@
 
   const LEGEND = 'Tuilage : 💧 flèche = l\'eau descend · bleu DESSUS = ce bord recouvre le voisin · orange DESSOUS = ce bord passe sous le voisin';
 
-  const Tuilage = { SIDES, WATER, LEGEND, side, edgeText, triFlow, sheetFlow, faceFlow3D, seamSides, checkSheet, brokenMarks, arrow, arrowSvg, edgeKey: ek };
+  // coutures de la toile vues sur le dôme (NOMAD-2026-017) : arêtes entre deux triangles de morceaux différents.
+  // pieceOf : Map(indice de face → nom du morceau). Une arête n'apparaît qu'une fois ; une face sans morceau
+  // (ouverture, triangle non couvert) ne fait pas de couture.
+  function seamEdges(dome, pieceOf) {
+    const out = [], seen = new Set();
+    (dome.faceAdjacency || []).forEach((adj, i) => (adj || []).forEach(a => {
+      const p = pieceOf.get(i), q = pieceOf.get(a.neighbor);
+      if (p === undefined || q === undefined || p === q) return;
+      const k = ek(a.edgePointIds[0], a.edgePointIds[1]); if (seen.has(k)) return; seen.add(k);
+      out.push([a.edgePointIds[0], a.edgePointIds[1]]);
+    }));
+    return out;
+  }
+
+  const Tuilage = { SIDES, WATER, LEGEND, side, edgeText, triFlow, sheetFlow, faceFlow3D, seamSides, checkSheet, brokenMarks, arrow, arrowSvg, edgeKey: ek, seamEdges };
   if (typeof module !== 'undefined' && module.exports) module.exports = Tuilage;
   else global.CoverTuilage = Tuilage;
 })(typeof window !== 'undefined' ? window : globalThis);

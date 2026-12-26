@@ -1043,7 +1043,7 @@
 
     const el = document.getElementById('panelsReadout');
     el.style.display = '';
-    let html = '<div class="sheet-head"><b>Découpe par étages — ' + allPieces().length + ' morceaux, ' + gabGroups.length + ' gabarits</b>' + (tracingBlocked() ? AXES_BLOCK_HTML : '<button id="btnPrintAll">Tout exporter — une fiche par gabarit (imprimer / PDF)</button>') + '</div>Cliquez un morceau pour ouvrir sa fiche. Dimensions de <b>coupe</b> (marges et ourlet compris). Toutes les pièces sont contrôlées <i>développables sans vague</i>.' +
+    let html = '<div class="sheet-head"><b>Découpe par étages — ' + allPieces().length + ' morceaux, ' + gabGroups.length + ' gabarits</b>' + (tracingBlocked() ? blockHtml() : '<button id="btnPrintAll">Tout exporter — une fiche par gabarit (imprimer / PDF)</button>') + '</div>Cliquez un morceau pour ouvrir sa fiche. Dimensions de <b>coupe</b> (marges et ourlet compris). Toutes les pièces sont contrôlées <i>développables sans vague</i>.' +
       (nBad ? '<div class="bad" style="margin-top:4px">⚠ ' + nBad + ' morceau(x) ne tiennent pas dans la laize utile, même seuls : il faut une laize plus large, des marges plus petites, ou une couture à travers ces triangles.</div>' : '') +
       '<table class="clickable"><tr><th>Gabarit</th><th>À couper</th><th>Morceaux (cliquer pour la fiche)</th><th>Triangles</th><th>Coupe (mm)</th><th>m² / morceau</th><th>m² total</th><th>Sans vague</th></tr>';
     gabGroups.forEach(g => {
@@ -1114,8 +1114,26 @@
   // ADR-0002 (étanchéité avant tout) : la découpe « axes » aligne les coutures
   // montantes du sommet au sol ; elle reste consultable, mais aucune fiche de
   // traçage ni CSV de fabrication n'est fourni pour elle.
-  function tracingBlocked(){ return ds.cut.strategy === 'axes'; }
-  const AXES_BLOCK_HTML = '<span class="axes-block">⛔ Fiches de traçage non fournies : découpe déconseillée (coutures montantes alignées → étanchéité)</span>';
+  function tracingBlocked(){ return ds.cut.strategy === 'axes' || coverKind() === 'liege'; }
+  const AXES_BLOCK_HTML_AXES = '<span class="axes-block">⛔ Fiches de traçage non fournies : découpe déconseillée (coutures montantes alignées → étanchéité)</span>';
+  const CORK_BLOCK_HTML = '<span class="axes-block">⛔ Couverture liège choisie dans Base : pas de toile à fabriquer, aucune fiche de traçage</span>';
+  function blockHtml(){ return coverKind() === 'liege' ? CORK_BLOCK_HTML : AXES_BLOCK_HTML_AXES; }
+  const AXES_BLOCK_HTML = AXES_BLOCK_HTML_AXES;
+  // ----- couverture (NOMAD-2026-017) -----
+  const COVER_SUPPORT = { t: 0.018, cork: 0.02 };   // 🟠 hypothèses : panneau support 18 mm, liège projeté 20 mm
+  function coverKind(){ const el = document.getElementById('paramCover'); return el && el.value === 'liege' ? 'liege' : 'toile'; }
+  // coutures de la toile sur le dôme, dans le repère du rendu 3D (y depuis le bas de la structure) ;
+  // null tant que le plan de découpe se calcule ; [] avec le liège
+  function coverSeams(){
+    if (coverKind() === 'liege' || !ds.dome) return [];
+    if (!ensureEtages()) return null;
+    const pieceOf = new Map();
+    allPieces().forEach(pc => pc.chain.forEach(f => pieceOf.set(f, pc.name)));
+    if (!cutIgnoreGab) panels.forEach(p => (p.copies || []).forEach((c, k) => c.forEach(f => pieceOf.set(f, 'P' + p.id + '#' + k))));
+    const SD = ds.struct || ds.nominal, yB = Math.min(...SD.points.map(p => p.y));
+    const P = id => { const q = (SD.pointById && SD.pointById.get(id)) || ds.dome.pointById.get(id); return { x: q.x, y: q.y - yB, z: q.z }; };
+    return CoverTuilage.seamEdges(ds.dome, pieceOf).map(e => [P(e[0]), P(e[1])]);
+  }
   function printTracing(sheets, withSummary, title, withGabarits){
     if (tracingBlocked()) return;
     if (laizeFailures().length || fabricationStatus().level === 'red') { render2D(); return; }   // étapes 3 et 5 : export refusé
@@ -1269,7 +1287,7 @@
     el.style.display = '';
     const gk = !!ds.dome.offset;
     let h = '<div class="sheet-head"><b>Fiche patron — morceau ' + sh.name + '</b>' + (sh.closedRing ? ' (anneau complet : les deux extrémités se recousent)' : '') +
-      (tracingBlocked() ? ' ' + AXES_BLOCK_HTML : ' <button id="btnSheetPrint">Fiche de traçage (imprimer / PDF)</button> <button id="btnSheetCsv" class="ghost">CSV</button>') + '</div>';
+      (tracingBlocked() ? ' ' + blockHtml() : ' <button id="btnSheetPrint">Fiche de traçage (imprimer / PDF)</button> <button id="btnSheetCsv" class="ghost">CSV</button>') + '</div>';
     h += '<div class="sheet-kpis">' +
       '<span>Coupe <b' + (fitsLaize(sh) ? '' : ' class="bad"') + '>' + mm(sh.cutLength) + ' × ' + mm(sh.cutWidth) + ' mm</b> (long. × larg.)</span>' +
       '<span>Net (couture) <b>' + mm(sh.length) + ' × ' + mm(sh.width) + ' mm</b></span>' +
@@ -1439,7 +1457,7 @@
   // affichage dans src/rendering/view2d.js ; ici, ce dont il a besoin.
   // ---------------------------------------------------------
   const views = View2D.create({
-    canvas: canvas2d, ctx: ctx2d, ds, mm, EDGE_STYLE, AXES_BLOCK_HTML, tuilage: () => tuilageOn,
+    canvas: canvas2d, ctx: ctx2d, ds, mm, EDGE_STYLE, AXES_BLOCK_HTML, blockHtml, tuilage: () => tuilageOn,
     plan: () => etagesCache, sheets: () => sheetCache, tool: () => etagesTool, view: () => view2d,
     optim: () => optimState, gabGroups: () => gabGroups, panelShapes,
     ensureEtages, ensureNest, drawBusy, fabricationGate, sheetOf, allPieces, pieceByName, pieceColor, gabLabel,
@@ -1801,6 +1819,14 @@
     fabricChanged();
   });
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
+  // couverture (NOMAD-2026-017) : toile (Cover+) ou liège projeté sur un support en panneaux posé sur les montants.
+  // Image : la toile est une tente tendue ; le liège est un enduit, il lui faut un fond (comme le plâtre sur un lattis).
+  // Liège : aucune fiche de toile (traçage, CSV, gabarits) ; matériaux et épaisseurs = hypothèses 🟠 non vérifiées en atelier.
+  document.getElementById('paramCover').addEventListener('change', () => {
+    baseFor = null; renderStatus(); if ($id('viewBase').style.display !== 'none') draw3DBase();
+    if (ds.nominal) { render2D(); render(); }
+    window.dispatchEvent(new Event('nomadom:cover'));
+  });
 
   // test de laize / marges d'un panneau (réglages propres au panneau : p.lz, sans toucher à Cover+)
   // Laize du gabarit : suit la laize globale tant que Nathan ne l'a pas saisie (lz.laizeTouched), puis reste la sienne.
@@ -1963,6 +1989,7 @@
     return PanneauFiche.document(list, ds.dome, { Unfold, Toile, Export: CoverExport }, meta, pnNodeLabels());
   }
   function printPanelFiches(which){
+    if (coverKind() === 'liege') return;   // couverture liège : pas de toile à fabriquer
     const list = which === 'all' ? panels : panels.filter(p => p.id === +which);
     if (!list.length) return;
     const html = panelFichesHtml(list);
@@ -2034,7 +2061,7 @@
   // ---------------------------------------------------------
   // Onglet Base : dôme 3D, chiffres clés, montants, triangles de base
   // ---------------------------------------------------------
-  let baseEng = null, baseCam = null, baseDirty = true, baseFor = null;
+  let baseEng = null, baseCam = null, baseDirty = true, baseFor = null, baseCoverNote = '';
   function initBase3D(){
     if (baseEng !== null) return;
     try { baseEng = (window.Design3DThree && Design3DThree.create($id('base3d'))) || (window.Design3D && Design3D.create($id('base3d'))) || false; } catch (e) { baseEng = false; }
@@ -2057,13 +2084,17 @@
     initBase3D(); if (!baseEng) { $id('baseInfo3d').textContent = 'rendu 3D indisponible sur cet appareil'; return; }
     const SD = ds.struct || ds.nominal, model = Design.domeModel(SD);
     if (!baseCam) baseCam = { yaw: 0.7, pitch: 0.38, dist: model.radius * 3.8, target: [0, model.height * 0.45, 0] };
-    if (baseFor !== SD) {
+    const cover = coverKind(), seams = coverSeams(), sig = SD.points.length + '|' + ds.gen + '|' + cover + '|' + (seams ? seams.length + ':' + seams.reduce((t, e) => t + e[0].x * 3.1 + e[1].z * 1.7 + e[0].y, 0).toFixed(3) : 'calc');
+    if (baseFor !== sig) {
       const st = Design.defaultState();
-      const o3 = { style: 'real', toile: 'verre', openings: [], doors: doorStructures(), floor: floorScene() };
+      const o3 = { style: 'real', toile: 'verre', cover, support: COVER_SUPPORT, seams: seams || [], openings: [], doors: doorStructures(), floor: floorScene() };
       if (baseEng.isThree) baseEng.update(Design, model, st, o3, () => baseEng.render(baseCam, false));
       else baseEng.setScene(Design3D.buildScene(Design, model, st, o3));
-      baseFor = SD;
+      baseFor = sig;
     }
+    baseCoverNote = cover === 'liege' ? 'liège projeté sur support (aperçu 🟠)' : (seams ? seams.length + ' coutures du plan de découpe Cover+' : 'coutures : calcul du plan de découpe…');
+    $id('baseInfo3d').textContent = domeLabel() + ' · ' + baseCoverNote;
+    if (!seams && cover === 'toile') setTimeout(() => { if ($id('viewBase').style.display !== 'none') draw3DBase(); }, 900);
     baseEng.render(baseCam, false);
   }
   function renderBase(){
@@ -2089,7 +2120,7 @@
       ['Base plate', flat ? '✓ oui' : '✗ non — écart ' + Math.round(flatErr * 1000) + ' mm entre nœuds du bord']];
     $id('baseKpis').innerHTML = '<div class="kpi-grid">' + kp.map(r => '<span>' + r[0] + '</span><b>' + r[1] + '</b>').join('') + '</div>' +
       '<div class="muted" style="margin-top:10px">Calculé sur la géométrie réelle (facettes), centres des nœuds. ' + (ds.dome.offset ? 'Structure GoodKarma : la toile est ' + mm(ds.dome.offset.h) + ' mm au-dessus (voir Cover+).' : '') + '</div>';
-    $id('baseInfo3d').textContent = domeLabel();
+    $id('baseInfo3d').textContent = domeLabel() + (baseCoverNote ? ' · ' + baseCoverNote : '');
     // montants
     const gk = !!ds.dome.offset;
     let h = '<div class="sheet-head"><b>Montants — ' + D.stats.lineCount + ' en ' + D.edgeClasses.length + ' longueurs</b><span class="muted">longueur de centre de nœud à centre de nœud (liste de débit simple)</span></div>';
@@ -2126,10 +2157,11 @@
   function statusBadge(st, what){ return '<span class="st-badge st-' + st.level + '" title="' + st.reasons.join(' ').replace(/"/g, '&quot;') + '">' + STATUS_ICON[st.level] + ' ' + what + ' ' + STATUS_WORD[st.level] + '</span>'; }
   function renderStatus(){
     const g = geometryStatus(), f = fabricationStatus();
-    const hs = $id('headStatus'); if (hs) hs.innerHTML = statusBadge(g, 'géométrie') + ' ' + statusBadge(f, 'toile');
+    const cork = coverKind() === 'liege', fc = cork ? { level: 'orange', reasons: ['Couverture liège projeté sur support : aperçu 🟠, matériaux et épaisseurs non vérifiés en atelier ; pas de toile à fabriquer (aucune fiche Cover+).'] } : f;
+    const hs = $id('headStatus'); if (hs) hs.innerHTML = statusBadge(g, 'géométrie') + ' ' + statusBadge(fc, cork ? 'liège' : 'toile');
     const el = $id('domeStatus'); if (!el) return;
-    el.innerHTML = '<div class="st-card"><div><b>Statut de ce dôme</b> — ' + statusBadge(g, 'géométrie') + ' · ' + statusBadge(f, 'toile') + '</div><ul>' +
-      g.reasons.concat(f.reasons).map(r => '<li>' + r + '</li>').join('') + '</ul>' +
+    el.innerHTML = '<div class="st-card"><div><b>Statut de ce dôme</b> — ' + statusBadge(g, 'géométrie') + ' · ' + statusBadge(fc, cork ? 'liège' : 'toile') + '</div><ul>' +
+      g.reasons.concat(fc.reasons).map(r => '<li>' + r + '</li>').join('') + '</ul>' +
       '<div class="muted">🟢 confirmé par une source indépendante (Domerama) · 🟡 calculé, sans référence indépendante · 🟠 patrons jamais vérifiés sur une toile cousue · 🔴 refusé (pas de patron ni d\'export).</div></div>';
   }
   function render2DGeoBlocked(reasons){
@@ -2348,7 +2380,7 @@
     pnSel = panels.length ? panels[0].id + ':0' : null; updatePanelsReadout(); render(); render2D();
     return skipped;
   }
-  window.CoverApp = { dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
+  window.CoverApp = { cover: coverKind, coverSupport: () => Object.assign({}, COVER_SUPPORT), coverSeams, dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
     setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante

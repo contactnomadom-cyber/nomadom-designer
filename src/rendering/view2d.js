@@ -145,7 +145,7 @@
 
       const el = document.getElementById('panelsReadout');
       el.style.display = '';
-      let h = '<div class="sheet-head"><b>Plan de coupe sur le rouleau</b>' + (tracingBlocked() ? AXES_BLOCK_HTML : '<button id="btnPrintAll2">Tout exporter — plan + fiches de traçage (imprimer / PDF)</button>') + '</div>';
+      let h = '<div class="sheet-head"><b>Plan de coupe sur le rouleau</b>' + (tracingBlocked() ? (env.blockHtml ? env.blockHtml() : AXES_BLOCK_HTML) : '<button id="btnPrintAll2">Tout exporter — plan + fiches de traçage (imprimer / PDF)</button>') + '</div>';
       h += rollSelectHtml(nrAll);
       if (allMode) {
         const pieces = nrAll.placed.length + nrAll.extra.reduce((a, r) => a + r.nest.placed.length, 0);

@@ -177,10 +177,10 @@
 
   // ---------------- palettes ----------------
   const PAL = {
-    real: { wood: [196, 152, 104], woodDark: [118, 82, 52], strut: [184, 140, 92], floor: [196, 156, 110], floorSide: [150, 112, 74], toile: [246, 240, 224],
+    real: { wood: [196, 152, 104], woodDark: [118, 82, 52], strut: [184, 140, 92], floor: [196, 156, 110], floorSide: [150, 112, 74], toile: [246, 240, 224], cork: [150, 104, 66], support: [206, 178, 132], seam: [62, 58, 52],
       ground: [126, 152, 96], white: [238, 239, 236], ceramic: [246, 246, 244], metal: [58, 58, 62], steel: [176, 180, 184], glass: [200, 225, 235],
       sheet: [240, 236, 228], pillow: [248, 246, 240], cushion: null, sky: [0.58, 0.68, 0.82], gnd: [0.42, 0.40, 0.33], sun: [1.0, 0.95, 0.86], bg: [0.86, 0.9, 0.95] },
-    maquette: { wood: [228, 214, 190], woodDark: [214, 198, 172], strut: [222, 206, 178], floor: [232, 218, 192], floorSide: [214, 198, 172], toile: [252, 252, 250],
+    maquette: { wood: [228, 214, 190], woodDark: [214, 198, 172], strut: [222, 206, 178], floor: [232, 218, 192], floorSide: [214, 198, 172], toile: [252, 252, 250], cork: [214, 196, 172], support: [232, 220, 198], seam: [120, 116, 110],
       ground: [246, 246, 244], white: [244, 244, 242], ceramic: [248, 248, 247], metal: [205, 205, 205], steel: [222, 222, 222], glass: [225, 236, 242],
       sheet: [246, 246, 244], pillow: [250, 250, 249], cushion: [240, 238, 234], sky: [0.74, 0.76, 0.8], gnd: [0.62, 0.61, 0.58], sun: [1.0, 0.98, 0.95], bg: [0.94, 0.94, 0.93] }
   };
@@ -487,7 +487,8 @@
   }
 
   // ---------------- scène complète du dôme meublé ----------------
-  // model / state : design.js ; opts = { style:'real'|'maquette', toile:'coupe'|'verre'|'fil', models: Map(id -> glb) }
+  // model / state : design.js ; opts = { style:'real'|'maquette', toile:'coupe'|'verre'|'fil', models: Map(id -> glb),
+  //   cover:'toile'|'liege', support:{t, cork} (m), seams:[[{x,y,z},{x,y,z}]] (coutures, repère du modèle) }
   function buildScene(Z, model, st, opts) {
     const pal = opts.style === 'maquette' ? PAL.maquette : PAL.real, C = k => c255(pal[k]);
     const opaque = new Builder(), glassB = new Builder(), toileB = new Builder(), draws = [];
@@ -512,14 +513,35 @@
     model.lines.forEach(l => cyl(opaque, F0, [l[0].x, l[0].y, l[0].z], [l[1].x, l[1].y, l[1].z], strutR, C('strut'), 2, 8, true, false));
     const nodes = new Map(); model.lines.forEach(l => l.forEach(p => nodes.set(p.x.toFixed(4) + ',' + p.y.toFixed(4) + ',' + p.z.toFixed(4), p)));
     nodes.forEach(p => { const n = Math.hypot(p.x, p.y + 0.5, p.z) || 1; cyl(opaque, F0, [p.x, p.y, p.z], [p.x + p.x / n * 0.02, p.y + (p.y + 0.5) / n * 0.02, p.z + p.z / n * 0.02], 0.04, C('metal'), 6, 10, true); });
-    // toile (légèrement à l'extérieur des montants)
-    if (opts.toile !== 'fil') (model.skinTris || model.tris).forEach(t => {
+    // couverture (choisie dans Base) : toile tendue légèrement à l'extérieur des montants, ou liège projeté
+    // sur un support en panneaux posé sur les montants (NOMAD-2026-017, aperçu 🟠)
+    const cork = opts.cover === 'liege', sup = opts.support || { t: 0.018, cork: 0.02 };
+    const outN = t => {
       const g = [(t[0].x + t[1].x + t[2].x) / 3, (t[0].y + t[1].y + t[2].y) / 3, (t[0].z + t[1].z + t[2].z) / 3];
       const u = [t[1].x - t[0].x, t[1].y - t[0].y, t[1].z - t[0].z], v = [t[2].x - t[0].x, t[2].y - t[0].y, t[2].z - t[0].z];
       let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const L = Math.hypot(...n); n = n.map(x => x / L);
-      if (n[0] * g[0] + n[1] * (g[1] + 0.5) + n[2] * g[2] < 0) n = n.map(x => -x);
-      const off = p => [p.x + n[0] * (strutR + 0.004), p.y + n[1] * (strutR + 0.004), p.z + n[2] * (strutR + 0.004)];
-      toileB.tri(off(t[0]), off(t[1]), off(t[2]), C('toile'), 5, opts.toile === 'coupe', n, n, n);
+      return n[0] * g[0] + n[1] * (g[1] + 0.5) + n[2] * g[2] < 0 ? n.map(x => -x) : n;
+    };
+    // liège : enduit continu, chaque nœud poussé selon la moyenne des faces qui s'y touchent (pas de joint entre triangles)
+    const vkey = p => p.x.toFixed(4) + ',' + p.y.toFixed(4) + ',' + p.z.toFixed(4), vn = new Map();
+    if (cork) (model.skinTris || model.tris).forEach(t => { const n = outN(t); t.forEach(p => { const a = vn.get(vkey(p)) || [0, 0, 0]; vn.set(vkey(p), [a[0] + n[0], a[1] + n[1], a[2] + n[2]]); }); });
+    const vOff = d => p => { const a = vn.get(vkey(p)), L = Math.hypot(...a) || 1; return [p.x + a[0] / L * d, p.y + a[1] / L * d, p.z + a[2] / L * d]; };
+    if (opts.toile !== 'fil') (model.skinTris || model.tris).forEach(t => {
+      const n = outN(t), off = d => p => [p.x + n[0] * d, p.y + n[1] * d, p.z + n[2] * d];
+      if (!cork) { const o = off(strutR + 0.004); toileB.tri(o(t[0]), o(t[1]), o(t[2]), C('toile'), 5, opts.toile === 'coupe', n, n, n); return; }
+      // support : panneau bois posé sur les montants (face intérieure visible depuis le dôme), puis le liège par-dessus
+      const i0 = off(strutR), i1 = off(strutR + sup.t), m = n.map(x => -x);
+      opaque.tri(i0(t[0]), i0(t[2]), i0(t[1]), C('support'), 2, opts.toile === 'coupe', m, m, m);
+      [[0, 1], [1, 2], [2, 0]].forEach(([a, b]) => opaque.quad(i0(t[a]), i0(t[b]), i1(t[b]), i1(t[a]), C('woodDark'), 2, opts.toile === 'coupe'));   // chants des panneaux
+      const o = vOff(strutR + sup.t + sup.cork), nv = p => { const a = vn.get(vkey(p)), L = Math.hypot(...a) || 1; return a.map(x => x / L); };
+      toileB.tri(o(t[0]), o(t[1]), o(t[2]), C('cork'), 5, opts.toile === 'coupe', nv(t[0]), nv(t[1]), nv(t[2]));
+    });
+    // coutures de la toile (plan de découpe de Cover+) : fins rubans posés sur la toile
+    if (!cork && opts.toile !== 'fil') (opts.seams || []).forEach(sg => {
+      const A = sg[0], B = sg[1], mid = [(A.x + B.x) / 2, (A.y + B.y) / 2 + 0.5, (A.z + B.z) / 2], L = Math.hypot(...mid) || 1, n = mid.map(x => x / L);
+      const d = [B.x - A.x, B.y - A.y, B.z - A.z], w = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]], Lw = Math.hypot(...w) || 1;
+      const h = 0.011, e = strutR + 0.008, P = (p, s) => [p.x + n[0] * e + w[0] / Lw * h * s, p.y + n[1] * e + w[1] / Lw * h * s, p.z + n[2] * e + w[2] / Lw * h * s];
+      opaque.quad(P(A, -1), P(B, -1), P(B, 1), P(A, 1), C('seam'), 0, opts.toile === 'coupe');
     });
     // panneaux Kumiko (NOMAD-2026-003, aperçu) : segments déjà posés par KumikoLayout, côté intérieur des montants
     (opts.kumiko || []).forEach(sg => cyl(opaque, F0, sg.a, sg.b, sg.kind === 'waku' ? 0.010 : (sg.kind === 'jigumi' ? 0.006 : 0.0045),
@@ -596,7 +618,8 @@
     glassList.forEach(g => { const pts = g.pts.map(p => g.F.p(...p)); glassB.quad(pts[0], pts[1], pts[2], pts[3], C('glass'), 4, false); });
     draws.push({ data: new Float32Array(opaque.v) });
     draws.push({ data: new Float32Array(glassB.v), alpha: 0.3, shadow: false });
-    draws.push({ data: new Float32Array(toileB.v), alpha: opts.toile === 'verre' ? 0.22 : (opts.style === 'maquette' ? 0.5 : 0.62), shadow: false });
+    if (cork) draws.push({ data: new Float32Array(toileB.v) });   // liège : couverture opaque, porte ombre
+    else draws.push({ data: new Float32Array(toileB.v), alpha: opts.toile === 'verre' ? 0.22 : (opts.style === 'maquette' ? 0.5 : 0.62), shadow: false });
     return { draws, bounds: { c: [0, model.height * 0.45, 0], r: model.radius * 1.6 }, pal: { sky: pal.sky, gnd: pal.gnd, sun: pal.sun, bg: pal.bg }, maq: opts.style === 'maquette' };
   }
 

@@ -94,6 +94,8 @@ check(!C.validate({ kind: C.KIND, version: 1, models: [ro.model] }).models[0].it
     'rendu de l\'atelier : positions à 2 mm près, matière, coupe, couleur, transparence conservées');
   const sc = C.cleanScene({ radius: 2.5, height: 3, mezzH: 2.2, yaw: 0.4, draws: pk.draws, data: 'QUJD', nom: 'x', glb: [{ model: 'lib-ol', name: 'Olivier', x: 4, z: 0, rot: 0, w: 1, d: 1, h: 2, level: 0 }, { model: 'absent', x: 0, z: 0 }] }, { 'lib-ol': G });
   check(sc && !('nom' in sc) && sc.glb.length === 1 && !('name' in sc.glb[0]) && sc.mezzH === 2.2, 'rendu de l\'atelier reçu : seuls les nombres admis et les objets dont le modèle 3D existe');
+  check(sc.cover === 'toile' && C.cleanScene({ draws: pk.draws, data: 'QUJD', cover: 'liege' }, {}).cover === 'liege' && C.cleanScene({ draws: pk.draws, data: 'QUJD', cover: '<b>' }, {}).cover === 'toile',
+    'couverture du rendu : toile ou liège seulement (toile par défaut)');
   check(C.cleanScene({ draws: pk.draws, data: '<script>' }, {}) === null && C.cleanScene({ draws: [{ n: 1e7 }], data: 'QUJD' }, {}) === null, 'rendu de l\'atelier reçu : contenu illisible ou trop gros refusé');
   const va2 = C.validate({ kind: C.KIND, version: 1, models: [ro.model], assets: { 'lib-ol': G }, scenes: { [ro.model.id]: { radius: 2.5, height: 3, draws: pk.draws, data: 'QUJD', glb: [] }, autre: { draws: pk.draws, data: 'QUJD' } } });
   check(va2.scenes[ro.model.id] && !va2.scenes.autre, 'catalogue reçu : un rendu seulement pour un modèle du catalogue');

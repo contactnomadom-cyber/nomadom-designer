@@ -69,7 +69,8 @@
     if (x.draws.reduce((a, d) => a + (isObj(d) && Number.isFinite(+d.n) ? +d.n : Infinity), 0) > MAX_VERTS) return null;
     const glb = (Array.isArray(x.glb) ? x.glb : []).filter(it => isObj(it) && assets[assetId(it.model)]).slice(0, MAX_ITEMS).map(it => ({ model: assetId(it.model),
       x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0), w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 1), level: it.level > 0 ? 1 : 0 }));
-    return { radius: num(x.radius, 0.5, 20, 2.5), height: num(x.height, 0.3, 20, 2.5), mezzH: num(x.mezzH, 0, 6, 0), yaw: num(x.yaw, -10, 10, 0), draws, glb, data: x.data };
+    return { radius: num(x.radius, 0.5, 20, 2.5), height: num(x.height, 0.3, 20, 2.5), mezzH: num(x.mezzH, 0, 6, 0), yaw: num(x.yaw, -10, 10, 0),
+      cover: x.cover === 'liege' ? 'liege' : 'toile', draws, glb, data: x.data };
   }
 
   // rotation dans le plan (x, z), même sens que les éléments du Design (angle de atan2(z, x))

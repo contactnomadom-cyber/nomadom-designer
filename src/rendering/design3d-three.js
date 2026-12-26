@@ -208,8 +208,8 @@
     // scène déjà calculée par l'atelier (vitrine, NOMAD-2026-015) : mêmes matières, lumière, ciel et ombres que l'onglet Design
     // sc = { draws: [{ data: Float32Array (13 / sommet), alpha, shadow }], glb: [{ model, x, z, rot, w, d, h, level }], radius, height, mezzH }
     function show(sc, glbData, opts, onAsync) {
-      photoStop(); style = 'real'; cover = 'toile'; capTop.constant = 1e6;
-      tint = opts.tint || null;
+      photoStop(); style = 'real'; cover = sc.cover === 'liege' ? 'liege' : 'toile'; capTop.constant = 1e6;
+      tint = cover === 'toile' ? opts.tint || null : null;   // la couleur choisie par le client ne teinte que la toile
       scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
       fill(sc.draws, (sc.glb || []).filter(it => glbData(it.model)), glbData, sc.mezzH || 0, false, onAsync);
       look({ radius: sc.radius, height: sc.height }, opts, false);

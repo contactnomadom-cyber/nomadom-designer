@@ -89,7 +89,7 @@
       const h = canvas.getBoundingClientRect().height || 1, inset = global.innerWidth > 820 ? 442 : 0, off = inset / 2 * 2 * cam.dist * Math.tan(20 * Math.PI / 180) / h;
       eng.render(Object.assign({}, cam, { target: [cam.target[0] + Math.cos(cam.yaw) * off, cam.target[1], cam.target[2] - Math.sin(cam.yaw) * off] }), mode !== 'ext'); };
     const glbData = id => ASSETS[id];
-    function put() { if (!draws) return; eng.show({ draws, glb: sc.glb, radius: sc.radius, height: sc.height, mezzH: sc.mezzH }, glbData, { ambiance: night ? 'nuit' : 'jour', tint }, frame); shown++; frame(); }
+    function put() { if (!draws) return; eng.show({ draws, cover: sc.cover, glb: sc.glb, radius: sc.radius, height: sc.height, mezzH: sc.mezzH }, glbData, { ambiance: night ? 'nuit' : 'jour', tint }, frame); shown++; frame(); }
     function aim() {
       const R = sc.radius, H = sc.height, yaw = cam ? cam.yaw : sc.yaw;
       cam = mode === 'int' ? { yaw, pitch: 0.55, dist: R * 3, target: [0, H * 0.3, 0] }

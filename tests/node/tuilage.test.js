@@ -38,6 +38,14 @@ for (const [name, p] of REFS) {
     const res = Toile.planFabric(tool, 1.4, SEAM, 0.005, { strategy, base });
     const sheets = res.plan.flatMap(b => b.pieces).map(pc => res.sheets.get(pc.name));
     const issues = sheets.flatMap(U.checkSheet);
+    // coutures vues sur le dôme : exactement les arêtes entre deux morceaux, chacune une fois, sur une arête réelle du dôme
+    const pieceOf = new Map(); res.plan.flatMap(b => b.pieces).forEach(pc => pc.chain.forEach(f => pieceOf.set(f, pc.name)));
+    const se = U.seamEdges(dome, pieceOf), keys = new Set(se.map(e => U.edgeKey(e[0], e[1])));
+    let expect = 0; const seenE = new Set();
+    dome.faceAdjacency.forEach((adj, i) => adj.forEach(a => { const k = U.edgeKey(a.edgePointIds[0], a.edgePointIds[1]);
+      if (seenE.has(k)) return; seenE.add(k); if (pieceOf.has(i) && pieceOf.has(a.neighbor) && pieceOf.get(i) !== pieceOf.get(a.neighbor)) expect++; }));
+    if (strategy === 'pieces' || strategy === 'triangles') check(se.length === expect && keys.size === se.length && se.length > 0 &&
+      (strategy !== 'triangles' || se.length === seenE.size), id + ' : coutures sur le dôme = arêtes entre morceaux (' + se.length + ')');
     check(issues.length === 0, id + ' : chaque couture d\'étage a son DESSUS en bas du morceau du haut' + (issues.length ? ' — ' + issues[0] : ''));
     // sur le patron (sommet vers le haut), l'eau ne remonte jamais
     const flows = sheets.flatMap(U.sheetFlow);

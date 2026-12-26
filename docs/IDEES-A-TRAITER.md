@@ -329,6 +329,13 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
   13. Questions ouvertes : montrer les meubles de la mezzanine (la vitrine n'a pas encore de mezzanine) ; plusieurs entrées sur un même dôme (aujourd'hui : la première, les autres restent en toile) ; prix propre à chaque modèle (aujourd'hui : prix du kit selon la taille).
 - Fait (NOMAD-2026-010) : parcours Taille → Ouvertures → Entrée → Finition → Devis ; clic sur un triangle = fenêtre PVC cristal (avertissement « à valider en atelier ») ; entrées porte d'aplomb, sas, ouverture zippée ; couleurs provisoires écru, sable, gris ; prix HTVA, fourchette ± 15 % ; grille `src/client/tarifs.js` (tout à null = « à chiffrer ») ; e-mail avec lien qui rouvre la configuration. Décisions de Nathan du 24/12/2026 : HTVA, fenêtres sans restriction de triangles.
 
+
+## 19. Couverture au choix dans Base : toile ou liège projeté — 🛠 étape 1 faite (NOMAD-2026-017, 26/12/2026)
+- Idée de Nathan (26/12/2026) : choisir dans les visionneuses la couverture toile ou liège projeté. Les deux n'impliquent pas les mêmes matériaux (isolation, structure). Le choix se fait dans **Base** car il influence la structure. Avec la toile, on voit les coutures du gabarit choisi dans Cover+.
+- Décidé : visionneuses Base, Design et vitrine client ; liège = aspect + support (panneaux posés sur les montants, liège projeté par-dessus) ; coutures = celles du plan de découpe Cover+ (et des gabarits) ; avec le liège, aucune fiche de toile (traçage, CSV, gabarits), message clair, statut 🟠.
+- Fait (étape 1) : sélecteur « Couverture » dans Base (enregistré dans le projet) ; 3D de Base, de Design et vitrine : toile avec coutures ou liège continu sur support ; le choix de couverture séparé du Design est retiré.
+- Questions ouvertes : matériaux et épaisseurs réels du support (aujourd'hui hypothèse 🟠 : panneau 18 mm, liège 20 mm) ; isolation ; étanchéité du liège projeté (sous-couche ? pente mini ?) ; structure renforcée pour le poids ; liste de débit des panneaux support ; couleur de toile du client sans effet sur le liège.
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.
