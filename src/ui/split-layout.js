@@ -140,15 +140,32 @@
       const h = pane.querySelector('h2'); if (!h) return;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pane-full-btn';
       b.addEventListener('click', e => { e.stopPropagation(); toggleFull(pane); });
-      (h.lastElementChild && h.children.length > 1 ? h.lastElementChild : h).appendChild(b); syncBtn(pane);
+      h.appendChild(b); syncBtn(pane);   // dans le titre lui-même : les zones d'info (#hoverInfo…) sont réécrites sans cesse
     });
   }
-  api.toggleFull = toggleFull; api.addFullButtons = addFullButtons;
+  // Groupes de réglages repliables (NOMAD-2026-018) : chaque barre qui a un titre (.group-title) se replie d'un clic
+  // sur son titre, comme « Bibliothèque de décor ». Ouverts par défaut ; l'état reste dans ce navigateur.
+  // Les barres déjà repliables (Design : décor, soleil, aération) gardent leur propre réglage.
+  function addFolds() {
+    document.querySelectorAll('.toolbar').forEach(bar => {
+      const t = bar.querySelector(':scope > .group-title');
+      if (!t || bar.dataset.foldAuto || (bar.classList.contains('foldable') && !bar.dataset.foldAuto)) return;
+      const key = 'nomadom.fold.auto.' + (bar.id || (bar.closest('[id]') ? bar.closest('[id]').id : 'x') + '.' + t.textContent.trim());
+      bar.dataset.foldAuto = '1'; bar.classList.add('foldable'); t.title = t.title || 'Replier ou déplier ce groupe';
+      try { if (localStorage.getItem(key) === 'closed') bar.classList.add('folded'); } catch (e) {}
+      t.addEventListener('click', () => {
+        bar.classList.toggle('folded');
+        try { localStorage.setItem(key, bar.classList.contains('folded') ? 'closed' : 'open'); } catch (e) {}
+        relayout();
+      });
+    });
+  }
+  api.toggleFull = toggleFull; api.addFullButtons = addFullButtons; api.addFolds = addFolds;
   if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
     const start = () => {
-      addFullButtons();
+      addFullButtons(); addFolds();
       let queued = false;
-      new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; addFullButtons(); }); }).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; addFullButtons(); addFolds(); }); }).observe(document.body, { childList: true, subtree: true });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = document.querySelector('.pane.pane-full'); if (p) toggleFull(p, false); } });
       // sortie du plein écran du navigateur (Échap, F11) : le cadre se raccroche aussi
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { const p = document.querySelector('.pane.pane-full'); if (p) toggleFull(p, false); } else relayout(); });

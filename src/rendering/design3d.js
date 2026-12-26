@@ -572,7 +572,7 @@
         mf.beams.forEach(b => beam(opaque, P3(b.a, yTop - S.beam.d / 2), P3(b.b, yTop - S.beam.d / 2), S.beam.w, S.beam.d, null, C('woodDark'), 2));
         mf.posts.forEach(p => box(opaque, new Frame(p.at.x, 0, p.at.z, 0), 0, mf.postHeight / 2, 0, S.post.w, mf.postHeight, S.post.d, C('woodDark'), 2));
       } else slab(opaque, mp, h - th, h, C('floor'), C('wood'), 1, false);
-      const wallSec = Z.section(model, h);
+      const wallSec = Z.mezzWall(model, st.mezz);
       mp.forEach((p, i) => { const q = mp[(i + 1) % mp.length], m = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
         const onWall = wallSec && wallSec.some((a, j) => { const b = wallSec[(j + 1) % wallSec.length], L = Math.hypot(b.x - a.x, b.z - a.z); return Math.abs((b.x - a.x) * (m.z - a.z) - (b.z - a.z) * (m.x - a.x)) / L < 0.03; });
         if (onWall) return;

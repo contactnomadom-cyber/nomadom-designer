@@ -42,13 +42,31 @@
         '<div class="op-status">À commander : ' + Object.keys(P.buy).sort((a, b) => b - a).map(k => P.buy[k] + ' × ' + k.replace('.', ',') + ' m').join(' + ') + ' = ' + m(P.bought) + ' · chute ' + Math.round(P.wasteRatio * 100) + ' %' +
         (P.tooLong.length ? ' · ⚠ ' + P.tooLong.length + ' pièce(s) trop longue(s) : à abouter' : '') + '</div>';
     }).join('');
-    const sheets = Math.ceil(r.deckArea * (1 + Lb.DEFAULTS.sheetWaste) / (Lb.DEFAULTS.sheet.l * Lb.DEFAULTS.sheet.w) - 1e-9);
+    const dk = r.deck, sheets = dk ? dk.sheets : Math.ceil(r.deckArea * (1 + Lb.DEFAULTS.sheetWaste) / (Lb.DEFAULTS.sheet.l * Lb.DEFAULTS.sheet.w) - 1e-9);
     return h + '<details class="door-lib" id="dsMezzCuts"><summary>Liste de débits — mezzanine (' + n + ' pièces, ' + sheets + ' panneaux)</summary>' +
       '<div class="muted">🟠 aperçu · solives : bout contre la poutre raccourci de la demi-largeur de poutre (sabot), bout côté paroi : ' + (r.options.wallSupport === 'paroi' ? 'jeu de 10 mm sur la lambourde' : 'sabot sur la poutre côté paroi') + ' · cadres de rive ' + (r.options.joint === 'about' ? 'en about' : 'en onglet') + ' · barres 2,10 à 5,40 m (à confirmer)</div>' +
-      body + '<b>Plancher 22 mm</b><div class="op-status">' + r.deckArea.toFixed(2).replace('.', ',') + ' m² → ' + sheets + ' panneaux de 2,44 m × 1,22 m (chute comptée 12 %) · format 🟠 à confirmer</div></details>';
+      body + (dk ? deckHtml(dk) : '<b>Plancher 22 mm</b><div class="op-status">' + r.deckArea.toFixed(2).replace('.', ',') + ' m² → ' + sheets + ' panneaux de 2,44 m × 1,22 m (chute comptée 12 %) · format 🟠 à confirmer</div>') + '</details>';
   }
 
-  const MezzUI = { html };
+  // plan de découpe des panneaux de plancher (MezzFrame.deckPanels) : dessin vu de dessus + cotes de chaque panneau
+  function deckHtml(dk) {
+    const all = dk.panels.flatMap(p => p.world), xs = all.map(p => p.x), zs = all.map(p => p.z);
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), Wd = Math.max(...xs) - x0 || 1, Hd = Math.max(...zs) - z0 || 1, k = 420 / Math.max(Wd, Hd);
+    const P = q => ((q.x - x0) * k + 10).toFixed(1) + ',' + ((q.z - z0) * k + 10).toFixed(1);
+    const svg = '<svg id="dsMezzDeck" viewBox="0 0 ' + Math.round(Wd * k + 20) + ' ' + Math.round(Hd * k + 20) + '" style="width:100%;max-width:440px;display:block;margin:6px 0">' +
+      dk.panels.map(p => { const c = p.world.reduce((t, q) => ({ x: t.x + q.x / p.world.length, z: t.z + q.z / p.world.length }), { x: 0, z: 0 });
+        return '<polygon points="' + p.world.map(P).join(' ') + '" fill="' + (p.full ? '#e9dcc4' : '#f6efe2') + '" stroke="#6b5a40" stroke-width="1.2"/>' +
+          '<text x="' + ((c.x - x0) * k + 10).toFixed(1) + '" y="' + ((c.z - z0) * k + 14).toFixed(1) + '" text-anchor="middle" font-size="11" font-family="monospace" fill="#3a2f20">' + p.ref + '</text>'; }).join('') + '</svg>';
+    const full = dk.panels.filter(p => p.full).length;
+    return '<b>Plancher ' + Math.round(dk.thickness * 1000) + ' mm — plan de découpe</b><div class="op-status">' + dk.area.toFixed(2).replace('.', ',') + ' m² → <b>' + dk.sheets + ' panneaux de ' +
+      m(dk.sheet.l) + ' × ' + m(dk.sheet.w) + '</b> (' + full + ' entier' + (full > 1 ? 's' : '') + ', ' + (dk.sheets - full) + ' à découper) · rangées en travers des solives, joints décalés d\'un demi-panneau · ' +
+      'contre la paroi : face intérieure des montants + 1 cm de jeu · format et épaisseur des montants 🟠 à confirmer · joints de bout à reprendre sur une solive ou une entretoise</div>' + svg +
+      '<table class="floor-t"><tr><th>repère</th><th>rangée</th><th>panneau</th><th>coupes (mm)</th><th style="text-align:left">points depuis le coin du panneau (x le long du grand côté, y du petit), en mm</th></tr>' +
+      dk.panels.map(p => '<tr><td>' + p.ref + '</td><td>' + p.row + '</td><td>' + (p.full ? 'entier' : p.box.l + ' × ' + p.box.w) + '</td><td>' + (p.cuts.length ? p.cuts.join(' · ') : '—') + '</td><td style="text-align:left">' +
+        (p.full ? '—' : p.pts.map(q => '(' + q.x + ' ; ' + q.y + ')').join(' ')) + '</td></tr>').join('') + '</table>';
+  }
+
+  const MezzUI = { html, deckHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = MezzUI;
   else global.MezzUI = MezzUI;
 })(typeof window !== 'undefined' ? window : globalThis);

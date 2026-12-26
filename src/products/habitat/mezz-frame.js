@@ -135,10 +135,43 @@
     });
     const bPieces = global.Lumber ? global.Lumber.framePieces(beams.map(b => ({ a: b.a, b: b.b })), bs.w, o.joint).map((p, i) => Object.assign(p, { what: beams[i].kind === 'appui' ? 'poutre côté paroi' : 'poutre de rive' })) : [];
     const pPieces = posts.map(() => ({ axis: hPost, len: hPost, miter: [0, 0], what: 'poteau' }));
-    const deckArea = area(poly);
+    const deckArea = area(poly), deck = deckPanels(poly, mezz);
 
     return { ok, errors, warnings, options: o, sections: { joist: js, beam: bs, post: ps }, spacing: e, joists, beams, posts, postHeight: hPost,
-      check: { joist: jChk, beams: beamChk, post: postChk }, pieces: { joists: jPieces, beams: bPieces, posts: pPieces }, deckArea, thickNeed };
+      check: { joist: jChk, beams: beamChk, post: postChk }, pieces: { joists: jPieces, beams: bPieces, posts: pPieces }, deckArea, deck, thickNeed };
+  }
+  // ---- plan de découpe des panneaux du plancher (NOMAD-2026-018) ----
+  // Image : un carrelage. Les panneaux (2,44 × 1,22 m par défaut, 🟠 format à confirmer) sont posés en rangées,
+  // grand côté en travers des solives, à partir du bord libre (côté fini du panneau) ; une rangée sur deux est
+  // décalée d'un demi-panneau (joints croisés). Chaque panneau est coupé à la forme du plancher : contre la paroi,
+  // il suit la face intérieure des montants + le jeu (contour déjà reculé dans Design.mezzWall).
+  // Cotes de chaque panneau en mm depuis son coin (x le long du grand côté, y le long du petit côté).
+  function deckPanels(poly, mezz, sheet) {
+    const S = sheet || { l: 2.44, w: 1.22 }, o = (mezz.orient || 0) * Math.PI / 180;
+    const u = { x: Math.cos(o), z: Math.sin(o) }, v = { x: -u.z, z: u.x };   // u : le long des solives, v : en travers
+    const U = p => p.x * u.x + p.z * u.z, V = p => p.x * v.x + p.z * v.z, W = (a, b) => ({ x: a * u.x + b * v.x, z: a * u.z + b * v.z });
+    const uv = poly.map(p => ({ a: U(p), b: V(p) }));
+    const a0 = Math.min(...uv.map(p => p.a)), a1 = Math.max(...uv.map(p => p.a)), b0 = Math.min(...uv.map(p => p.b)), b1 = Math.max(...uv.map(p => p.b));
+    const clip = (P, key, lim, keepGreater) => { const out = [], ins = q => keepGreater ? q[key] >= lim - 1e-9 : q[key] <= lim + 1e-9;
+      P.forEach((A, i) => { const B = P[(i + 1) % P.length], ia = ins(A), ib = ins(B); if (ia) out.push(A);
+        if (ia !== ib) { const t = (lim - A[key]) / (B[key] - A[key]); out.push({ a: A.a + t * (B.a - A.a), b: A.b + t * (B.b - A.b) }); } }); return out; };
+    const ar = P => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p.a * q.b - q.a * p.b; }, 0)) / 2;
+    const panels = []; let row = 0;
+    for (let ua = a0; ua < a1 - 0.005; ua += S.w, row++) {
+      const shift = row % 2 ? -S.l / 2 : 0;
+      for (let vb = b0 + shift; vb < b1 - 0.005; vb += S.l) {
+        let P = clip(clip(clip(clip(uv, 'a', ua, true), 'a', ua + S.w, false), 'b', vb, true), 'b', vb + S.l, false);
+        if (P.length < 3 || ar(P) < 0.004) continue;
+        P = P.filter((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(q.a - p.a, q.b - p.b) > 1e-4; });
+        const loc = P.map(p => ({ x: Math.round((p.b - vb) * 1000), y: Math.round((p.a - ua) * 1000) }));   // mm depuis le coin du panneau
+        const onRect = (p, q) => (Math.abs(p.a - q.a) < 1e-6 && (Math.abs(p.a - ua) < 1e-6 || Math.abs(p.a - ua - S.w) < 1e-6)) || (Math.abs(p.b - q.b) < 1e-6 && (Math.abs(p.b - vb) < 1e-6 || Math.abs(p.b - vb - S.l) < 1e-6));
+        const cuts = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if (!onRect(p, q)) cuts.push(Math.round(Math.hypot(q.a - p.a, q.b - p.b) * 1000)); });
+        const full = Math.abs(ar(P) - S.l * S.w) < 1e-4;
+        panels.push({ ref: 'M' + (panels.length + 1), row: row + 1, full, area: ar(P), pts: loc, cuts, world: P.map(p => W(p.a, p.b)),
+          box: { l: Math.max(...loc.map(p => p.x)) - Math.min(...loc.map(p => p.x)), w: Math.max(...loc.map(p => p.y)) - Math.min(...loc.map(p => p.y)) } });
+      }
+    }
+    return { sheet: S, panels, sheets: panels.length, area: panels.reduce((t, p) => t + p.area, 0), thickness: DECK };
   }
   function insidePoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j];
     if ((a.z > p.z) !== (b.z > p.z) && p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; }
@@ -156,7 +189,7 @@
     return Object.keys(F.SECTIONS).filter(k => F.SECTIONS[k].post).find(k => test(F.SECTIONS[k])) || null;
   }
 
-  const MezzFrame = { DEFAULTS, SPACINGS, WALL_SUPPORTS, DECK, layout, onWall, area };
+  const MezzFrame = { DEFAULTS, SPACINGS, WALL_SUPPORTS, DECK, layout, onWall, area, deckPanels };
   if (typeof module !== 'undefined' && module.exports) module.exports = MezzFrame;
   else global.MezzFrame = MezzFrame;
 })(typeof window !== 'undefined' ? window : globalThis);

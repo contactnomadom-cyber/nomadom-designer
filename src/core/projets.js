@@ -11,7 +11,7 @@
   const LIMITS = { fileBytes: 20 * 1024 * 1024, fields: 300, fieldChars: 400, name: 80, labels: 4000 };
 
   // Réglages des formulaires gardés dans une photo (ordre = ordre de reprise : la géométrie d'abord ; Quadrisphère à part).
-  const BASE_FIELDS = ['paramCover', 'paramBase', 'paramClass', 'paramDetail', 'paramMethod', 'paramSymmetry', 'paramPartial', 'paramAlign', 'paramDiameter',
+  const BASE_FIELDS = ['paramCover', 'paramStrutDepth', 'paramBase', 'paramClass', 'paramDetail', 'paramMethod', 'paramSymmetry', 'paramPartial', 'paramAlign', 'paramDiameter',
     'paramStructure', 'paramSupportH', 'paramPeelType', 'optFlatPanels', 'paramDomeImage', 'paramImageProj', 'paramFabricW', 'paramSelvage', 'paramOverlapTol',
     'paramCutStrategy', 'paramSeamWeight', 'paramBaseRow', 'paramSeamType', 'paramSeamA', 'paramSeamB', 'paramHem', 'paramBottomOn', 'paramBotA', 'paramBotB', 'paramBotHem'];
   const QUADRI_FIELDS = ['qdSide', 'qdNu', 'qdArch', 'qdK', 'qdLintel', 'qdMode', 'qdMat', 'qdB', 'qdH', 'qdHub', 'qdStyle', 'qdAmb', 'qdColors', 'qdCover', 'qdPerson'];

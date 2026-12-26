@@ -28,7 +28,18 @@ with sync_playwright() as p:
         pg.wait_for_timeout(600)
         h1 = pg.evaluate('id => document.getElementById(id).getBoundingClientRect().height', cid)
         check(abs(h1 - h0) < 2 and pg.locator('.pane.pane-full').count() == 0, what + ' : retour à la vue normale (%s)' % ('bouton' if cid == 'dsPlan' else 'Échap'))
+    # groupes de réglages repliables partout, comme « Bibliothèque de décor »
     pg.click('#tabBase'); pg.wait_for_timeout(800)
+    n = pg.evaluate('document.querySelectorAll(".toolbar.foldable > .group-title").length')
+    check(n >= 12, 'groupes de réglages repliables (Base, Cover+, Design, Quadrisphère) : %d' % n)
+    bar = '.toolbar:has(> .group-title:text-is("Structure")):has(#paramStructure)'
+    check(pg.is_visible('#paramStructure'), 'Base « Structure » ouvert par défaut')
+    pg.click(bar + ' > .group-title'); pg.wait_for_timeout(300)
+    check(not pg.is_visible('#paramStructure'), 'clic sur le titre : groupe replié')
+    pg.reload(); pg.wait_for_timeout(1500); pg.click('#tabBase'); pg.wait_for_timeout(800)
+    check(not pg.is_visible('#paramStructure'), 'repli gardé après rechargement')
+    pg.click(bar + ' > .group-title'); pg.wait_for_timeout(300)
+    check(pg.is_visible('#paramStructure'), 'second clic : groupe déplié')
     check(pg.locator('section.pane:has(#base3d) .pane-full-btn').count() == 1, 'Base : plein écran aussi sur le dôme 3D')
     # plancher sur pilotis : le sol extérieur descend, l'objet de décor extérieur y repose
     pg.click('[data-floor-on]'); pg.wait_for_timeout(1500)

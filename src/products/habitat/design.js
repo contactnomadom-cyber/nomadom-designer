@@ -104,9 +104,34 @@
   // ---------------- mezzanine ----------------
   // mezz = { on, h (hauteur du dessus du plancher), thick, shape: 'demi'|'secteur'|'droit',
   //          depth (m depuis la paroi), angle (°, secteur), width (m, droit), orient (°) }
+  // Contour intérieur à la hauteur y : la paroi reculée de d (m) d'équerre à chaque face (face intérieure des montants + jeu).
+  // Le dôme est convexe : c'est l'intersection des demi-plans de toutes les faces, coupées à cette hauteur.
+  function innerSection(model, y, d) {
+    const c0 = { x: 0, y: model.height * 0.3, z: 0 };
+    let poly = [{ x: -60, z: -60 }, { x: 60, z: -60 }, { x: 60, z: 60 }, { x: -60, z: 60 }];
+    for (const t of model.tris) {
+      const [A, B, C] = t, u = [B.x - A.x, B.y - A.y, B.z - A.z], v = [C.x - A.x, C.y - A.y, C.z - A.z];
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const L = Math.hypot(...n); if (!L) continue; n = n.map(x => x / L);
+      if (n[0] * (A.x - c0.x) + n[1] * (A.y - c0.y) + n[2] * (A.z - c0.z) < 0) n = n.map(x => -x);
+      if (Math.hypot(n[0], n[2]) < 1e-6) { if (n[1] * (y - A.y) > -d) return null; continue; }
+      // garder n·p ≤ n·A − d  ⇔  (−n)·p ≥ −(n·A − d)
+      poly = clipHalf(poly, { x: -n[0], z: -n[2] }, -(n[0] * A.x + n[1] * A.y + n[2] * A.z - d - n[1] * y));
+      if (poly.length < 3) return null;
+    }
+    return poly;
+  }
+  const MEZZ_DECK = 0.022;   // panneau de plancher de mezzanine (m) : coupé pour passer en haut ET en bas de son épaisseur
+  // paroi vue par la mezzanine : contour du dôme à la hauteur du plancher ; si model.wallInset (face intérieure des montants
+  // + jeu) est connu, contour reculé d'autant, sur toute l'épaisseur du panneau de plancher
+  function mezzWall(model, mezz) {
+    if (!(model.wallInset > 0)) return section(model, mezz.h);
+    const a = innerSection(model, mezz.h, model.wallInset), b = innerSection(model, mezz.h - MEZZ_DECK, model.wallInset);
+    if (!a || !b) return null;
+    const p = clipConvex(a, b); return p.length >= 3 ? p : null;
+  }
   function mezzPolygon(model, mezz) {
     if (!mezz || !mezz.on) return null;
-    const sec = section(model, mezz.h);
+    const sec = mezzWall(model, mezz);
     if (!sec) return null;
     const o = (mezz.orient || 0) * Math.PI / 180, u = { x: Math.cos(o), z: Math.sin(o) }, v = { x: -u.z, z: u.x };
     const rWall = Math.max(...sec.map(p => p.x * u.x + p.z * u.z));
@@ -329,7 +354,7 @@
     return isOutside(model, it) ? (groundY || 0) : 0;
   }
 
-  const Design = { domeModel, isOutside, baseY, section, ceilingAt, mezzPolygon, clipConvex, clipHalf, area, pointIn, LIBRARY, OPENINGS, libOf, itemPolygon, symbolOps, checkItem, stats, newItem, defaultState };
+  const Design = { domeModel, isOutside, baseY, section, innerSection, mezzWall, MEZZ_DECK, ceilingAt, mezzPolygon, clipConvex, clipHalf, area, pointIn, LIBRARY, OPENINGS, libOf, itemPolygon, symbolOps, checkItem, stats, newItem, defaultState };
   if (typeof module !== 'undefined' && module.exports) module.exports = Design;
   else global.Design = Design;
 })(typeof window !== 'undefined' ? window : globalThis);

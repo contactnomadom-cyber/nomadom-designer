@@ -340,7 +340,9 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 ## 20. Améliorations Design : mezzanine, niveaux extérieurs, plein écran — 🛠 fait (NOMAD-2026-018, 26/12/2026)
 - Idée de Nathan (26/12/2026) : la mezzanine ne doit pas sortir du dôme et ses découpes doivent être ajustées ; l'ajout d'un plancher provoque une erreur de niveaux pour le décor extérieur ; améliorer l'interface, entrer et sortir d'un plein écran du plan 2D ou du rendu 3D.
 - Fait : garde-corps de la mezzanine qui suit la pente du dôme (barreaux arrêtés sous la couverture) ; objets extérieurs posés sur le sol (plus bas que le plancher sur pilotis) dans l'atelier et la vitrine ; bouton ⛶ sur chaque vue dessinée (Design plan et 3D, Base, Cover+), sortie par le bouton ou Échap.
-- Questions ouvertes : « découpes ajustées » = autre chose que le garde-corps (plancher de mezzanine découpé autour des montants ? débits) ? autres améliorations d'interface souhaitées.
+- Puis (même jour) : « le plancher aussi » — plancher de mezzanine arrêté contre la face intérieure des montants + 1 cm de jeu (nouveau réglage Base « Épaisseur des montants », 95 mm par défaut 🟠), sur toute l'épaisseur du panneau ; plan de découpe des panneaux 2,44 × 1,22 (rangées en travers des solives, joints décalés, chaque panneau numéroté et coté en mm).
+- Puis : tous les groupes de réglages de toutes les fenêtres se replient d'un clic sur leur titre, comme « Bibliothèque de décor » (ouverts par défaut, état gardé dans le navigateur).
+- Questions ouvertes : épaisseur réelle des montants ; réemploi des chutes de panneaux entre morceaux ; joints de bout sur solive (entraxe adapté au panneau) ; autres améliorations d'interface souhaitées.
 
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).

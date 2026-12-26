@@ -1819,6 +1819,7 @@
     fabricChanged();
   });
   ['paramStructure','paramSupportH'].forEach(id => document.getElementById(id).addEventListener('change', regenerate));
+  document.getElementById('paramStrutDepth').addEventListener('change', () => { if (window.CoverDesign) window.CoverDesign.domeChanged(); });
   // couverture (NOMAD-2026-017) : toile (Cover+) ou liège projeté sur un support en panneaux posé sur les montants.
   // Image : la toile est une tente tendue ; le liège est un enduit, il lui faut un fond (comme le plâtre sur un lattis).
   // Liège : aucune fiche de toile (traçage, CSV, gabarits) ; matériaux et épaisseurs = hypothèses 🟠 non vérifiées en atelier.
@@ -2380,7 +2381,15 @@
     pnSel = panels.length ? panels[0].id + ':0' : null; updatePanelsReadout(); render(); render2D();
     return skipped;
   }
-  window.CoverApp = { cover: coverKind, coverSupport: () => Object.assign({}, COVER_SUPPORT), coverSeams, dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
+  // face intérieure des montants, comptée depuis le plan des nœuds (m), + 1 cm de jeu : là où s'arrête le plancher de mezzanine.
+  // Avec connecteur, le montant est centré sur le plan des nœuds ; sans connecteur (GoodKarma), sa face extérieure est à la hauteur d'appui.
+  const MEZZ_WALL_GAP = 0.01;
+  function wallInset(){
+    const t = (parseFloat(document.getElementById('paramStrutDepth').value) || 0) / 1000;
+    const gk = document.getElementById('paramStructure').value === 'goodkarma', h = (parseFloat(document.getElementById('paramSupportH').value) || 0) / 1000;
+    return Math.max(0, gk ? t - h : t / 2) + MEZZ_WALL_GAP;
+  }
+  window.CoverApp = { cover: coverKind, wallInset, coverSupport: () => Object.assign({}, COVER_SUPPORT), coverSeams, dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
     setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante

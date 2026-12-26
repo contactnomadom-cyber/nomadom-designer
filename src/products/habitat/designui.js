@@ -324,6 +324,8 @@
     built = true;
   }
   function alertBox(t) { $('dsProps').innerHTML = '<span class="ds-warn">' + esc(t) + '</span>'; }
+  // dôme de Base + face intérieure des montants (Base) : la mezzanine s'arrête contre elle, avec un jeu
+  function dmodel() { const A = window.CoverApp, m = Z.domeModel(A.dome()); m.wallInset = A.wallInset ? A.wallInset() : 0; return m; }
   function visible() { return $('viewDesign') && $('viewDesign').style.display !== 'none'; }
   function syncInputs() {
     const m = st.mezz;
@@ -1019,7 +1021,7 @@
   // ---------------------------------------------------------
   function mezzFrame() {
     if (!window.MezzFrame || !window.Floor || !model || !st.mezz.on) return null;
-    const mp = Z.mezzPolygon(model, st.mezz), wall = Z.section(model, st.mezz.h);
+    const mp = Z.mezzPolygon(model, st.mezz), wall = Z.mezzWall(model, st.mezz);
     return mp && wall ? window.MezzFrame.layout(mp, wall, st.mezz, st.mezz.frame, window.Floor, Z.section(model, 0)) : null;
   }
   function syncMezzFrame() {
@@ -1443,8 +1445,8 @@
     drawPlanScreen(); draw3D(); renderProps(); renderList(); renderKumiko(); syncKumikoBar(); syncSun(); syncVent(); syncMezzFrame();
   }
   window.CoverDesign = {
-    show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) { build(); decorInit(); } dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
-    domeChanged() { if (window.CoverApp) model = Z.domeModel(window.CoverApp.dome()); dirty3 = true; if (built) drawAll(); },
+    show() { const first = !built; model = dmodel(); if (first) { build(); decorInit(); } dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
+    domeChanged() { if (window.CoverApp) model = dmodel(); dirty3 = true; if (built) drawAll(); },
     // onglet Projet : copie de l'aménagement (sans les modèles 3D importés, trop lourds) et reprise contrôlée
     snapshot() { const c = JSON.parse(JSON.stringify(st)), all = Array.isArray(c.models) ? c.models : [], used = new Set((c.items || []).map(i => i.model).filter(Boolean)), keep = all.filter(m => used.has(m.id)); c.models = slimModels(keep); return { design: c, modelsSkipped: keep.length < all.length }; },
     restore(raw) {
@@ -1459,7 +1461,7 @@
     // seulement des surfaces colorées ; les objets à modèle .glb sont rendus à part (id, place, cotes)
     sceneForVitrine() {
       if (!window.CoverApp || !window.Design3D) return null;
-      const prev = model, m = model = Z.domeModel(window.CoverApp.dome());   // le dôme du projet rejoué, le temps du calcul
+      const prev = model, m = model = dmodel();   // le dôme du projet rejoué, le temps du calcul
       let desc, glb;
       try {
         var { openings, kumiko, doors, floor, mezzFrameScene, cover, support, seams } = sceneParts();

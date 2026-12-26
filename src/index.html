@@ -117,7 +117,8 @@
   }
   .pane .body{ position: relative; flex: 1; }
   /* plein écran d'une vue (split-layout.js) */
-  .pane-full-btn{ font-family: var(--mono); font-size: 11px; padding: 1px 7px; margin-left: 6px; cursor: pointer; }
+  .pane-full-btn{ font-family: var(--mono); font-size: 11px; padding: 1px 7px; margin-left: 8px; cursor: pointer; flex: none; }
+  .pane h2 > span:nth-last-child(2){ margin-left: auto; }
   .pane.pane-full{ position: fixed; inset: 0; z-index: 5000; border-radius: 0; margin: 0; }
   .pane.pane-full .body{ flex: 1; min-height: 0; }
   .pane.pane-full .body canvas{ height: calc(100vh - 40px) !important; width: 100% !important; }
@@ -406,6 +407,9 @@
         <option value="toile">Toile (Cover+)</option>
         <option value="liege">Liège projeté sur support 🟠</option>
       </select>
+    </label>
+    <label>Épaisseur des montants (mm)
+      <input id="paramStrutDepth" type="number" value="95" step="5" min="20" max="300" title="Épaisseur des montants vers l'intérieur du dôme (🟠 à confirmer). Sert à arrêter le plancher de la mezzanine contre leur face intérieure, avec 1 cm de jeu.">
     </label>
     <label>Hauteur d'appui (mm)
       <input id="paramSupportH" type="number" value="120" step="5" min="0" title="Distance entre le plan des nœuds calculés et la face extérieure des montants, perpendiculairement à chaque face">

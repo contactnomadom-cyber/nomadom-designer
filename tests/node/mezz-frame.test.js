@@ -68,7 +68,7 @@ check(ind.pieces.beams.some(pc => pc.what === 'poutre côté paroi') && ind.piec
 // rendu 3D (NOMAD-2026-018) : rien de la mezzanine (plancher, garde-corps, ossature) ne sort de la couverture
 {
   require(path.join(SRC, 'design3d.js')); const D3 = globalThis.Design3D, model = Z.domeModel(dome);
-  for (const shape of ['demi', 'secteur', 'bande']) for (const h of [1.8, 2.2, 2.5]) {
+  for (const shape of ['demi', 'secteur', 'droit']) for (const h of [1.8, 2.2, 2.5]) {
     const st = Z.defaultState(), opts = { style: 'real', toile: 'coupe', models: new Map() };
     const n0 = D3.buildScene(Z, model, st, opts).draws[0].data.length;
     st.mezz = Object.assign({}, st.mezz, { on: true, shape, h });
@@ -85,6 +85,32 @@ check(ind.pieces.beams.some(pc => pc.what === 'poutre côté paroi') && ind.piec
   const st = Z.defaultState(), ext = { type: 'rond', zone: 'ext', x: 3.6, z: 0, w: 0.8, d: 0.8, h: 0.6 }, inn = { type: 'rond', x: 0.5, z: 0, w: 0.8, d: 0.8, h: 0.6 };
   check(Z.baseY(model, st, ext, -0.62) === -0.62 && Z.baseY(model, st, inn, -0.62) === 0 && Z.baseY(model, st, Object.assign({}, ext, { zone: undefined }), -0.62) === -0.62 &&
     Z.baseY(model, Object.assign({}, st, { mezz: Object.assign({}, st.mezz, { h: 2.2 }) }), Object.assign({}, inn, { level: 1 }), -0.62) === 2.2, 'hauteur de pose : sol extérieur, plancher du dôme ou mezzanine');
+}
+
+// plancher de mezzanine ajusté (NOMAD-2026-018) : arrêté contre la face intérieure des montants + jeu, sur toute son épaisseur
+{
+  const model = Z.domeModel(dome), mz = Object.assign({}, Z.defaultState().mezz, { on: true, h: 2.2 });
+  const raw = Z.mezzPolygon(model, mz);
+  check(raw && Math.abs(M.area(raw) - M.area(Z.mezzPolygon(Object.assign({}, model, { wallInset: 0 }), mz))) < 1e-12, 'sans épaisseur de montant : contour inchangé');
+  const inner = Object.assign({}, model, { wallInset: 0.0575 }), mp = Z.mezzPolygon(inner, mz);
+  // distance de chaque coin du panneau (haut et bas) à chaque face, d'équerre
+  const c0 = { x: 0, y: model.height * 0.3, z: 0 }; let worst = 9;
+  mp.forEach(q => [mz.h, mz.h - Z.MEZZ_DECK].forEach(y => model.tris.forEach(t => {
+    const [A, B, C] = t, u = [B.x - A.x, B.y - A.y, B.z - A.z], v = [C.x - A.x, C.y - A.y, C.z - A.z];
+    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const L = Math.hypot(...n); n = n.map(x => x / L);
+    if (n[0] * (A.x - c0.x) + n[1] * (A.y - c0.y) + n[2] * (A.z - c0.z) < 0) n = n.map(x => -x);
+    worst = Math.min(worst, n[0] * (A.x - q.x) + n[1] * (A.y - y) + n[2] * (A.z - q.z)); })));
+  check(mp && M.area(mp) < M.area(raw) && worst > 0.0575 - 1e-6 && worst < 0.0575 + 0.02, 'montant 95 mm centré + 1 cm : plancher à ' + Math.round(worst * 1000) + ' mm des faces (≥ 57,5 mm), haut et bas du panneau');
+  // plan de découpe : les panneaux couvrent exactement le plancher, chacun tient dans un panneau 2,44 × 1,22
+  for (const shape of ['demi', 'secteur', 'droit']) {
+    const z = Object.assign({}, mz, { shape }), poly = Z.mezzPolygon(inner, z); if (!poly) continue;
+    const dk = M.deckPanels(poly, z);
+    check(Math.abs(dk.area - M.area(poly)) < 1e-6 && dk.panels.every(p => p.pts.every(q => q.x >= -1 && q.x <= 2441 && q.y >= -1 && q.y <= 1221)) &&
+      new Set(dk.panels.map(p => p.ref)).size === dk.sheets && dk.panels.every(p => p.full || p.cuts.length > 0),
+      'plancher ' + shape + ' : ' + dk.sheets + ' panneaux (' + dk.panels.filter(p => p.full).length + ' entiers), surface couverte exactement, chaque morceau dans son panneau');
+  }
+  const lr = M.layout(mp, Z.mezzWall(inner, mz), mz, {}, F, Z.section(model, 0)), l0 = M.layout(raw, Z.section(model, mz.h), mz, {}, F, Z.section(model, 0));
+  check(lr.ok && lr.beams.filter(b => b.kind === 'rive').length === l0.beams.filter(b => b.kind === 'rive').length && lr.joists.every(j => j.ends.indexOf('paroi') >= 0) && lr.deck && lr.deck.sheets > 0, 'ossature sur le plancher ajusté : mêmes poutres de rive, solives toujours appuyées côté paroi, plan de découpe fourni');
 }
 
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ')'));

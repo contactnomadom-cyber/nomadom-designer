@@ -32,6 +32,16 @@ with sync_playwright() as p:
     pg.click('#dsMezzCuts > summary'); pg.wait_for_timeout(300)
     t = pg.inner_text('#dsMezzCuts')
     check('Solives CLS 38 × 184' in t and 'Poutres KVH 80 × 200' in t and 'poutre côté paroi' in t and 'À commander' in t and 'panneaux de 2,44 m × 1,22 m' in t, 'liste de débits : solives, poutre de rive, panneaux')
+    # plancher ajusté (NOMAD-2026-018) : arrêté contre la face intérieure des montants (Base) + 1 cm, plan de découpe des panneaux
+    dk = pg.evaluate('(() => { const r = CoverDesign._mezzFrame(); return { n: r.deck.sheets, inset: CoverDesign._model().wallInset, refs: r.deck.panels.map(p => p.ref) }; })()')
+    check(abs(dk['inset'] - 0.0575) < 1e-9 and dk['n'] >= 3 and pg.locator('#dsMezzDeck polygon').count() == dk['n'] and 'plan de découpe' in t and 'M1' in t and 'points depuis le coin' in t,
+          'plancher : arrêté à 57,5 mm des faces (montant 95 mm + 1 cm), plan de découpe de %d panneaux dessiné et coté' % dk['n'])
+    a0 = pg.evaluate('CoverDesign._mezzFrame().deckArea')
+    pg.click('#tabBase'); pg.fill('#paramStrutDepth', '145'); pg.dispatch_event('#paramStrutDepth', 'change'); pg.click('#tabDesign'); pg.wait_for_timeout(1500)
+    a1 = pg.evaluate('CoverDesign._mezzFrame().deckArea')
+    check(a1 < a0 - 0.01, 'montants plus épais (145 mm) : plancher plus petit (%.2f → %.2f m²)' % (a0, a1))
+    pg.click('#tabBase'); pg.fill('#paramStrutDepth', '95'); pg.dispatch_event('#paramStrutDepth', 'change'); pg.click('#tabDesign'); pg.wait_for_timeout(1500)
+    pg.click('#dsMezzCuts > summary') if not pg.evaluate('document.getElementById("dsMezzCuts").open') else None
     if OUT:
         os.makedirs(OUT, exist_ok=True); pg.locator('#dsMezzFrameBar').screenshot(path=os.path.join(OUT, 'mezz-ossature.png'))
     # 3D : ossature dessinée sous la mezzanine, elle suit l'appui choisi
