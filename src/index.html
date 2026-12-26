@@ -116,6 +116,12 @@
     color: var(--ink-dim); display:flex; justify-content:space-between;
   }
   .pane .body{ position: relative; flex: 1; }
+  /* plein écran d'une vue (split-layout.js) */
+  .pane-full-btn{ font-family: var(--mono); font-size: 11px; padding: 1px 7px; margin-left: 6px; cursor: pointer; }
+  .pane.pane-full{ position: fixed; inset: 0; z-index: 5000; border-radius: 0; margin: 0; }
+  .pane.pane-full .body{ flex: 1; min-height: 0; }
+  .pane.pane-full .body canvas{ height: calc(100vh - 40px) !important; width: 100% !important; }
+  body.has-pane-full{ overflow: hidden; }
   canvas{ display:block; width: 100%; height: 520px; cursor: grab; background: #fbfcfc; }
   canvas.dragging{ cursor: grabbing; }
   #viewer2d{ cursor: default; }

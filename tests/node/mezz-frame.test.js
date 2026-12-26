@@ -65,5 +65,27 @@ const inner = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1
 check(ind.posts.every(pt => inner(pt.at, Z.section(model, 0))), 'tous les poteaux tiennent dans le dôme au sol');
 check(ind.pieces.beams.some(pc => pc.what === 'poutre côté paroi') && ind.pieces.joists.every(pc => pc.len < pc.axis), 'débits : poutres côté paroi, solives raccourcies aux deux bouts (sabots)');
 
+// rendu 3D (NOMAD-2026-018) : rien de la mezzanine (plancher, garde-corps, ossature) ne sort de la couverture
+{
+  require(path.join(SRC, 'design3d.js')); const D3 = globalThis.Design3D, model = Z.domeModel(dome);
+  for (const shape of ['demi', 'secteur', 'bande']) for (const h of [1.8, 2.2, 2.5]) {
+    const st = Z.defaultState(), opts = { style: 'real', toile: 'coupe', models: new Map() };
+    const n0 = D3.buildScene(Z, model, st, opts).draws[0].data.length;
+    st.mezz = Object.assign({}, st.mezz, { on: true, shape, h });
+    const mp = Z.mezzPolygon(model, st.mezz); if (!mp) continue;
+    st.mezz.frame = Object.assign({}, M.DEFAULTS);
+    const d = D3.buildScene(Z, model, st, Object.assign({}, opts, { mezzFrame: Object.assign({ deckThickness: M.DECK }, M.layout(mp, Z.section(model, st.mezz.h), st.mezz, st.mezz.frame, F, Z.section(model, 0))) })).draws[0].data;
+    let worst = -1, cnt = 0;
+    for (let o = n0; o < d.length; o += 13) { const x = d[o], y = d[o + 1], z = d[o + 2]; if (y < 0.05) continue; cnt++;
+      const c = Z.ceilingAt(model, x, z); worst = Math.max(worst, c === null ? 9 : y - c); }
+    // tolérance 45 mm à la verticale : épaisseur montant + toile (26 mm d'équerre à la face), plus grande sur la pente de la paroi
+    check(cnt > 0 && worst < 0.045, 'mezzanine ' + shape + ' à ' + h + ' m : rien ne dépasse la couverture (pire ' + Math.round(worst * 1000) + ' mm au-dessus)');
+  }
+  // dehors, l'objet repose sur le sol ; sous un plancher sur pilotis le sol est plus bas
+  const st = Z.defaultState(), ext = { type: 'rond', zone: 'ext', x: 3.6, z: 0, w: 0.8, d: 0.8, h: 0.6 }, inn = { type: 'rond', x: 0.5, z: 0, w: 0.8, d: 0.8, h: 0.6 };
+  check(Z.baseY(model, st, ext, -0.62) === -0.62 && Z.baseY(model, st, inn, -0.62) === 0 && Z.baseY(model, st, Object.assign({}, ext, { zone: undefined }), -0.62) === -0.62 &&
+    Z.baseY(model, Object.assign({}, st, { mezz: Object.assign({}, st.mezz, { h: 2.2 }) }), Object.assign({}, inn, { level: 1 }), -0.62) === 2.2, 'hauteur de pose : sol extérieur, plancher du dôme ou mezzanine');
+}
+
 console.log('\n' + (fails.length ? fails.length + ' échec(s) sur ' + n : 'TOUT PASSE (' + n + ')'));
 process.exit(fails.length ? 1 : 0);

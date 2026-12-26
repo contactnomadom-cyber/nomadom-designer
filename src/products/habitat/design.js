@@ -318,7 +318,18 @@
     return { version: 1, items: [], openings: [], mezz: { on: false, h: 2.2, thick: 0.15, shape: 'demi', depth: 2.0, angle: 140, width: 3.0, orient: 90 }, style: 'nb', site: { city: 'beauraing', north: 0, view: null }, vent: { target: 5, open: {}, part: {} } };
   }
 
-  const Design = { domeModel, section, ceilingAt, mezzPolygon, clipConvex, clipHalf, area, pointIn, LIBRARY, OPENINGS, libOf, itemPolygon, symbolOps, checkItem, stats, newItem, defaultState };
+  // dehors : élément marqué « extérieur », ou posé hors du plancher du dôme
+  function isOutside(model, it) {
+    if (it.zone === 'ext') return true; if (it.zone === 'int' || (it.level || 0) > 0) return false;
+    const sec = section(model, 0); return !sec || !pointIn({ x: it.x, z: it.z }, sec);
+  }
+  // hauteur où repose un élément : mezzanine, plancher du dôme (0), ou sol extérieur (groundY, plus bas avec un plancher sur pilotis)
+  function baseY(model, st, it, groundY) {
+    if ((it.level || 0) > 0) return st.mezz.h;
+    return isOutside(model, it) ? (groundY || 0) : 0;
+  }
+
+  const Design = { domeModel, isOutside, baseY, section, ceilingAt, mezzPolygon, clipConvex, clipHalf, area, pointIn, LIBRARY, OPENINGS, libOf, itemPolygon, symbolOps, checkItem, stats, newItem, defaultState };
   if (typeof module !== 'undefined' && module.exports) module.exports = Design;
   else global.Design = Design;
 })(typeof window !== 'undefined' ? window : globalThis);

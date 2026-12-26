@@ -336,6 +336,12 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Fait (étape 1) : sélecteur « Couverture » dans Base (enregistré dans le projet) ; 3D de Base, de Design et vitrine : toile avec coutures ou liège continu sur support ; le choix de couverture séparé du Design est retiré.
 - Questions ouvertes : matériaux et épaisseurs réels du support (aujourd'hui hypothèse 🟠 : panneau 18 mm, liège 20 mm) ; isolation ; étanchéité du liège projeté (sous-couche ? pente mini ?) ; structure renforcée pour le poids ; liste de débit des panneaux support ; couleur de toile du client sans effet sur le liège.
 
+
+## 20. Améliorations Design : mezzanine, niveaux extérieurs, plein écran — 🛠 fait (NOMAD-2026-018, 26/12/2026)
+- Idée de Nathan (26/12/2026) : la mezzanine ne doit pas sortir du dôme et ses découpes doivent être ajustées ; l'ajout d'un plancher provoque une erreur de niveaux pour le décor extérieur ; améliorer l'interface, entrer et sortir d'un plein écran du plan 2D ou du rendu 3D.
+- Fait : garde-corps de la mezzanine qui suit la pente du dôme (barreaux arrêtés sous la couverture) ; objets extérieurs posés sur le sol (plus bas que le plancher sur pilotis) dans l'atelier et la vitrine ; bouton ⛶ sur chaque vue dessinée (Design plan et 3D, Base, Cover+), sortie par le bouton ou Échap.
+- Questions ouvertes : « découpes ajustées » = autre chose que le garde-corps (plancher de mezzanine découpé autour des montants ? débits) ? autres améliorations d'interface souhaitées.
+
 ## Fait
 - ✅ 0.9.16 — Porte d'aplomb (NOMAD-2026-005, étape 1) : calcul, structure 3D, choix constructifs, raccords sans pièce volante, bibliothèque de 14 assemblages (aperçu 🟠).
 - ✅ 0.9.15 — Kumiko dans le Design, aperçu (NOMAD-2026-002 moteur, NOMAD-2026-003 interface) : pose triangle par triangle dans la 3D, tableau et plan du panneau, statut 🟠.

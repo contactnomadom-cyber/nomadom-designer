@@ -576,10 +576,17 @@
       mp.forEach((p, i) => { const q = mp[(i + 1) % mp.length], m = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
         const onWall = wallSec && wallSec.some((a, j) => { const b = wallSec[(j + 1) % wallSec.length], L = Math.hypot(b.x - a.x, b.z - a.z); return Math.abs((b.x - a.x) * (m.z - a.z) - (b.z - a.z) * (m.x - a.x)) / L < 0.03; });
         if (onWall) return;
-        const len = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.round(len / 0.12));
-        cyl(opaque, F0, [p.x, h + 0.95, p.z], [q.x, h + 0.95, q.z], 0.025, C('wood'), 2, 10);
-        cyl(opaque, F0, [p.x, h + 0.1, p.z], [q.x, h + 0.1, q.z], 0.018, C('wood'), 2, 8);
-        for (let k = 0; k <= n; k++) { const t = k / n, x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t; cyl(opaque, F0, [x, h, z], [x, h + 0.95, z], k % Math.max(1, Math.round(n / 3)) === 0 ? 0.03 : 0.011, C(k % Math.max(1, Math.round(n / 3)) === 0 ? 'woodDark' : 'wood'), 2, 8); }
+        // garde-corps (0,95 m) qui suit la pente du dôme : chaque barreau s'arrête sous la couverture, la main courante
+        // descend avec lui ; rien ne sort de la toile près de la paroi
+        const len = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.round(len / 0.12)), big = Math.max(1, Math.round(n / 3));
+        const top = (x, z) => { const c = Z.ceilingAt(model, x, z); return c === null ? 0 : Math.min(0.95, c - h - 0.06); };
+        const pts = []; for (let k = 0; k <= n; k++) { const t = k / n, x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t; pts.push({ x, z, t: top(x, z) }); }
+        pts.forEach((a, k) => { if (a.t < 0.15) return;
+          cyl(opaque, F0, [a.x, h, a.z], [a.x, h + a.t, a.z], k % big === 0 ? 0.03 : 0.011, C(k % big === 0 ? 'woodDark' : 'wood'), 2, 8);
+          const b = pts[k + 1]; if (!b || b.t < 0.15) return;
+          cyl(opaque, F0, [a.x, h + a.t, a.z], [b.x, h + b.t, b.z], 0.025, C('wood'), 2, 10);                    // main courante
+          if (a.t > 0.2 && b.t > 0.2) cyl(opaque, F0, [a.x, h + 0.1, a.z], [b.x, h + 0.1, b.z], 0.018, C('wood'), 2, 8);   // lisse basse
+        });
       });
       // poteaux sous la mezzanine (aux angles libres)
       if (!mf) mp.forEach(p => { if (wallSec && Math.min(...wallSec.map(a => Math.hypot(a.x - p.x, a.z - p.z))) < 0.25) return;
@@ -600,7 +607,7 @@
     // meubles
     const glassList = [];
     st.items.forEach(it => {
-      const L = Z.libOf(it.type), y0 = (it.level || 0) ? st.mezz.h : 0;
+      const L = Z.libOf(it.type), y0 = Z.baseY(model, st, it, gy);   // dehors : sur le sol, même sous un plancher sur pilotis
       const extra = { glass: glassList, libColor: L.color, stairTop: Math.min(it.h, st.mezz.on ? st.mezz.h : it.h) };
       if (it.type === 'poele') { const c = Z.ceilingAt(model, it.x, it.z - 0.05); extra.flueTop = c ? c + 0.4 : 2.5; }
       const glb = it.model && opts.models && opts.models.get(it.model);
@@ -620,7 +627,7 @@
     draws.push({ data: new Float32Array(glassB.v), alpha: 0.3, shadow: false });
     if (cork) draws.push({ data: new Float32Array(toileB.v) });   // liège : couverture opaque, porte ombre
     else draws.push({ data: new Float32Array(toileB.v), alpha: opts.toile === 'verre' ? 0.22 : (opts.style === 'maquette' ? 0.5 : 0.62), shadow: false });
-    return { draws, bounds: { c: [0, model.height * 0.45, 0], r: model.radius * 1.6 }, pal: { sky: pal.sky, gnd: pal.gnd, sun: pal.sun, bg: pal.bg }, maq: opts.style === 'maquette' };
+    return { draws, groundY: gy, bounds: { c: [0, model.height * 0.45, 0], r: model.radius * 1.6 }, pal: { sky: pal.sky, gnd: pal.gnd, sun: pal.sun, bg: pal.bg }, maq: opts.style === 'maquette' };
   }
 
   const Design3D = { create, buildScene, parseGLB };

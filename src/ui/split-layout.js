@@ -118,6 +118,43 @@
     });
   }
   api.mountAll = mountAll;
+
+  // Plein écran d'une vue (plan 2D, rendu 3D…) : bouton ⛶ dans l'en-tête de chaque cadre qui contient un dessin.
+  // Image : on décroche le tableau du mur pour le regarder de près, puis on le raccroche (⛶ ou Échap).
+  // Le cadre occupe toute la fenêtre ; le navigateur passe aussi en plein écran quand il le permet.
+  function toggleFull(pane, on) {
+    const was = pane.classList.contains('pane-full'); if (on === undefined) on = !was; if (on === was) return;
+    document.querySelectorAll('.pane.pane-full').forEach(p => { if (p !== pane) { p.classList.remove('pane-full'); syncBtn(p); } });
+    pane.classList.toggle('pane-full', on); document.body.classList.toggle('has-pane-full', on); syncBtn(pane);
+    try {
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch (e) {}
+    relayout();
+  }
+  function syncBtn(pane) { const b = pane.querySelector('.pane-full-btn'); if (b) { const on = pane.classList.contains('pane-full'); b.textContent = on ? '✕ Quitter le plein écran' : '⛶'; b.title = on ? 'Revenir à la vue normale (Échap)' : 'Afficher cette vue en plein écran'; } }
+  function relayout() { requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); window.dispatchEvent(new CustomEvent('nomadom:layout', { detail: 'plein-ecran' })); }); }
+  function addFullButtons() {
+    document.querySelectorAll('section.pane').forEach(pane => {
+      if (pane.querySelector('.pane-full-btn') || !pane.querySelector('.body canvas')) return;
+      const h = pane.querySelector('h2'); if (!h) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pane-full-btn';
+      b.addEventListener('click', e => { e.stopPropagation(); toggleFull(pane); });
+      (h.lastElementChild && h.children.length > 1 ? h.lastElementChild : h).appendChild(b); syncBtn(pane);
+    });
+  }
+  api.toggleFull = toggleFull; api.addFullButtons = addFullButtons;
+  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    const start = () => {
+      addFullButtons();
+      let queued = false;
+      new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; addFullButtons(); }); }).observe(document.body, { childList: true, subtree: true });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = document.querySelector('.pane.pane-full'); if (p) toggleFull(p, false); } });
+      // sortie du plein écran du navigateur (Échap, F11) : le cadre se raccroche aussi
+      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { const p = document.querySelector('.pane.pane-full'); if (p) toggleFull(p, false); } else relayout(); });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountAll); else mountAll();
   }

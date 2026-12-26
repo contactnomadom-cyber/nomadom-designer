@@ -1468,9 +1468,10 @@
         desc = Design3D.buildScene(Z, m, st2, { style: 'real', toile: 'coupe', cover, support, seams, models: new Map(), openings, kumiko, doors, floor, mezzFrame: mezzFrameScene });
       } finally { model = prev; dirty3 = true; }
       return { draws: desc.draws, cover: cover === 'liege' ? 'liege' : 'toile', radius: m.radius, height: m.height, mezzH: st.mezz && st.mezz.on ? st.mezz.h : 0,
-        glb: glb.map(it => ({ model: it.model, name: it.name, x: it.x, z: it.z, rot: it.rot || 0, w: it.w, d: it.d, h: it.h, level: it.level || 0 })), models: st.models || [] };
+        groundY: desc.groundY || 0,
+        glb: glb.map(it => ({ model: it.model, name: it.name, x: it.x, z: it.z, rot: it.rot || 0, w: it.w, d: it.d, h: it.h, level: it.level || 0, ground: Z.isOutside(m, it) ? 1 : 0 })), models: st.models || [] };
     },   // réécrit la mémoire courte sans les modèles de la bibliothèque (NOMAD-2026-014)
-    _topView: id => !!topViews.get(id),
+    _topView: id => !!topViews.get(id), _cam: () => cam, _redraw: () => { dirty3 = true; draw3D(); },
     state: () => st, _model: () => model, _sunScene: () => sunScene(), _vent: () => ventResult(), _mezzFrame: () => mezzFrame()
   };
 })();

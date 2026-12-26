@@ -88,7 +88,7 @@
         const sc = D.sceneForVitrine(); if (!sc) { x.r.notes.push('rendu 3D de l\'atelier indisponible : vue simplifiée'); continue; }
         const p = C.packScene(sc.draws), glb = sc.glb.map(it => Object.assign({}, it, { model: C.assetId(it.model) }));
         glb.filter(it => !cat.assets[it.model]).forEach(it => x.r.notes.push('« ' + it.name + ' » : modèle 3D absent, non montré dans le rendu de l\'atelier'));
-        packs.push({ id: x.r.model.id, meta: { radius: sc.radius, height: sc.height, mezzH: sc.mezzH, cover: sc.cover, yaw: x.r.model.phi, draws: p.draws, glb: glb.filter(it => cat.assets[it.model]) }, bytes: p.bytes });
+        packs.push({ id: x.r.model.id, meta: { radius: sc.radius, height: sc.height, mezzH: sc.mezzH, groundY: sc.groundY, cover: sc.cover, yaw: x.r.model.phi, draws: p.draws, glb: glb.filter(it => cat.assets[it.model]) }, bytes: p.bytes });
       }
     } finally { if (here) PU.restore(here); }
     cat.scenes = {};

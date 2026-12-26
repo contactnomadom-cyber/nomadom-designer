@@ -68,8 +68,8 @@
     const draws = x.draws.map(d => ({ n: Math.round(num(isObj(d) ? d.n : 0, 0, MAX_VERTS, 0)), alpha: num(isObj(d) ? d.alpha : 1, 0.05, 1, 1), shadow: !(isObj(d) && d.shadow === false) }));
     if (x.draws.reduce((a, d) => a + (isObj(d) && Number.isFinite(+d.n) ? +d.n : Infinity), 0) > MAX_VERTS) return null;
     const glb = (Array.isArray(x.glb) ? x.glb : []).filter(it => isObj(it) && assets[assetId(it.model)]).slice(0, MAX_ITEMS).map(it => ({ model: assetId(it.model),
-      x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0), w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 1), level: it.level > 0 ? 1 : 0 }));
-    return { radius: num(x.radius, 0.5, 20, 2.5), height: num(x.height, 0.3, 20, 2.5), mezzH: num(x.mezzH, 0, 6, 0), yaw: num(x.yaw, -10, 10, 0),
+      x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0), w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 1), level: it.level > 0 ? 1 : 0, ground: it.ground ? 1 : 0 }));
+    return { radius: num(x.radius, 0.5, 20, 2.5), height: num(x.height, 0.3, 20, 2.5), mezzH: num(x.mezzH, 0, 6, 0), groundY: num(x.groundY, -3, 0, 0), yaw: num(x.yaw, -10, 10, 0),
       cover: x.cover === 'liege' ? 'liege' : 'toile', draws, glb, data: x.data };
   }
 

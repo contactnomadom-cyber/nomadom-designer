@@ -75,7 +75,7 @@ if (cat) {
   check(Object.values(cat.assets || {}).every(v => typeof v === 'string' && /^Z2xURg[A-Za-z0-9+/]*={0,2}$/.test(v)), 'catalogue : modèles 3D du décor au format .glb seulement (' + Object.keys(cat.assets || {}).length + ')');
   check(!FAB_WORDS.test(JSON.stringify(Object.assign({}, cat, { assets: undefined, scenes: undefined }))), 'catalogue : aucun terme de fabrication');
   // rendus de l'atelier (NOMAD-2026-015) : des triangles colorés et des objets de décor posés, rien d'autre
-  const SKEYS = ['radius', 'height', 'mezzH', 'yaw', 'cover', 'draws', 'glb', 'data'], GKEYS = ['model', 'x', 'z', 'rot', 'w', 'd', 'h', 'level'];
+  const SKEYS = ['radius', 'height', 'mezzH', 'yaw', 'cover', 'groundY', 'draws', 'glb', 'data'], GKEYS = ['model', 'x', 'z', 'rot', 'w', 'd', 'h', 'level', 'ground'];
   check(Object.entries(cat.scenes || {}).every(([id, sc]) => cat.models.some(m => m.id === id) && Object.keys(sc).every(k => SKEYS.includes(k)) && /^[A-Za-z0-9+/]*={0,2}$/.test(sc.data) &&
     sc.draws.every(d => Object.keys(d).every(k => ['n', 'alpha', 'shadow'].includes(k))) && sc.glb.every(g => Object.keys(g).every(k => GKEYS.includes(k)))),
     'catalogue : rendus de l\'atelier réduits à des triangles colorés (' + Object.keys(cat.scenes || {}).length + ')');

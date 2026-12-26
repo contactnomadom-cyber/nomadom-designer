@@ -202,7 +202,7 @@
         const st2 = Object.assign({}, st, { items: st.items.filter(it => !glbItems.has(it.id)) });
         draws = global.Design3D.buildScene(Z, model, st2, Object.assign({}, opts, { models: new Map() })).draws;
       }
-      fill(draws, st.items.filter(it => glbItems.has(it.id)), id => (st.models.find(x => x.id === id) || {}).data, st.mezz.h, maq, onAsync);
+      fill(draws, st.items.filter(it => glbItems.has(it.id)).map(it => Object.assign({}, it, { ground: Z.isOutside(model, it) ? 1 : 0 })), id => (st.models.find(x => x.id === id) || {}).data, st.mezz.h, maq, onAsync, desc.groundY);
       look(model, opts, maq);
     }
     // scène déjà calculée par l'atelier (vitrine, NOMAD-2026-015) : mêmes matières, lumière, ciel et ombres que l'onglet Design
@@ -211,10 +211,11 @@
       photoStop(); style = 'real'; cover = sc.cover === 'liege' ? 'liege' : 'toile'; capTop.constant = 1e6;
       tint = cover === 'toile' ? opts.tint || null : null;   // la couleur choisie par le client ne teinte que la toile
       scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
-      fill(sc.draws, (sc.glb || []).filter(it => glbData(it.model)), glbData, sc.mezzH || 0, false, onAsync);
+      fill(sc.draws, (sc.glb || []).filter(it => glbData(it.model)), glbData, sc.mezzH || 0, false, onAsync, sc.groundY || 0);
       look({ radius: sc.radius, height: sc.height }, opts, false);
     }
-    function fill(draws, glbList, glbData, mezzH, maq, onAsync) {
+    // groundY : hauteur du sol extérieur (plus bas que le plancher sur pilotis) ; it.ground = posé dehors
+    function fill(draws, glbList, glbData, mezzH, maq, onAsync, groundY) {
       draws.forEach(d => meshesFrom(d.data, maq, d.alpha || 1, d.shadow !== false).forEach(m => content.add(m)));
       // modèles .glb : posés à leur place, aux dimensions de l'élément
       const box0 = content;
@@ -226,7 +227,7 @@
           obj.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
           holder.scale.set(it.w / (size.x || 1), it.h / (size.y || 1), it.d / (size.z || 1));
           const wrap = new T.Group(); wrap.add(holder);
-          wrap.position.set(it.x, (it.level || 0) ? mezzH : 0, it.z); wrap.rotation.y = -(it.rot || 0) * Math.PI / 180;
+          wrap.position.set(it.x, (it.level || 0) ? mezzH : (it.ground ? groundY || 0 : 0), it.z); wrap.rotation.y = -(it.rot || 0) * Math.PI / 180;
           obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true;
             if (maq) { o.material = new T.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.85 }); } else o.userData.keepMat = true; } });
           content.add(wrap); if (onAsync) onAsync();

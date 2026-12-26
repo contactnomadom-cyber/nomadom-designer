@@ -60,6 +60,7 @@ const suites = [
 const browser = quick ? ['t_beta.py', 't_status.py', 't_names.py']
   : ['t_beta.py', 't_status.py', 't_names.py', 't_cleanup.py', 't_laize.py', 't_bottom.py', 't_kruschke_align.py', 't_stale_optim.py', 't_smoke_quadri.py', 't_bibliotheque.py', 't_panneaux.py', 't_gabarits_laize.py', 't_gabarits_marges.py', 't_laize_manquante.py', 't_gabarits_rouleau.py', 't_refs_projet.py', 't_projets.py', 't_axes_block.py', 't_openings.py', 't_diameter.py', 't_design_import.py', 't_kumiko.py', 't_door.py', 't_floor.py', 't_ui_levels.py', 't_ambiance.py', 't_photo.py', 't_soleil.py', 't_aeration.py', 't_debits.py', 't_mezz_frame.py', 't_quadri_rendu.py', 't_tuilage.py'];
 // vitrine publique : test navigateur sur dist/nomadom-vitrine.html (NOMAD-2026-010)
+if (!noBrowser && !quick) suites.push({ key: 't_plein_ecran', name: 'Navigateur · t_plein_ecran.py (plein écran, sol extérieur)', browser: true, cmd: ['python3', [W('t_plein_ecran.py'), html]] });
 if (!noBrowser && !quick) suites.push({ key: 't_couverture', name: 'Navigateur · t_couverture.py (toile ou liège, coutures)', browser: true, cmd: ['python3', [W('t_couverture.py'), html]] });
 if (!noBrowser && !quick) suites.push({ key: 't_vitrine_tab', name: 'Navigateur · t_vitrine_tab.py (onglet Vitrine)', browser: true, cmd: ['python3', [W('t_vitrine_tab.py'), html]] });
 if (!noBrowser && !quick) suites.push({ key: 't_client', name: 'Navigateur · t_client.py (vitrine)', browser: true, cmd: ['python3', [W('t_client.py'), vitrine]] });
