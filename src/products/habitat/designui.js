@@ -15,7 +15,7 @@
   let kmSet = { pattern: 'asanoha', density: 2, center: 'centroid' }, kmPick = false, kmSel = null, kmCache = null;
   let st = load(), model = null, level = 0, sel = null, built = false;
   let rotY = 0.7, rotX = 0.55, zoom3 = 1, view = { zoom: 1, panX: 0, panY: 0 };
-  let toileMode = 'coupe', showZones = true, style3 = 'real', amb3 = 'jour', dirty3 = true, eng = null, saveWarn = false;
+  let coverCut = 'all', coverMode = 'toile', toileMode = 'coupe', showZones = true, style3 = 'real', amb3 = 'jour', dirty3 = true, eng = null, saveWarn = false;
   let cam = { yaw: 0.7, pitch: 0.55, dist: 9, target: [0, 1.1, 0] };
   // course du soleil (idée n° 8, étape 2) : réglages d'affichage, non sauvegardés ; le lieu et le nord sont dans st.site
   const SUN = window.Sun;
@@ -24,6 +24,7 @@
   const VENT = window.Vent;
   let ventArrows = false;
   const glbCache = new Map();   // id -> modèle .glb lu (Design3D.parseGLB)
+  let planZone = 'all';         // filtre d'affichage du plan : 'all' | 'int' | 'ext'
   const mm = v => Math.round(v * 1000), cm = v => Math.round(v * 100);
   const fr = (v, d) => v.toFixed(d === undefined ? 2 : d).replace('.', ',');
   const $ = id => document.getElementById(id);
@@ -74,7 +75,7 @@
       <div class="split-view split-stack" id="dsSplitView">
         <section class="pane"><h2><span>PLAN — VUE DU DESSUS</span><span id="dsPlanInfo"></span></h2>
           <div class="body"><canvas id="dsPlan"></canvas><div class="hint">glisser un élément = le déplacer (pas de 5 cm) · poignée ↻ = le faire pivoter (pas de 15°, libre avec Maj) · lâcher hors du dôme ou Suppr = effacer · molette = zoom · double-clic = recadrer</div></div></section>
-        <section class="pane"><h2><span>RENDU 3D</span><span><select id="ds3dStyle" style="font-family:var(--mono);font-size:11px;margin-right:6px"><option value="real">Réaliste</option><option value="maquette">Maquette d'architecte</option></select><select id="ds3dAmb" style="font-family:var(--mono);font-size:11px;margin-right:6px;display:none" title="Lumière et ciel du rendu réaliste. Tout est calculé : marche sans internet."><option value="jour">Plein jour</option><option value="matin">Matin</option><option value="couchant">Coucher de soleil</option><option value="couvert">Ciel couvert</option><option value="nuit">Nuit</option></select><select id="dsQual" style="font-family:var(--mono);font-size:11px;margin-right:6px;display:none" title="Haute : ombres douces, pleine résolution. Rapide : sans ombres, pour un ordinateur lent."><option value="1">Qualité haute</option><option value="0">Rapide</option></select><select id="dsToile" style="font-family:var(--mono);font-size:11px"><option value="coupe">Toile en coupe (voir dedans)</option><option value="verre">Toile transparente</option><option value="fil">Structure seule</option></select><button id="dsPhoto" type="button" style="font-family:var(--mono);font-size:11px;margin-left:6px;display:none" title="Image réaliste calculée par lancer de rayons (ombres, reflets, lumière douce). Ne pas bouger la vue pendant le calcul.">📷 Rendu photo</button><button id="dsPhotoSave" type="button" style="font-family:var(--mono);font-size:11px;margin-left:4px;display:none" title="Enregistrer l'image du rendu photo">⬇ PNG</button></span></h2>
+        <section class="pane"><h2><span>RENDU 3D</span><span><select id="ds3dStyle" style="font-family:var(--mono);font-size:11px;margin-right:6px"><option value="real">Réaliste</option><option value="maquette">Maquette d'architecte</option></select><select id="ds3dAmb" style="font-family:var(--mono);font-size:11px;margin-right:6px;display:none" title="Lumière et ciel du rendu réaliste. Tout est calculé : marche sans internet."><option value="jour">Plein jour</option><option value="matin">Matin</option><option value="couchant">Coucher de soleil</option><option value="couvert">Ciel couvert</option><option value="nuit">Nuit</option></select><select id="dsQual" style="font-family:var(--mono);font-size:11px;margin-right:6px;display:none" title="Haute : ombres douces, pleine résolution. Rapide : sans ombres, pour un ordinateur lent."><option value="1">Qualité haute</option><option value="0">Rapide</option></select><select id="ds3dCover" style="font-family:var(--mono);font-size:11px;margin-right:6px" title="Matière de la couverture en 3D (simulation seulement, non vérifiée en atelier)"><option value="toile">Couverture toile</option><option value="liege">Couverture liège (simulation)</option></select><select id="ds3dCut" style="font-family:var(--mono);font-size:11px;margin-right:6px" title="Coupe la couverture pour voir l'intérieur du rez-de-chaussée"><option value="all">Couverture : tout le dôme</option><option value="rdc">Couverture : rez-de-chaussée seulement</option></select><input id="ds3dCutH" type="number" min="0.5" max="4" step="0.1" value="2.2" style="font-family:var(--mono);font-size:11px;width:64px;margin-right:6px" title="Hauteur de coupe de la couverture, en mètres au-dessus du sol" disabled> <select id="dsToile" style="font-family:var(--mono);font-size:11px"><option value="coupe">Toile en coupe (voir dedans)</option><option value="verre">Toile transparente</option><option value="fil">Structure seule</option></select><button id="dsPhoto" type="button" style="font-family:var(--mono);font-size:11px;margin-left:6px;display:none" title="Image réaliste calculée par lancer de rayons (ombres, reflets, lumière douce). Ne pas bouger la vue pendant le calcul.">📷 Rendu photo</button><button id="dsPhotoSave" type="button" style="font-family:var(--mono);font-size:11px;margin-left:4px;display:none" title="Enregistrer l'image du rendu photo">⬇ PNG</button></span></h2>
           <div class="body"><canvas id="ds3d"></canvas><div class="hint" id="ds3dHint">glisser = tourner · clic droit ou Maj + glisser = déplacer · molette = zoom · double-clic = recadrer</div></div></section>
       </div>
       <div class="split-handle" id="dsSplitHandle"></div>
@@ -82,10 +83,17 @@
       <div class="toolbar">
         <span class="group-title">Plan</span>
         <label>Niveau<select id="dsLevel"><option value="0">Rez-de-chaussée</option><option value="1">Mezzanine</option></select></label>
+        <label>Zone<select id="dsZoneView"><option value="all">Intérieur et extérieur</option><option value="int">Intérieur seulement</option><option value="ext">Extérieur seulement</option></select></label>
         <label>Style<select id="dsStyle"><option value="nb">Architecte noir et blanc</option><option value="color">Couleur</option></select></label>
         <label class="chk"><input type="checkbox" id="dsZones" checked> Hauteurs sous plafond</label>
         <label>Ajouter un élément<span style="display:flex;gap:4px"><select id="dsAddType">${libOpts}</select><button class="primary" id="dsAdd">+ Ajouter</button></span></label>
         <label>Ouvertures<span class="muted" style="font-size:11px;max-width:200px">Tracées dans l'onglet Base (porte, fenêtre, coupole) : elles apparaissent ici dans la toile et la structure.</span></label>
+      </div>
+      <div class="toolbar foldable folded" id="dsDecorBar"><span class="group-title">Bibliothèque de décor</span><span class="fold-sum">archive .zip · .glb / .gltf</span>
+        <label class="img-btn" style="flex-direction:row;padding:5px 10px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-size:12px;cursor:pointer">Importer une archive .zip…<input type="file" id="dsDecorFile" accept=".zip,application/zip" style="font-size:11px"></label>
+        <span id="dsDecorMsg" class="muted" style="font-size:11px;width:100%"></span>
+        <div id="dsDecorPreview" style="width:100%"></div>
+        <div id="dsDecorLib" style="width:100%"></div>
       </div>
       <div class="toolbar foldable folded" id="dsSunBar">
         <span class="group-title" title="Ouvrir ou fermer">Site et soleil</span><span class="fold-sum" id="dsSunSum"></span>
@@ -149,6 +157,7 @@
     if (window.SplitLayout) window.SplitLayout.mountAll(); // NOMAD-2026-008 Lot 1 : cadres réglables
     syncInputs();
     $('dsLevel').addEventListener('change', e => { level = +e.target.value; sel = null; drawAll(); });
+    $('dsZoneView').addEventListener('change', e => { planZone = e.target.value; sel = null; drawAll(); });
     $('dsKmPattern').addEventListener('change', e => { kmSet.pattern = e.target.value; });
     $('dsKmDensity').addEventListener('change', e => { kmSet.density = +e.target.value; });
     $('dsKmCenter').addEventListener('change', e => { kmSet.center = e.target.value; });
@@ -163,13 +172,18 @@
     $('dsStyle').addEventListener('change', e => { st.style = e.target.value; changed(); });
     $('dsZones').addEventListener('change', e => { showZones = e.target.checked; drawAll(); });
     $('dsToile').addEventListener('change', e => { toileMode = e.target.value; dirty3 = true; draw3D(); });
+    $('ds3dCover').addEventListener('change', e => { coverMode = e.target.value; dirty3 = true; draw3D(); });
+    $('ds3dCut').addEventListener('change', e => { coverCut = e.target.value; $('ds3dCutH').disabled = coverCut !== 'rdc'; dirty3 = true; draw3D(); });
+    $('ds3dCutH').addEventListener('change', () => { dirty3 = true; draw3D(); });
     $('ds3dStyle').addEventListener('change', e => { style3 = e.target.value; showAmb(); dirty3 = true; draw3D(); });
     $('ds3dAmb').addEventListener('change', e => { amb3 = e.target.value; dirty3 = true; draw3D(); });
     $('dsQual').addEventListener('change', e => { if (eng && eng.setQuality) { eng.setQuality(e.target.value === '1'); draw3D(); } });
     $('dsAdd').addEventListener('click', () => {
+      if ($('dsAddType').value.indexOf('decor:') === 0) return decAddItem($('dsAddType').value.slice(6));
       const it = Z.newItem($('dsAddType').value, 0, 0, level);
       if (it.type === 'escalier' || it.type === 'echelle') { it.level = 0; it.h = st.mezz.h; }
-      st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; } changed();
+      st.items.push(it); sel = { kind: 'item', id: it.id }; if (it.level !== level) { level = it.level; $('dsLevel').value = level; }
+      if (planZone === 'ext') { planZone = 'int'; $('dsZoneView').value = 'int'; } changed();
     });
     if ($('dsAddO')) $('dsAddO').addEventListener('click', () => {
       const O = Z.OPENINGS.find(o => o.type === $('dsAddOpen').value);
@@ -199,7 +213,7 @@
       $('dsViewDir').addEventListener('change', setView); $('dsViewWidth').addEventListener('change', setView);
     } else $('dsSunBar').style.display = 'none';
     // barres repliables (fermées par défaut pour garder Mezzanine et Kumiko en vue) ; l'état reste dans ce navigateur
-    ['dsSunBar', 'dsVentBar'].forEach(id => {
+    ['dsDecorBar', 'dsSunBar', 'dsVentBar'].forEach(id => {
       const bar = $(id); if (!bar) return;
       try { if (localStorage.getItem('nomadom.fold.' + id) === 'open') bar.classList.remove('folded'); } catch (e) {}
       bar.querySelector('.group-title').addEventListener('click', () => {
@@ -393,7 +407,7 @@
       });
     }
     // éléments
-    st.items.filter(it => (it.level || 0) === lvl || (lvl === 1 && (it.type === 'escalier' || it.type === 'echelle'))).forEach(it => {
+    st.items.filter(it => ((it.level || 0) === lvl || (lvl === 1 && (it.type === 'escalier' || it.type === 'echelle'))) && zoneShown(it)).forEach(it => {
       const L = Z.libOf(it.type), issues = Z.checkItem(model, st, it), on = sel && sel.kind === 'item' && sel.id === it.id;
       const ghost = lvl === 1 && (it.level || 0) === 0; // trémie de l'escalier vue depuis la mezzanine
       const a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -487,7 +501,7 @@
   function selectedItemOnLevel() {
     if (!sel || sel.kind !== 'item') return null;
     const it = st.items.find(i => i.id === sel.id);
-    return it && (it.level || 0) === level ? it : null;
+    return it && (it.level || 0) === level && zoneShown(it) ? it : null;
   }
   function drawRotHandle(ctx, dpr) {
     const it = selectedItemOnLevel(); if (!it) return;
@@ -510,7 +524,7 @@
     return Math.hypot(p.x - h.x, p.z - h.z) < tol ? it : null;
   }
   function hitItem(p) {
-    const list = st.items.filter(it => (it.level || 0) === level).slice().reverse();
+    const list = st.items.filter(it => (it.level || 0) === level && zoneShown(it)).slice().reverse();
     return list.find(it => Z.pointIn(p, Z.itemPolygon(it)));
   }
   function hitOpening(p) {
@@ -542,7 +556,7 @@
         if (!e.shiftKey) a = Math.round(a / 15) * 15;
         drag.it.rot = Math.round(((a % 360) + 360) % 360 * 10) / 10; drag.moved = true; drawPlanScreen(); return;
       }
-      if (drag.kind === 'item') { drag.it.x = Math.round((p.x + drag.dx) / 0.05) * 0.05; drag.it.z = Math.round((p.z + drag.dz) / 0.05) * 0.05; drag.moved = true; dropOut = outsideDome(drag.it) ? drag.it.id : null; drawPlanScreen(); }
+      if (drag.kind === 'item') { drag.it.x = Math.round((p.x + drag.dx) / 0.05) * 0.05; drag.it.z = Math.round((p.z + drag.dz) / 0.05) * 0.05; drag.moved = true; dropOut = misplaced(drag.it) ? drag.it.id : null; drawPlanScreen(); }
       else if (drag.kind === 'open') {
         // l'ouverture glisse le long de la paroi : côté le plus proche + décalage
         const B = model.base, n = B.length; let best = null;
@@ -553,7 +567,7 @@
       }
     });
     window.addEventListener('pointerup', () => { const was = drag; drag = null; rotating = null; dropOut = null;
-      if (was && was.kind === 'item' && was.moved && outsideDome(was.it)) { deleteWithUndo(was.it, was.orig); return; }
+      if (was && was.kind === 'item' && was.moved && misplaced(was.it)) { deleteWithUndo(was.it, was.orig, zoneWhy(was.it)); return; }
       if (was && was.moved) changed(); else if (was && was.kind === 'rot') drawPlanScreen(); });
     cv.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.12 : 1 / 1.12; view.zoom = Math.max(0.5, Math.min(8, view.zoom * k)); view.panX *= k; view.panY *= k; drawPlanScreen(); }, { passive: false });
     cv.addEventListener('dblclick', () => { view = { zoom: 1, panX: 0, panY: 0 }; drawPlanScreen(); });
@@ -582,14 +596,19 @@
     ctx.strokeText('relâcher pour supprimer', C.x, b.y + 14 * dpr); ctx.fillStyle = '#b23a2f'; ctx.fillText('relâcher pour supprimer', C.x, b.y + 14 * dpr);
     ctx.restore();
   }
-  function deleteWithUndo(it, orig) {
+  // zone d'un objet : « ext » doit rester hors du dôme, « int » doit rester dedans ; sans zone : règle d'origine
+  // filtre « Zone » du plan : un objet sans zone compte comme intérieur
+  function zoneShown(it) { return planZone === 'all' || (planZone === 'ext') === (it.zone === 'ext'); }
+  function misplaced(it) { const out = outsideDome(it); return it.zone === 'ext' ? !out : out; }
+  function zoneWhy(it) { return it.zone === 'ext' ? 'objet extérieur posé à l\'intérieur' : it.zone === 'int' ? 'objet intérieur posé à l\'extérieur' : ''; }
+  function deleteWithUndo(it, orig, why) {
     const idx = st.items.indexOf(it);
     st.items = st.items.filter(i => i !== it); if (sel && sel.id === it.id) sel = null;
     changed();
     let box = $('dsUndo');
     if (!box) { box = document.createElement('div'); box.id = 'dsUndo'; box.className = 'overlay-sel'; box.style.left = 'auto'; box.style.right = '8px';
       $('dsPlan').parentNode.appendChild(box); }
-    box.innerHTML = '🗑 ' + esc(it.name) + ' supprimé <button style="font-family:var(--mono);font-size:11px;padding:3px 8px;margin-left:6px;cursor:pointer">Annuler</button>';
+    box.innerHTML = '🗑 ' + esc(it.name) + ' supprimé' + (why ? ' (' + esc(why) + ')' : '') + ' <button style="font-family:var(--mono);font-size:11px;padding:3px 8px;margin-left:6px;cursor:pointer">Annuler</button>';
     box.style.display = '';
     box.querySelector('button').onclick = () => {
       Object.assign(it, orig); st.items.splice(Math.min(idx, st.items.length), 0, it); sel = { kind: 'item', id: it.id };
@@ -613,7 +632,7 @@
     if (sel.kind === 'item') {
       const it = st.items.find(i => i.id === sel.id); if (!it) { sel = null; return renderProps(); }
       const L = Z.libOf(it.type), issues = Z.checkItem(model, st, it), access = it.type === 'escalier' || it.type === 'echelle';
-      el.innerHTML = `<div class="sheet-head"><b>${L.label}</b>${issues.length ? '<span class="ds-warn">⚠ ' + issues.join(' · ') + '</span>' : '<span class="muted">✓ tient à sa place</span>'}</div>
+      el.innerHTML = `<div class="sheet-head"><b>${it.model && it.name ? esc(it.name) : L.label}</b>${issues.length ? '<span class="ds-warn">⚠ ' + issues.join(' · ') + '</span>' : '<span class="muted">✓ tient à sa place</span>'}</div>
         <label>Nom<input type="text" data-k="name" value="${esc(it.name)}"></label>
         ${num('w', it.w, 'Largeur (m)')}${num('d', it.d, 'Profondeur (m)')}${num('h', it.h, access ? 'Hauteur à monter (m)' : 'Hauteur (m)')}
         ${num('rot', it.rot || 0, 'Rotation (°)', 15)}${num('x', it.x, 'Position X (m)')}${num('z', it.z, 'Position Z (m)')}
@@ -662,7 +681,7 @@
     if (saveWarn) h += '<div class="ds-warn">⚠ Les modèles importés sont trop lourds pour la sauvegarde automatique du navigateur : utilisez « Exporter l\'aménagement (.json) » pour les garder.</div>';
     if (st.mezz.on && !Z.mezzPolygon(model, st.mezz)) h += '<div class="ds-warn">⚠ La mezzanine est trop haute : le plancher dépasse le sommet du dôme.</div>';
     else if (st.mezz.on && s.mezzSit < 0.5) h += '<div class="ds-warn">⚠ Sur la mezzanine, il reste moins d\'1 m sous la toile presque partout : baisser le plancher (le dôme fait ' + fr(s.height) + ' m de haut).</div>';
-    const rows = st.items.map(it => { const iss = Z.checkItem(model, st, it); return `<tr data-sel="item:${esc(it.id)}"${sel && sel.id === it.id ? ' class="on"' : ''}><td><b>${esc(it.name)}</b></td><td>${it.level ? 'Mezzanine' : 'Rez'}</td><td>${cm(it.w)} × ${cm(it.d)} × ${cm(it.h)} cm</td><td>${esc(it.rot || 0)}°</td><td>${iss.length ? '<span class="ds-warn">⚠ ' + iss.join(' · ') + '</span>' : '✓'}</td></tr>`; }).join('') +
+    const rows = st.items.filter(zoneShown).map(it => { const iss = Z.checkItem(model, st, it); return `<tr data-sel="item:${esc(it.id)}"${sel && sel.id === it.id ? ' class="on"' : ''}><td><b>${esc(it.name)}</b></td><td>${it.level ? 'Mezzanine' : 'Rez'}</td><td>${cm(it.w)} × ${cm(it.d)} × ${cm(it.h)} cm</td><td>${esc(it.rot || 0)}°</td><td>${iss.length ? '<span class="ds-warn">⚠ ' + iss.join(' · ') + '</span>' : '✓'}</td></tr>`; }).join('') +
       st.openings.map(op => { const g = openingGeom(op); return `<tr data-sel="open:${op.id}"${sel && sel.id === op.id ? ' class="on"' : ''}><td><b>${Z.OPENINGS.find(o => o.type === op.type).label}</b></td><td>Rez, côté ${g.edge + 1}</td><td>${cm(op.w)} × ${cm(op.h)} cm, allège ${cm(op.sill || 0)}</td><td></td><td>${(c => c.length ? '<span style="color:#a8650f">ⓘ ' + c.join(' · ') + '</span>' : '✓')(openingCheck(op))}</td></tr>`; }).join('');
     h += rows ? '<table class="clickable"><tr><th>Élément</th><th>Niveau</th><th>Dimensions</th><th>Rotation</th><th>Place</th></tr>' + rows + '</table>' : '<div class="muted">Aucun élément pour l\'instant.</div>';
     $('dsList').innerHTML = h;
@@ -919,7 +938,7 @@
       // portes d'aplomb et plancher sur pilotis réglés dans l'onglet Base (NOMAD-2026-005 / 006)
       const CA = window.CoverApp, doors = CA && CA.doorScenes ? CA.doorScenes() : [], floor = CA && CA.floorScene ? CA.floorScene() : null;
       const mf = mezzFrame(), mezzFrameScene = mf && mf.joists ? Object.assign({ deckThickness: window.MezzFrame.DECK }, mf) : null;   // ossature de la mezzanine
-      if (eng.isThree) eng.update(Z, model, st, { style: style3, ambiance: amb3, toile: toileMode, openings, kumiko, doors, floor, mezzFrame: mezzFrameScene }, () => eng.render(cam, toileMode === 'coupe'));
+      if (eng.isThree) eng.update(Z, model, st, { style: style3, ambiance: amb3, cover: coverMode, coverTop: coverCut === 'rdc' ? (+$('ds3dCutH').value || st.mezz.h) : 0, toile: toileMode, openings, kumiko, doors, floor, mezzFrame: mezzFrameScene }, () => eng.render(cam, toileMode === 'coupe'));
       else eng.setScene(Design3D.buildScene(Z, model, st, { style: style3, toile: toileMode, models: glbCache, openings, kumiko, doors, floor, mezzFrame: mezzFrameScene }));
       cam.target[1] = Math.min(cam.target[1], model.height); dirty3 = false;
     }
@@ -1072,18 +1091,247 @@
     el.innerHTML = h;
   }
 
+  // ---------- bibliothèque de décor (navigateur) : archive .zip, aperçu, gestion, ajout au plan ----------
+  const DL = window.DecorLib;
+  const DEC_DB = 'nomadom-decor', DEC_STORE = 'objets';
+  let decRecs = [], decThumbs = new Map(), decPreview = null, decThumbR = null;
+  function decDb() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('stockage du navigateur indisponible'));
+      const rq = indexedDB.open(DEC_DB, 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore(DEC_STORE, { keyPath: 'id' });
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error || new Error('ouverture du stockage impossible'));
+    });
+  }
+  function decTx(mode, fn) {
+    return decDb().then(db => new Promise((res, rej) => {
+      const tx = db.transaction(DEC_STORE, mode), os = tx.objectStore(DEC_STORE);
+      let out = null; const rq = fn(os); if (rq) rq.onsuccess = () => { out = rq.result; };
+      tx.oncomplete = () => { db.close(); res(out); };
+      tx.onerror = () => { db.close(); rej(tx.error || new Error('écriture impossible')); };
+    }));
+  }
+  const decAll = () => decTx('readonly', os => os.getAll());
+  const decPut = rec => decTx('readwrite', os => { os.put(rec); return null; });
+  const decDel = id => decTx('readwrite', os => { os.delete(id); return null; });
+  const decSetMsg = (t, bad) => { const e = $('dsDecorMsg'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#b23a2f' : ''; } };
+  const u8Buf = u8 => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  function decSize(u8) { return Design3D.parseGLB(u8Buf(u8)).then(g => g.size.map(v => Math.max(0.05, Math.round(v * 100) / 100))); }
+  // vignette : rendu 3D d'un .glb dans une petite image (renderer partagé)
+  function decThumb(u8) {
+    return new Promise(res => {
+      const K = window.THREEKIT; if (!K || !K.GLTFLoader) return res('');
+      const T = K.THREE;
+      new K.GLTFLoader().parse(u8Buf(u8), '', gltf => {
+        try {
+          const obj = gltf.scene, box = new T.Box3().setFromObject(obj), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3());
+          const r = Math.max(s.x, s.y, s.z, 0.05);
+          if (!decThumbR) { decThumbR = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); decThumbR.setSize(160, 120, false); }
+          const scene = new T.Scene(); scene.add(obj);
+          scene.add(new T.AmbientLight(0xffffff, 1.1));
+          const dl = new T.DirectionalLight(0xffffff, 1.4); dl.position.set(1, 2, 1.5); scene.add(dl);
+          const cam = new T.PerspectiveCamera(35, 160 / 120, r * 0.01, r * 100);
+          cam.position.set(c.x + r * 1.7, c.y + r * 0.8, c.z + r * 1.7); cam.lookAt(c);
+          decThumbR.render(scene, cam);
+          const url = decThumbR.domElement.toDataURL('image/png');
+          obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+          res(url);
+        } catch (e) { res(''); }
+      }, () => res(''));
+    });
+  }
+  const decDims = sz => sz.map(v => fr(v)).join(' × ') + ' m';
+  const decCardStyle = 'display:inline-flex;flex-direction:column;width:170px;margin:4px;padding:6px;border:1px solid var(--line);background:#fff;vertical-align:top';
+  async function decOpenArchive(file) {
+    decSetMsg('Lecture de « ' + file.name + ' »…');
+    const u8 = new Uint8Array(await file.arrayBuffer());
+    const entries = await DL.readZip(u8), scan = DL.scanEntries(entries);
+    const zoneOf = decZonesFromManifest(entries);
+    const p = { name: file.name, models: [], later: scan.later, ignored: scan.ignored };
+    for (const m of scan.models) {
+      const it = { name: m.name, glb: m.glb, error: m.error, size: null, thumb: '', pick: !!m.glb && !m.error, zone: zoneOf[m.path] || 'int' };
+      if (m.glb && !m.error) {
+        try { it.size = await decSize(m.glb); it.thumb = await decThumb(m.glb); }
+        catch (e) { it.error = 'modèle illisible'; it.pick = false; }
+      }
+      p.models.push(it);
+    }
+    decPreview = p; decRenderPreview(); decSetMsg('');
+  }
+  // zones écrites dans le manifest d'une bibliothèque exportée : { chemin du fichier : 'int' | 'ext' }
+  function decZonesFromManifest(entries) {
+    const out = {}, man = entries.find(e => e.name === 'manifest.json');
+    if (!man) return out;
+    try { (JSON.parse(new TextDecoder().decode(man.bytes)).objets || []).forEach(o => { if (o && (o.zone === 'int' || o.zone === 'ext')) out[o.file] = o.zone; }); } catch (e) {}
+    return out;
+  }
+  const decZoneLabel = z => z === 'ext' ? 'Extérieur' : 'Intérieur';
+  function decRenderPreview() {
+    const el = $('dsDecorPreview'); if (!el) return;
+    if (!decPreview) { el.innerHTML = ''; return; }
+    const p = decPreview;
+    let h = '<div class="sheet-head"><b>Aperçu : ' + esc(p.name) + '</b><span class="muted">' + p.models.length + ' modèle(s) trouvé(s)</span></div>';
+    h += '<div style="margin-top:6px">';
+    p.models.forEach((m, i) => {
+      const ok = !!m.glb && !m.error;
+      h += '<label style="' + decCardStyle + '"><span><input type="checkbox" data-dec-pick="' + i + '"' + (m.pick ? ' checked' : '') + (ok ? '' : ' disabled') + '> ' + esc(m.name) + '</span>' +
+        '<select data-dec-zone="' + i + '" style="font-size:11px;margin:2px 0"><option value="int"' + (m.zone !== 'ext' ? ' selected' : '') + '>Intérieur</option><option value="ext"' + (m.zone === 'ext' ? ' selected' : '') + '>Extérieur</option></select>' +
+        (m.thumb ? '<img src="' + m.thumb + '" width="160" height="120" alt="">' : '<span style="height:120px;display:flex;align-items:center;justify-content:center" class="muted">aperçu indisponible</span>') +
+        (m.size ? '<span class="muted">' + decDims(m.size) + '</span>' : '') +
+        (m.error ? '<span class="ds-warn">' + esc(m.error) + '</span>' : '') + '</label>';
+    });
+    h += '</div>';
+    if (p.later.length) h += '<div class="muted" style="margin-top:4px">Pas encore lus (formats .obj et .fbx à venir) : ' + p.later.map(l => esc(DL.stemName(l.path) + '.' + l.ext)).join(', ') + '</div>';
+    if (p.ignored) h += '<div class="muted">' + p.ignored + ' fichier(s) non modèle ignoré(s) (textures, licence, notes…).</div>';
+    h += '<div class="btnrow"><button data-dec-act="check-all">Tout cocher</button><button data-dec-act="check-none">Tout décocher</button><button data-dec-act="zone-int">Tout en intérieur</button><button data-dec-act="zone-ext">Tout en extérieur</button><button class="primary" data-dec-act="add-picked">Ajouter les cochés à la bibliothèque</button><button data-dec-act="close-preview">Fermer l\'aperçu</button></div>';
+    el.innerHTML = h;
+  }
+  async function decAddPicked() {
+    const picks = decPreview ? decPreview.models.filter(m => m.pick && m.glb && !m.error) : [];
+    if (!picks.length) return decSetMsg('Coche au moins un modèle valide.', true);
+    for (const m of picks) {
+      const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      await decPut({ id, name: m.name, zone: m.zone === 'ext' ? 'ext' : 'int', glb: new Uint8Array(m.glb), size: m.size || [1, 1, 1], created: Date.now() });
+    }
+    decPreview = null; decRenderPreview();
+    await decRefresh();
+    decSetMsg(picks.length + ' objet(s) ajouté(s) à la bibliothèque.');
+  }
+  let decSel = new Set();   // ids des objets cochés dans la bibliothèque
+  const decRecZone = r => r.zone === 'ext' ? 'ext' : 'int';
+  function decRenderLib() {
+    const el = $('dsDecorLib'); if (!el) return;
+    const known = new Set(decRecs.map(r => r.id)); decSel.forEach(id => { if (!known.has(id)) decSel.delete(id); });
+    let h = '<div class="sheet-head"><b>Bibliothèque (' + decRecs.length + ')</b>' +
+      (decRecs.length ? '<button data-dec-act="export">Exporter la bibliothèque en .zip</button>' : '') + '</div>';
+    if (!decRecs.length) h += '<div class="muted" style="margin-top:4px">Vide. Importe une archive .zip ci-dessus pour la remplir.</div>';
+    else {
+      h += '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">';
+      [['int', 'Intérieur', 'Extérieur', 'ext'], ['ext', 'Extérieur', 'Intérieur', 'int']].forEach(([zone, label, otherLabel, other]) => {
+        const list = decRecs.filter(r => decRecZone(r) === zone), nSel = list.filter(r => decSel.has(r.id)).length;
+        h += '<div style="flex:1 1 380px;min-width:0"><div class="sheet-head"><b>' + label + ' (' + list.length + ')</b><span class="muted">' + nSel + ' coché(s)</span></div>' +
+          '<div class="btnrow" style="margin-top:4px">' +
+          '<button data-dec-act="sel-all" data-dec-list="' + zone + '"' + (list.length ? '' : ' disabled') + '>Tout sélectionner</button>' +
+          '<button data-dec-act="sel-none" data-dec-list="' + zone + '"' + (nSel ? '' : ' disabled') + '>Tout désélectionner</button>' +
+          '<button data-dec-act="move" data-dec-from="' + zone + '" data-dec-to="' + other + '"' + (nSel ? '' : ' disabled') + '>Déplacer vers ' + otherLabel + '</button></div>';
+        if (!list.length) h += '<div class="muted" style="margin-top:6px">Aucun objet.</div>';
+        list.forEach(r => {
+          const th = decThumbs.get(r.id) || '';
+          h += '<div style="' + decCardStyle + '"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-dec-sel="' + esc(r.id) + '"' + (decSel.has(r.id) ? ' checked' : '') + '> <b>' + esc(r.name) + '</b></label>' +
+            (th ? '<img src="' + th + '" width="160" height="120" alt="">' : '<span style="height:120px" class="muted">…</span>') +
+            '<span class="muted">' + decDims(r.size) + '</span>' +
+            '<button class="danger" data-dec-act="del" data-dec-id="' + esc(r.id) + '">Supprimer</button></div>';
+        });
+        h += '</div>';
+      });
+      h += '</div>';
+    }
+    el.innerHTML = h;
+  }
+  function decRefreshAddOptions() {
+    const sel = $('dsAddType'); if (!sel) return;
+    sel.querySelectorAll('optgroup[data-dec]').forEach(g => g.remove());
+    if (!decRecs.length) return;
+    [['int', 'Décor intérieur'], ['ext', 'Décor extérieur']].forEach(([zone, label]) => {
+      const list = decRecs.filter(r => decRecZone(r) === zone); if (!list.length) return;
+      const g = document.createElement('optgroup'); g.label = label; g.setAttribute('data-dec', '1');
+      list.forEach(r => { const o = document.createElement('option'); o.value = 'decor:' + r.id; o.textContent = r.name + ' (' + r.size.map(v => fr(v)).join('×') + ' m)'; g.appendChild(o); });
+      sel.appendChild(g);
+    });
+  }
+  async function decRefresh() {
+    decRecs = ((await decAll()) || []).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    decRenderLib(); decRefreshAddOptions();
+    for (const r of decRecs) if (!decThumbs.has(r.id)) { decThumbs.set(r.id, await decThumb(r.glb)); decRenderLib(); }
+  }
+  async function decExport() {
+    if (!decRecs.length) return decSetMsg('Bibliothèque vide : rien à exporter.', true);
+    const zip = DL.exportLibrary(decRecs.map(r => ({ id: r.id, name: r.name, zone: decRecZone(r), glb: r.glb })));
+    const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'bibliotheque-decor.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    decSetMsg(decRecs.length + ' objet(s) exporté(s).');
+  }
+  // ajoute un objet de la bibliothèque au plan : le modèle est copié dans l'aménagement (donc dans le .json exporté)
+  function decAddItem(id) {
+    const r = decRecs.find(x => x.id === id); if (!r) return;
+    const mid = 'lib-' + r.id;
+    st.models = st.models || [];
+    if (!st.models.some(m => m.id === mid)) st.models.push({ id: mid, name: r.name, data: bufToB64(r.glb) });
+    loadModel(st.models.find(m => m.id === mid));
+    const zone = decRecZone(r), it = Z.newItem(Z.LIBRARY[0].type, zone === 'ext' ? (model ? model.radius : 3) + 1 : 0, 0, level);
+    const rc = v => Math.max(0.05, Math.round(v * 100) / 100);
+    it.name = r.name; it.model = mid; it.zone = zone; it.w = rc(r.size[0]); it.h = rc(r.size[1]); it.d = rc(r.size[2]);
+    st.items.push(it); sel = { kind: 'item', id: it.id };
+    if (planZone !== 'all' && planZone !== zone) { planZone = zone; $('dsZoneView').value = zone; }
+    changed();
+  }
+  function decWire() {
+    const bar = $('dsDecorBar'); if (!bar) return;
+    $('dsDecorFile').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { await decOpenArchive(f); } catch (err) { decSetMsg(err.message || 'archive illisible', true); }
+    });
+    bar.addEventListener('change', e => {
+      const i = e.target.getAttribute('data-dec-pick');
+      if (i !== null && decPreview) decPreview.models[+i].pick = e.target.checked;
+      const z = e.target.getAttribute('data-dec-zone');
+      if (z !== null && decPreview) decPreview.models[+z].zone = e.target.value === 'ext' ? 'ext' : 'int';
+      const sid = e.target.getAttribute('data-dec-sel');
+      if (sid !== null) { if (e.target.checked) decSel.add(sid); else decSel.delete(sid); decRenderLib(); }
+    });
+    bar.addEventListener('click', async e => {
+      const b = e.target.closest('[data-dec-act]'); if (!b) return;
+      const act = b.getAttribute('data-dec-act');
+      try {
+        if (act === 'sel-all' || act === 'sel-none') {
+          const list = b.getAttribute('data-dec-list');
+          decRecs.filter(r => decRecZone(r) === list).forEach(r => { if (act === 'sel-all') decSel.add(r.id); else decSel.delete(r.id); });
+          decRenderLib();
+        }
+        else if (act === 'move') {
+          const from = b.getAttribute('data-dec-from'), to = b.getAttribute('data-dec-to');
+          const moving = decRecs.filter(r => decRecZone(r) === from && decSel.has(r.id));
+          for (const r of moving) await decPut(Object.assign({}, r, { zone: to }));
+          moving.forEach(r => decSel.delete(r.id));
+          await decRefresh();
+          decSetMsg(moving.length + ' objet(s) déplacé(s) vers ' + (to === 'ext' ? 'l\'extérieur' : 'l\'intérieur') + '.');
+        }
+        else if (act === 'zone-int' || act === 'zone-ext') {
+          if (decPreview) { decPreview.models.forEach(m => { m.zone = act === 'zone-ext' ? 'ext' : 'int'; }); decRenderPreview(); }
+        }
+        else if (act === 'check-all' || act === 'check-none') {
+          if (decPreview) { decPreview.models.forEach(m => { m.pick = act === 'check-all' && !!m.glb && !m.error; }); decRenderPreview(); }
+        }
+        else if (act === 'add-picked') await decAddPicked();
+        else if (act === 'close-preview') { decPreview = null; decRenderPreview(); }
+        else if (act === 'export') await decExport();
+        else if (act === 'del') {
+          const id = b.getAttribute('data-dec-id');
+          if (confirm('Supprimer cet objet de la bibliothèque ? Les aménagements qui l\'utilisent gardent leur copie.')) { await decDel(id); decThumbs.delete(id); await decRefresh(); decSetMsg('Objet supprimé.'); }
+        }
+      } catch (err) { decSetMsg(err.message || 'opération impossible', true); }
+    });
+  }
+  function decorInit() {
+    decWire();
+    decRefresh().catch(err => decSetMsg('Bibliothèque indisponible : ' + (err.message || err), true));
+  }
+
   function drawAll() {
     if (!visible() || !model) return;
     $('dsDome').innerHTML = 'Dôme <b>' + esc(window.CoverApp.label()) + '</b> <span class="muted">(se règle dans l\'onglet Base, ouvertures comprises)</span>';
     drawPlanScreen(); draw3D(); renderProps(); renderList(); renderKumiko(); syncKumikoBar(); syncSun(); syncVent(); syncMezzFrame();
   }
   window.CoverDesign = {
-    show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) build(); dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
+    show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) { build(); decorInit(); } dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
     domeChanged() { if (window.CoverApp) model = Z.domeModel(window.CoverApp.dome()); dirty3 = true; if (built) drawAll(); },
     // onglet Projet : copie de l'aménagement (sans les modèles 3D importés, trop lourds) et reprise contrôlée
-    snapshot() { const c = JSON.parse(JSON.stringify(st)), had = Array.isArray(c.models) && c.models.length; if (had) c.models = []; return { design: c, modelsSkipped: !!had }; },
+    snapshot() { const c = JSON.parse(JSON.stringify(st)), all = Array.isArray(c.models) ? c.models : [], used = new Set((c.items || []).map(i => i.model).filter(Boolean)), keep = all.filter(m => used.has(m.id)); c.models = keep; return { design: c, modelsSkipped: keep.length < all.length }; },
     restore(raw) {
-      const next = JSON.parse(JSON.stringify(raw || {})); if (Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
+      const next = JSON.parse(JSON.stringify(raw || {})); if (!Array.isArray(next.models) && Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
       const r = DI.validateState(next, Z.defaultState(), Z.LIBRARY);
       if (!r.ok) return { ok: false, errors: r.errors || ['aménagement non conforme'] };
       if (built) applyState(r.state); else { st = r.state; save(); }

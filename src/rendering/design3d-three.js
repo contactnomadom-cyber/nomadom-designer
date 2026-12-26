@@ -59,6 +59,13 @@
       for (let x = 0; x < S; x += 2) { g.fillStyle = `rgba(0,0,0,${0.015 + rnd() * 0.025})`; g.fillRect(x, 0, 1, S); }
     });
   }
+  // liège (simulation) : grains bruns, plus ou moins foncés
+  function cork() {
+    return canvasTex(256, (g, S) => {
+      g.fillStyle = '#c4935c'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 900; i++) { const d = rnd() < 0.5; g.fillStyle = d ? `rgba(90,58,30,${0.25 + rnd() * 0.35})` : `rgba(236,200,150,${0.2 + rnd() * 0.3})`; const r = 0.8 + rnd() * 2.2; g.beginPath(); g.arc(rnd() * S, rnd() * S, r, 0, 6.283); g.fill(); }
+    });
+  }
   function grass() {
     return canvasTex(512, (g, S) => {
       g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
@@ -103,23 +110,26 @@
     // aération (vent.js) : flèches d'air, entrées en bleu, sortie par la coupole en orange
     let ventGroup = new T.Group(); scene.add(ventGroup);
     const clip = new T.Plane(new T.Vector3(0, 0, -1), 1e6);
+    // plan de coupe horizontal : ne coupe que la couverture (toile / liège), jamais la structure
+    const capTop = new T.Plane(new T.Vector3(0, -1, 0), 1e6);
     let hiQ = true;
     const tex = { real: null, maq: null };
-    const texSet = maq => (tex[maq ? 'maq' : 'real'] = tex[maq ? 'maq' : 'real'] || { planks: planks(maq), grain: grain(maq), fabric: fabric(), grass: grass() });
+    const texSet = maq => (tex[maq ? 'maq' : 'real'] = tex[maq ? 'maq' : 'real'] || { planks: planks(maq), grain: grain(maq), fabric: fabric(), cork: cork(), grass: grass() });
     const glbCache = new Map(); // id -> Promise(gltf)
     let content = new T.Group(); scene.add(content);
-    let bounds = { r: 4, h: 3 }, style = 'real';
+    let bounds = { r: 4, h: 3 }, style = 'real', cover = 'toile';
 
     // matériau selon le code matière de design3d.js
     function material(code, clipOn, maq, alpha) {
-      const tx = texSet(maq), cp = clipOn ? [clip] : null;
+      const tx = texSet(maq), cp = code === 5 ? (clipOn ? [clip, capTop] : [capTop]) : (clipOn ? [clip] : null);
       const base = { vertexColors: true, clippingPlanes: cp, side: T.DoubleSide };
       switch (code) {
         case 1: return new T.MeshStandardMaterial(Object.assign(base, { map: tx.planks, roughness: 0.62, metalness: 0 }));
         case 2: return new T.MeshStandardMaterial(Object.assign(base, { map: tx.grain, roughness: 0.58, metalness: 0 }));
         case 3: return new T.MeshStandardMaterial(Object.assign(base, { map: tx.fabric, roughness: 0.95, metalness: 0 }));
         case 4: return new T.MeshPhysicalMaterial(Object.assign(base, { transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, depthWrite: false }));
-        case 5: return new T.MeshStandardMaterial(Object.assign(base, { transparent: true, opacity: alpha, roughness: 0.9, metalness: 0, emissive: maq ? 0x202020 : 0x3a3428, depthWrite: false }));
+        case 5: if (cover === 'liege') return new T.MeshStandardMaterial(Object.assign(base, { map: tx.cork, roughness: 0.92, metalness: 0 }));
+          return new T.MeshStandardMaterial(Object.assign(base, { transparent: true, opacity: alpha, roughness: 0.9, metalness: 0, emissive: maq ? 0x202020 : 0x3a3428, depthWrite: false }));
         case 6: return new T.MeshStandardMaterial(Object.assign(base, { roughness: 0.35, metalness: 0.75 }));
         case 7: return new T.MeshStandardMaterial(Object.assign(base, { map: maq ? null : tx.grass, roughness: 1, metalness: 0 }));
         case 8: return new T.MeshPhysicalMaterial(Object.assign(base, { roughness: 0.12, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.1 }));
@@ -179,6 +189,8 @@
     function update(Z, model, st, opts, onAsync) {
       photoStop();
       style = opts.style;
+      cover = opts.cover === 'liege' ? 'liege' : 'toile';
+      capTop.constant = opts.coverTop > 0 ? opts.coverTop : 1e6;   // couverture coupée à cette hauteur (m)
       const maq = opts.style === 'maquette';
       scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
       // géométrie modélisée (sans les .glb : ils sont chargés par le GLTFLoader)

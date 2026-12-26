@@ -271,8 +271,29 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - Décidé ✅ (24/12/2026) : piste A, habillage seul. Même disposition, mêmes menus et réglages ; palette crème et brun espresso, boutons en pilule, cartes arrondies et ombres légères. Aucun élément HTML ni script changé.
 - Piste B (disposition façon calculateur : étapes visibles, dôme au centre, résumé fixe) : non retenue pour l'instant, à reprendre plus tard si besoin.
 - Reste à faire : valider le rendu sur les autres onglets (Cover+, Design, Quadrisphère, Bibliothèque, Projet, Informations) ; vérifier les contrastes des badges de statut.
+- Police : tranché (Avenir Next / Trebuchet MS, repli Segoe UI, 0.9.36).
 - Questions ouvertes ❓
-  1. Garde-t-on les polices actuelles (IBM Plex, non chargées hors ligne) ou une police système plus douce ?
+  1. Vérifier le rendu des autres onglets et les contrastes des badges de statut.
+
+## 17. Onglet Design : bibliothèque d'objets et de décor extérieur (plantes, arbres, piscine, étang) — 💡 (25/12/2026)
+- Demande de Nathan (25/12/2026) : dans l'onglet Design, une bibliothèque d'objets et de décor extérieur, style plantes, arbres, piscine ou étang.
+- Décidé (25/12/2026) : modèles 3D (.glb), sur le même principe que l'import .glb existant de l'aménagement Design. Le lit, la chaise et la mezzanine actuels restent des blocs dessinés par le code (dimensions et couleurs), pas des fichiers 3D.
+- Précisions de Nathan (25/12/2026) : le décor doit être **intégré à l'application** (dans la bibliothèque) **et** pouvoir être **importé** depuis l'ordinateur. Il doit aussi pouvoir **gérer** la bibliothèque (ajouter ou supprimer des éléments intégrés).
+- Parcours voulu : 1) choisir une archive locale ; 2) la prévisualiser, choisir les extensions acceptées et sélectionner les objets à importer dans la bibliothèque ; 3) gérer la bibliothèque et supprimer des éléments.
+- Décidé (25/12/2026) : conservation en **combinaison** : (a) dans le navigateur pour l'usage courant ; (b) export de la bibliothèque en `.zip` pour la sauvegarde ; (c) objets utilisés dans un projet inclus dans son fichier `.json`, pour que la visionneuse client les affiche. Formats : toutes les extensions acceptées, à l'intérieur d'une archive `.zip` (`.glb`, `.gltf` avec ses fichiers, `.obj`, `.fbx`).
+- Point de vigilance : `.fbx` et `.obj` demandent chacun un lecteur supplémentaire, qui alourdit l'application. À mesurer avant de l'accepter définitivement.
+- État (25/12/2026) : étapes 1 à 4 faites en version locale (archive .zip lue, aperçu avec vignettes, ajout et suppression, export de la bibliothèque en .zip, objets copiés dans l'aménagement et donc dans le .json). Reste : lecture des .obj et .fbx ; objets de base intégrés à l'application (aucun fichier fourni pour l'instant) ; test sur un vrai pack Megakit converti.
+- Questions ouvertes ❓
+  1. Nathan a-t-il déjà des fichiers .glb de plantes, arbres, piscine, étang, ou faut-il en chercher de libres de droits ?
+  2. Faut-il ajouter les lecteurs `.obj` et `.fbx` dès le départ, ou d'abord `.glb` et `.gltf`, puis les autres après mesure du poids ?
+  2. Ces objets se posent-ils sur le plan au sol, dans la vue 3D, ou les deux ?
+
+## 18. Export de projet pour la visionneuse client du site web — 💡 (25/12/2026)
+- Demande de Nathan (25/12/2026) : un export de projet qui pourra être intégré à la visionneuse client sur le site web.
+- Décidé : rien pour l'instant.
+- Questions ouvertes ❓
+  1. Quel format attendu par la visionneuse du site : un fichier de projet à importer, ou une page autonome à intégrer ?
+  2. Que doit voir le client : la vue 3D seule, le plan, le statut et les chiffres clés, ou aussi le devis ?
 
 ## 17. Design : aménager aussi l'extérieur du dôme — 🛠 vitrine faite (NOMAD-2026-011, 25/12/2026) · atelier à faire (24/12/2026)
 - Fait dans la vitrine (décor seulement, sans prix ni débit) : terrasse en bois, transats, salon de jardin, brasero, jardinières, arbres, étang.
