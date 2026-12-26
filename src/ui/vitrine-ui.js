@@ -14,6 +14,7 @@
   // mots réservés à l'atelier : un nom ou une description qui en contient un n'est pas publié (même liste que le coffre-fort de la vitrine)
   const RESERVED = /patron|gabarit|d[ée]coupe|laize|couture|plan de coupe|montant|d[ée]bit/i;
   const KEY = 'nomadom.vitrine.v1', OUT = 'nomadom-vitrine.html';
+  const GLB_BUDGET = 25 * 1024 * 1024;   // modèles 3D du décor dans le fichier publié (≈ 18 Mo de .glb) : au-delà, volume simple
   const VIEWS = ['viewBase', 'viewCover', 'viewInfo', 'viewDesign', 'viewQuadri', 'viewBibli', 'viewProjet'];
   const TABS = ['tabBase', 'tabCover', 'tabInfo', 'tabDesign', 'tabQuadri', 'tabBibli', 'tabProjet'];
   const ENTRY = { aplomb: 'porte d\'aplomb', sas: 'sas d\'entrée', zip: 'ouverture zippée' };
@@ -28,10 +29,16 @@
 
   // catalogue publié = projets cochés, dans l'ordre du carnet
   function build() {
-    const pr = prefs(), libs = { DomeEngine: global.DomeEngine, Ouvertures: global.Ouvertures, reserved: RESERVED }, report = [], models = [];
+    const pr = prefs(), libs = { DomeEngine: global.DomeEngine, Ouvertures: global.Ouvertures, reserved: RESERVED }, report = [], models = [], assets = {};
+    let bytes = 0;
     projects().forEach(e => { const o = pr.models[e.id] || {}; if (!o.on) { report.push({ e, o }); return; }
-      const r = C.fromProject(e, o, libs); report.push({ e, o, r }); if (r.ok) models.push(r.model); });
-    return { catalogue: { kind: C.KIND, version: C.VERSION, models }, report };
+      const r = C.fromProject(e, o, libs); report.push({ e, o, r }); if (!r.ok) return;
+      // modèles 3D partagés entre projets ; trop lourds pour le site : l'objet reste, en volume simple
+      Object.keys(r.assets).forEach(id => { if (assets[id]) return; const v = r.assets[id];
+        if (bytes + v.length <= GLB_BUDGET) { assets[id] = v; bytes += v.length; return; }
+        r.model.items.filter(it => it.asset === id).forEach(it => { delete it.asset; r.notes.push('« ' + it.label + ' » : modèle 3D trop lourd pour la vitrine du site (' + Math.round(v.length * 0.75 / 1048576) + ' Mo), montré en volume simple'); }); });
+      models.push(r.model); });
+    return { catalogue: { kind: C.KIND, version: C.VERSION, models, assets }, report };
   }
   // fichier de la vitrine : sa page (insérée à l'assemblage) + les modules déjà présents dans l'atelier + le catalogue
   function vitrineHtml(catalogue) {
@@ -53,7 +60,8 @@
         '<label>Couleur de toile <select data-vt-f="color" data-vt-id="' + id + '">' + T.couleurs.map(c => '<option value="' + esc(c.id) + '"' + ((o.color || T.couleurs[0].id) === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '</select></label></div>';
       if (r && r.ok) { const m = r.model;
         h += '<div class="vt-sum">' + esc(m.frequency + ' ' + m.params.subdivMethod + ' ' + m.params.partial + ' · Ø ' + String(m.diameter).replace('.', ',') + ' m') + ' · ' + esc(geomStatus(m)) +
-          ' · entrée : ' + esc(m.entry ? ENTRY[m.entry] : 'au choix du visiteur') + ' · ' + m.windows.length + ' fenêtre(s) · ' + m.items.length + ' meuble(s)</div>';
+          ' · entrée : ' + esc(m.entry ? ENTRY[m.entry] : 'au choix du visiteur') + ' · ' + m.windows.length + ' fenêtre(s) · ' + m.items.filter(i => i.zone !== 'ext').length + ' objet(s) intérieur(s) · ' + m.items.filter(i => i.zone === 'ext').length + ' extérieur(s)' +
+          (m.items.some(i => i.asset) ? ' · ' + m.items.filter(i => i.asset).length + ' en 3D (.glb)' : '') + '</div>';
         if (r.notes.length) h += '<ul class="vt-notes">' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>'; }
       else if (r) h += '<div class="vt-notes err">⚠ Non publiable : ' + esc(r.errors.join(' ; ')) + '</div>';
     }
@@ -85,7 +93,7 @@
     if (t.id === 'vtPreview') { const fr = $('vtFrame'); fr.hidden = false; fr.srcdoc = vitrineHtml(build().catalogue); fr.scrollIntoView({ block: 'start' }); }
     else if (t.id === 'vtPublish') {
       const b = build(), html = vitrineHtml(b.catalogue);
-      if (RESERVED.test(JSON.stringify(b.catalogue))) { msg = '⚠ Publication refusée : un texte du catalogue contient un mot réservé à l\'atelier.'; msgKind = 'err'; render(); return; }
+      if (RESERVED.test(JSON.stringify(C.textOnly(b.catalogue)))) { msg = '⚠ Publication refusée : un texte du catalogue contient un mot réservé à l\'atelier.'; msgKind = 'err'; render(); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = OUT; document.body.appendChild(a); a.click(); a.remove();
       global.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       msg = '✔ Fichier « ' + OUT + ' » enregistré : ' + b.catalogue.models.length + ' modèle(s), ' + Math.round(html.length / 1024) + ' ko.'; msgKind = 'ok'; render();

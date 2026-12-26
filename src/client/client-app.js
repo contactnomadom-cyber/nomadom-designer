@@ -66,7 +66,8 @@
 
   // modèles de l'atelier (onglet Vitrine, NOMAD-2026-014) : catalogue validé par catalogue.js
   let MODELS = [];
-  function setCatalogue(c) { MODELS = global.Catalogue ? global.Catalogue.validate(c).models : []; return MODELS; }
+  let ASSETS = {};
+  function setCatalogue(c) { const v = global.Catalogue ? global.Catalogue.validate(c) : { models: [], assets: {} }; MODELS = v.models; ASSETS = v.assets || {}; return MODELS; }
   const findModel = id => MODELS.find(m => m.id === id) || null;
   // un modèle est « au catalogue » si sa forme et sa taille sont celles d'un dôme vendu (sinon : sur devis, à valider en atelier)
   function catalogueOf(m, D) {
@@ -113,7 +114,7 @@
       const nF = mm.faceCount;
       return { product: PRODUCT, frequency: mm.frequency, method: mm.params.subdivMethod, partial: mm.params.partial, symmetry: mm.params.symmetry, diameter: Dm,
         windows: (x.windows || []).filter(i => i < nF).slice().sort((a, b) => a - b), entry: x.entry || null, color: x.color || null,
-        usage: x.usage === 'modele' && mm.items.length ? 'modele' : USAGES.some(u => u.id === x.usage) ? x.usage : null,
+        usage: x.usage === 'modele' && mm.items.some(it => it.zone !== 'ext') ? 'modele' : USAGES.some(u => u.id === x.usage) ? x.usage : null,
         outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
         purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null,
         model: mm.id, modelName: mm.name, params: mm.params, phi: mm.phi, offCatalogue: !catalogueOf(mm, Dm), layoutScale: Dm / mm.diameter };
@@ -315,6 +316,7 @@
     let view = null;
     if (!want2d && global.ClientScene && global.ClientScene.available()) { try { view = global.ClientScene.create($('view'), { labels: $('labels'),
       inset: () => (global.innerWidth <= 820 ? 0 : doc.body.classList.contains('intro') ? -$('intro').getBoundingClientRect().width * 0.8 : $('panel').getBoundingClientRect().width + 16) }); } catch (e) { view = null; } }
+    if (view) { const ce = $('catalogue-data'); try { setCatalogue(ce ? JSON.parse(ce.textContent) : null); } catch (e) { setCatalogue(null); } view.setAssets(ASSETS); }
     if (!view) {   // secours 2D ; une toile déjà prise par WebGL est remplacée par une neuve
       const old = $('view'), fresh = old.cloneNode(false); old.parentNode.replaceChild(fresh, old);
       view = makeView(fresh); doc.body.classList.add('flat'); }
@@ -377,7 +379,7 @@
       if (!dome || dk !== domeKey) { dome = buildDome(cfg); domeKey = dk; }
       const mm = cfg.model ? findModel(cfg.model) : null;
       doc.querySelectorAll('input[name=model]').forEach(el => { el.checked = el.value === cfg.model; });
-      $('usageModel').hidden = !(mm && mm.items.length);
+      $('usageModel').hidden = !(mm && mm.items.some(it => it.zone !== 'ext'));
       $('modelNote').hidden = $('modelWarn').hidden = !cfg.offCatalogue;
       $('modelTag').textContent = mm ? 'Modèle « ' + mm.name + ' »' : ''; $('modelTag').hidden = !mm;
       const sizes = publicSizes(dome), stt = Status.geometry(dome, cfg.method), est = PX.estimate(cfg, T, { floorDiameter: sizes.floorDiameter });
@@ -420,7 +422,7 @@
       $('view').classList.toggle('picking', st.step === S.ouvertures);
       const hex = (c && c.hex) || '#ece4d0';
       if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor, domeKey: dk,
-        layout: cfg.usage === 'modele' && mm ? mm.items : null, layoutScale: cfg.layoutScale || 1 });
+        layout: cfg.usage === 'modele' && mm ? mm.items : null, layoutScale: cfg.layoutScale || 1, modelOut: mm ? mm.items.filter(it => it.zone === 'ext') : null });
       else { view.windows = st.windows; view.color = hex; view.set(dome, sizes); }
     }
 
@@ -443,8 +445,10 @@
     function applyModel(id) { const mm = findModel(id); if (!mm) return;
       st.model = mm.id; st.freq = mm.frequency; st.D = mm.diameter; st.windows = new Set(mm.windows); st.purpose = null;
       if (mm.entry) st.entry = mm.entry; if (mm.color && T.couleurs.some(c => c.id === mm.color)) st.color = mm.color;
-      if (mm.items.length) st.usage = 'modele'; else if (st.usage === 'modele') st.usage = 'sejour';
-      setRange(st.freq); render(); setMode(mm.items.length ? 'int' : 'ext'); }
+      // l'aménagement est celui du modèle : intérieur et extérieur du Design, sans décor ajouté par la vitrine
+      if (mm.items.some(it => it.zone !== 'ext')) st.usage = 'modele'; else st.usage = 'vide';
+      st.outdoor = new Set(); doc.querySelectorAll('input[name=outdoor]').forEach(el => { el.checked = false; });
+      setRange(st.freq); render(); setMode(st.usage === 'modele' ? 'int' : 'ext'); }
     const leaveModel = () => { if (!st.model) return; st.model = null; if (st.usage === 'modele') st.usage = 'sejour'; };
     $('modelList').addEventListener('change', e => applyModel(e.target.value));
     freq.addEventListener('change', () => { leaveModel(); st.freq = freq.value; st.D = model(st.freq).defaultD; st.windows = new Set(); setRange(st.freq); render(); });

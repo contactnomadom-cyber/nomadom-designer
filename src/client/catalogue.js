@@ -13,10 +13,13 @@
   const KIND = 'nomadom-catalogue', VERSION = 1, MAX_MODELS = 30, MAX_ITEMS = 80;
   const ENTRIES = ['aplomb', 'sas', 'zip'];
   const ITEM_TYPES = ['lit1', 'lit2', 'lit2xl', 'canape', 'tableR', 'table', 'chaise', 'poele', 'plan', 'evier', 'frigo', 'cuisson', 'douche', 'wc', 'lavabo',
-    'escalier', 'echelle', 'rect', 'rond'];
+    'escalier', 'echelle', 'rect', 'rond', 'objet'];
   const ITEM_LABELS = { lit1: 'Lit 1 place', lit2: 'Lit 2 places', lit2xl: 'Lit 160 × 200', canape: 'Canapé', tableR: 'Table ronde', table: 'Table', chaise: 'Chaise',
     poele: 'Poêle à bois', plan: 'Plan de travail', evier: 'Évier', frigo: 'Frigo', cuisson: 'Cuisson', douche: 'Douche', wc: 'WC sec', lavabo: 'Lavabo',
-    escalier: 'Escalier', echelle: 'Échelle de meunier', rect: 'Meuble', rond: 'Meuble rond' };
+    escalier: 'Escalier', echelle: 'Échelle de meunier', rect: 'Meuble', rond: 'Meuble rond', objet: 'Objet de décor' };
+  // modèles 3D (.glb) des objets de décor : base64 d'un fichier glTF binaire (commence par « glTF » = « Z2xURg »)
+  const GLB64 = /^Z2xURg[A-Za-z0-9+/]*={0,2}$/;
+  const assetId = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
 
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const num = (v, lo, hi, def) => { const x = Number(v); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def; };
@@ -28,6 +31,8 @@
     return refused && refused.test(t) ? '' : t;
   }
   const emptyCatalogue = () => ({ kind: KIND, version: VERSION, models: [] });
+  // catalogue sans les modèles 3D (contrôle des textes : le base64 d'un .glb n'est pas du texte)
+  const textOnly = c => Object.assign({}, c, { assets: undefined });
 
   // rotation dans le plan (x, z), même sens que les éléments du Design (angle de atan2(z, x))
   const turn = (x, z, phi) => [x * Math.cos(phi) - z * Math.sin(phi), x * Math.sin(phi) + z * Math.cos(phi)];
@@ -91,14 +96,25 @@
       } else if (fi >= 0) windows.add(fi);
     });
     const phi = dir && Math.hypot(dir[0], dir[1]) > 1e-9 ? Math.PI / 2 - Math.atan2(dir[1], dir[0]) : 0;   // l'entrée regarde +z
-    const items = [];
+    // meubles et objets de décor du Design : zone intérieur / extérieur (bibliothèque de décor), modèle 3D .glb repris tel quel
+    const items = [], assets = {}, rb = base.length ? Math.max(...base.map(p => Math.hypot(p.x, p.z))) : diameter / 2;
+    const glbs = ds && Array.isArray(ds.models) ? ds.models.filter(m => isObj(m) && typeof m.data === 'string') : [];
     if (ds && Array.isArray(ds.items)) ds.items.forEach(it => {
-      if (!isObj(it) || !ITEM_TYPES.includes(it.type)) return;
-      if ((it.level || 0) > 0) { notes.push('« ' + (cleanText(it.name) || ITEM_LABELS[it.type]) + ' » (mezzanine) non montré'); return; }
+      if (!isObj(it)) return;
+      const g = it.model ? glbs.find(m => m.id === it.model) : null, type = it.model ? 'objet' : it.type;
+      if (!ITEM_TYPES.includes(type)) return;
+      const label = cleanText(it.name, 40) || ITEM_LABELS[type];
+      if ((it.level || 0) > 0) { notes.push('« ' + label + ' » (mezzanine) non montré'); return; }
       if (items.length >= MAX_ITEMS) return;
-      const [x, z] = turn(num(it.x, -15, 15, 0), num(it.z, -15, 15, 0), phi);
-      items.push({ type: it.type, label: cleanText(it.name, 40) || ITEM_LABELS[it.type], x: r4(x), z: r4(z), rot: r4(num(it.rot, -3600, 3600, 0) + phi * 180 / Math.PI),
-        w: r4(num(it.w, 0.05, 8, 1)), d: r4(num(it.d, 0.05, 8, 1)), h: r4(num(it.h, 0.02, 4, 0.8)) });
+      const x0 = num(it.x, -40, 40, 0), z0 = num(it.z, -40, 40, 0), [x, z] = turn(x0, z0, phi);
+      const zone = it.zone === 'ext' || it.zone === 'int' ? it.zone : Math.hypot(x0, z0) > rb ? 'ext' : 'int';
+      const o = { type, label, zone, x: r4(x), z: r4(z), rot: r4(num(it.rot, -3600, 3600, 0) + phi * 180 / Math.PI),
+        w: r4(num(it.w, 0.05, 20, 1)), d: r4(num(it.d, 0.05, 20, 1)), h: r4(num(it.h, 0.02, 12, 0.8)) };
+      if (it.model) {
+        if (g && GLB64.test(g.data)) { const a = assetId(g.id); assets[a] = g.data; o.asset = a; }
+        else notes.push('« ' + label + ' » : modèle 3D absent du projet, montré en volume simple');
+      }
+      items.push(o);
     });
     const name = cleanText(o.name || entry.name, 60), description = cleanText(o.description, 160);
     if ((o.name || entry.name) && !name) notes.push('nom refusé (mot réservé à l\'atelier) : renommer le modèle');
@@ -107,13 +123,14 @@
       frequency: g.params.detail + 'V', params: g.params, diameter: Math.round(diameter * 100) / 100, phi: r4(phi), windows: [...windows].sort((a, b) => a - b),
       entry: entryKind, items, faceCount: dome.faces.length };
     refused = null;
-    return { ok: true, model, notes };
+    return { ok: true, model, notes, assets };
   }
 
   // Contrôle d'un catalogue reçu (vitrine) : tout ce qui est douteux est écarté, rien n'est exécuté.
   function validate(c) {
     if (!isObj(c) || c.kind !== KIND || c.version !== VERSION || !Array.isArray(c.models)) return emptyCatalogue();
-    const models = [];
+    const models = [], assets = {};
+    if (isObj(c.assets)) Object.keys(c.assets).slice(0, 200).forEach(k => { const a = assetId(k), v = c.assets[k]; if (a && typeof v === 'string' && GLB64.test(v)) assets[a] = v; });
     c.models.slice(0, MAX_MODELS).forEach(m => {
       if (!isObj(m) || !isObj(m.params)) return;
       const p = { detail: Math.round(num(m.params.detail, 1, 8, 3)), subdivMethod: String(m.params.subdivMethod || 'Chords').slice(0, 20), symmetry: String(m.params.symmetry || '').slice(0, 20),
@@ -123,11 +140,11 @@
         color: m.color ? String(m.color).replace(/[^a-z0-9-]/gi, '').slice(0, 20) : null, frequency: p.detail + 'V', params: p, diameter: num(m.diameter, 1, 30, 5), phi: num(m.phi, -7, 7, 0),
         windows: (Array.isArray(m.windows) ? m.windows : []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < fc).slice(0, 400),
         entry: ENTRIES.includes(m.entry) ? m.entry : null, faceCount: fc,
-        items: (Array.isArray(m.items) ? m.items : []).filter(it => isObj(it) && ITEM_TYPES.includes(it.type)).slice(0, MAX_ITEMS).map(it => ({ type: it.type,
-          label: cleanText(it.label, 40) || ITEM_LABELS[it.type], x: num(it.x, -15, 15, 0), z: num(it.z, -15, 15, 0), rot: num(it.rot, -3600, 3600, 0),
-          w: num(it.w, 0.05, 8, 1), d: num(it.d, 0.05, 8, 1), h: num(it.h, 0.02, 4, 0.8) })) });
+        items: (Array.isArray(m.items) ? m.items : []).filter(it => isObj(it) && ITEM_TYPES.includes(it.type)).slice(0, MAX_ITEMS).map(it => Object.assign({ type: it.type,
+          label: cleanText(it.label, 40) || ITEM_LABELS[it.type], zone: it.zone === 'ext' ? 'ext' : 'int', x: num(it.x, -40, 40, 0), z: num(it.z, -40, 40, 0), rot: num(it.rot, -3600, 3600, 0),
+          w: num(it.w, 0.05, 20, 1), d: num(it.d, 0.05, 20, 1), h: num(it.h, 0.02, 12, 0.8) }, assets[assetId(it.asset)] ? { asset: assetId(it.asset) } : {})) });
     });
-    return { kind: KIND, version: VERSION, models };
+    return { kind: KIND, version: VERSION, models, assets };
   }
 
   // tourne un dôme fraîchement calculé (l'entrée du modèle face à la caméra) ; les indices de triangles ne changent pas
@@ -148,7 +165,7 @@
     });
   }
 
-  const Catalogue = { KIND, VERSION, ITEM_TYPES, ITEM_LABELS, cleanText, emptyCatalogue, baseParams, fromProject, validate, turnDome, turn, assemble };
+  const Catalogue = { KIND, VERSION, GLB64, textOnly, ITEM_TYPES, ITEM_LABELS, cleanText, emptyCatalogue, baseParams, fromProject, validate, turnDome, turn, assemble };
   if (typeof module !== 'undefined' && module.exports) module.exports = Catalogue;
   else global.Catalogue = Catalogue;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -61,10 +61,12 @@ let cat = null; try { cat = cm && JSON.parse(cm[1]); } catch (e) { cat = null; }
 check(cat && cat.kind === 'nomadom-catalogue' && cat.version === 1 && Array.isArray(cat.models), 'catalogue des modèles lisible (' + (cat ? cat.models.length : '?') + ' modèle(s))');
 if (cat) {
   const KEYS = ['id', 'name', 'description', 'color', 'frequency', 'params', 'diameter', 'phi', 'windows', 'entry', 'items', 'faceCount'];
-  const PKEYS = ['detail', 'subdivMethod', 'symmetry', 'partial', 'alignTheBase'], IKEYS = ['type', 'label', 'x', 'z', 'rot', 'w', 'd', 'h'];
-  check(cat.models.every(m => Object.keys(m).every(k => KEYS.includes(k)) && Object.keys(m.params || {}).every(k => PKEYS.includes(k)) &&
+  const PKEYS = ['detail', 'subdivMethod', 'symmetry', 'partial', 'alignTheBase'], IKEYS = ['type', 'label', 'zone', 'x', 'z', 'rot', 'w', 'd', 'h', 'asset'];
+  check(Object.keys(cat).every(k => ['kind', 'version', 'models', 'assets'].includes(k)) && cat.models.every(m => Object.keys(m).every(k => KEYS.includes(k)) && Object.keys(m.params || {}).every(k => PKEYS.includes(k)) &&
     (m.items || []).every(it => Object.keys(it).every(k => IKEYS.includes(k)))), 'catalogue : aucune autre donnée que forme, ouvertures, entrée, couleur, meubles');
-  check(!FAB_WORDS.test(cm[1]), 'catalogue : aucun terme de fabrication');
+  // modèles 3D du décor (NOMAD-2026-014) : fichiers .glb seulement (base64 commençant par « glTF »), contrôlés à part des textes
+  check(Object.values(cat.assets || {}).every(v => typeof v === 'string' && /^Z2xURg[A-Za-z0-9+/]*={0,2}$/.test(v)), 'catalogue : modèles 3D du décor au format .glb seulement (' + Object.keys(cat.assets || {}).length + ')');
+  check(!FAB_WORDS.test(JSON.stringify(Object.assign({}, cat, { assets: undefined }))), 'catalogue : aucun terme de fabrication');
 }
 
 // ---------- 3. Géométrie : 3V Kruschke Ø 5,00 m identique à la référence ----------

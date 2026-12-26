@@ -61,6 +61,30 @@ const rd = C.fromProject({ id: 'p6', name: 'Design', snap: { fields, design: { i
 const wf = d.faces.findIndex(f => f.pointIds.includes(B[3]._id) && f.pointIds.includes(B[4]._id));
 check(rd.model.entry === 'aplomb' && JSON.stringify(rd.model.windows) === JSON.stringify([wf]), 'Design : porte → entrée, fenêtre → triangle du bord (' + wf + ')');
 
+// objets de décor (bibliothèque intérieur / extérieur) : zone et modèle 3D .glb repris
+function tinyGlb() {   // un triangle : le plus petit .glb lisible
+  const bin = Buffer.alloc(36); [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((v, i) => bin.writeFloatLE(v, i * 4));
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], scene: 0, nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: 36 }], bufferViews: [{ buffer: 0, byteLength: 36 }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }] }));
+  const j = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)]), h = Buffer.alloc(12);
+  h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + j.length + 8 + bin.length, 8);
+  const c = (t, b) => { const x = Buffer.alloc(8); x.writeUInt32LE(b.length, 0); x.write(t, 4); return Buffer.concat([x, b]); };
+  return Buffer.concat([h, c('JSON', j), c('BIN\0', bin)]).toString('base64');
+}
+const G = tinyGlb();
+check(C.GLB64.test(G), 'essai : petit modèle .glb valide');
+const sd = snap(); sd.design.items.push({ type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 4, z: 0, rot: 0, w: 1.5, d: 1.5, h: 3, level: 0 },
+  { type: 'lit1', name: 'Lampe', model: 'lib-absent', zone: 'int', x: 0, z: 0.5, rot: 0, w: 0.3, d: 0.3, h: 0.5, level: 0 }, { type: 'chaise', name: 'Chaise dehors', x: 3.5, z: 1, rot: 0, w: 0.45, d: 0.45, h: 0.9, level: 0 });
+sd.design.models = [{ id: 'lib-ol', name: 'Olivier', data: G }];
+const ro = C.fromProject({ id: 'p7', name: 'Décor', snap: sd }, {}, libs), byLabel = l => ro.model.items.find(i => i.label === l);
+check(byLabel('Olivier') && byLabel('Olivier').type === 'objet' && byLabel('Olivier').zone === 'ext' && byLabel('Olivier').asset === 'lib-ol' && ro.assets['lib-ol'] === G, 'objet de décor extérieur : zone, modèle 3D .glb repris');
+check(byLabel('Lampe') && byLabel('Lampe').type === 'objet' && !byLabel('Lampe').asset && ro.notes.some(n => /Lampe.*modèle 3D absent/.test(n)), 'objet sans son modèle 3D : volume simple, note');
+check(byLabel('Grand lit').zone === 'int' && byLabel('Chaise dehors').zone === 'ext', 'meuble sans zone : intérieur s\'il est dans le dôme, extérieur sinon');
+const [ox, oz] = C.turn(4, 0, ro.model.phi); check(Math.abs(byLabel('Olivier').x - ox) < 1e-3 && Math.abs(byLabel('Olivier').z - oz) < 1e-3, 'objet extérieur tourné avec le dôme');
+const va = C.validate({ kind: C.KIND, version: 1, models: [ro.model], assets: Object.assign({ 'lib-ol': G, faux: 'PHNjcmlwdD4=' }, {}) });
+check(va.assets['lib-ol'] === G && !va.assets.faux && va.models[0].items.find(i => i.label === 'Olivier').asset === 'lib-ol', 'catalogue reçu : seuls les vrais .glb sont gardés');
+check(!C.validate({ kind: C.KIND, version: 1, models: [ro.model] }).models[0].items.some(i => i.asset), 'catalogue reçu : objet dont le modèle manque → volume simple');
+
 // validation d'un catalogue reçu
 const v = C.validate({ kind: C.KIND, version: 1, models: [Object.assign({}, m, { secret: 'x', windows: [win, -1, 9999, 'a'], entry: 'porte', items: [Object.assign({ cut: 1 }, lit), { type: 'x' }] })] });
 check(v.models.length === 1 && !('secret' in v.models[0]) && JSON.stringify(v.models[0].windows) === JSON.stringify([win]) && v.models[0].entry === null && v.models[0].items.length === 1 && !('cut' in v.models[0].items[0]),

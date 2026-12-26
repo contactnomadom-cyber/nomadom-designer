@@ -2,16 +2,27 @@
 # Le projet d'essai est le dôme de référence 3V Kruschke 7/12 Ø 5 m, avec une porte d'aplomb tracée dans Base,
 # une ouverture en hauteur (fenêtre) et deux meubles du Design (dont un sur la mezzanine, non montré).
 # Usage : python3 tests/browser/t_vitrine_tab.py dist/nomadom-designer.html
-import sys, os, json, subprocess, tempfile
+import sys, os, json, subprocess, tempfile, struct, base64
 from playwright.sync_api import sync_playwright
 HTML = os.path.abspath(sys.argv[1]); APP = 'file://' + HTML
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 fails = []
+
+def tiny_glb():
+    # un triangle : le plus petit modèle .glb lisible (comme un objet de la bibliothèque de décor)
+    bin_ = struct.pack('<9f', 0, 0, 0, 1, 0, 0, 0, 1, 0)
+    j = json.dumps({'asset': {'version': '2.0'}, 'scenes': [{'nodes': [0]}], 'scene': 0, 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': [{'attributes': {'POSITION': 0}}]}],
+        'buffers': [{'byteLength': 36}], 'bufferViews': [{'buffer': 0, 'byteLength': 36}],
+        'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 3, 'type': 'VEC3', 'min': [0, 0, 0], 'max': [1, 1, 0]}]}).encode()
+    j += b' ' * ((4 - len(j) % 4) % 4)
+    body = struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(bin_), b'BIN\0') + bin_
+    return base64.b64encode(b'glTF' + struct.pack('<II', 2, 12 + len(body)) + body).decode()
+GLB = tiny_glb()
 def check(c, m):
     print(('OK   ' if c else 'ÉCHEC ') + m)
     if not c: fails.append(m)
 
-MAKE = r'''() => {
+MAKE = r'''GLB => {
   const f = { paramDetail: '3', paramMethod: 'Kruschke', paramSymmetry: 'Pentad', paramPartial: '7/12', paramAlign: false, paramDiameter: '5' };
   const d = DomeEngine.generateDome({ base: 'Icosahedron', subdivClass: 'I', radius: 2.5, detail: 3, subdivMethod: 'Kruschke', symmetry: 'Pentad', partial: '7/12', alignTheBase: false });
   const L = Ouvertures.nodeLabels(d), byL = new Map([...L].map(([i, l]) => [l, i]));
@@ -32,7 +43,9 @@ MAKE = r'''() => {
   snap.app = Object.assign({}, snap.app, { openings: { labels: pairs, doors: { [key]: { width: 0.9, height: 2, offset: 0, setback: 0 } } } });
   snap.design = Object.assign({}, snap.design || {}, { items: [
     { id: 'a', type: 'lit2xl', name: 'Grand lit', x: 0, z: -1, rot: 0, w: 1.6, d: 2, h: 0.5, level: 0 },
-    { id: 'b', type: 'douche', name: 'Douche', x: 1, z: 0, rot: 0, w: 0.9, d: 0.9, h: 2, level: 1 }], openings: [] });
+    { id: 'b', type: 'douche', name: 'Douche', x: 1, z: 0, rot: 0, w: 0.9, d: 0.9, h: 2, level: 1 },
+    { id: 'c', type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 4, z: 0.5, rot: 0, w: 1.5, d: 1.5, h: 3, level: 0 }], openings: [],
+    models: [{ id: 'lib-ol', name: 'Olivier', data: GLB }] });
   const r = Projets.add(localStorage, 'Suite essai', snap);
   return { ok: r.ok, error: r.error, id: r.entry && r.entry.id, doorFace: best.i, win: w };
 }'''
@@ -43,7 +56,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(APP); pg.wait_for_timeout(1500)
     check(pg.is_visible('#tabVitrine'), 'onglet « Vitrine » présent')
-    made = pg.evaluate(MAKE)
+    made = pg.evaluate(MAKE, GLB)
     check(made['ok'], 'projet d\'essai enregistré dans le carnet' + ('' if made['ok'] else ' : ' + str(made.get('error'))))
     pg.click('#tabVitrine')
     check(pg.is_visible('#viewVitrine') and not pg.is_visible('#viewCover'), 'onglet Vitrine affiché, les autres vues masquées')
@@ -51,7 +64,7 @@ with sync_playwright() as p:
     check(pg.is_disabled('#vtPreview'), 'aucun projet coché : aperçu désactivé')
     pg.check('input[data-vt-on="%s"]' % made['id'])
     sumtxt = pg.inner_text('.vt-item.on .vt-sum')
-    check('3V Kruschke 7/12' in sumtxt and 'porte d\'aplomb' in sumtxt and '1 fenêtre' in sumtxt and '1 meuble' in sumtxt, 'résumé du modèle : ' + sumtxt)
+    check('3V Kruschke 7/12' in sumtxt and 'porte d\'aplomb' in sumtxt and '1 fenêtre' in sumtxt and '1 objet(s) intérieur' in sumtxt and '1 extérieur' in sumtxt and '1 en 3D' in sumtxt, 'résumé du modèle : ' + sumtxt)
     check('mezzanine' in pg.inner_text('.vt-item.on .vt-notes'), 'note : meuble de mezzanine non montré')
     pg.fill('input[data-vt-f=description]', 'Chambre d\'hôtes'); pg.dispatch_event('input[data-vt-f=description]', 'change')
     pg.select_option('select[data-vt-f=color]', 'sable')
@@ -78,10 +91,14 @@ with sync_playwright() as p:
     c = pg.evaluate('() => document.getElementById("vtFrame").contentWindow.clientApp.config')
     check(c['model'] and c['usage'] == 'modele' and c['entry'] == 'aplomb' and c['color'] == 'sable' and c['windows'] == [made['win']] and not c['offCatalogue'],
           'aperçu : modèle repris (forme, porte, fenêtre, couleur, meubles), au catalogue')
+    check(c['outdoor'] == [], 'aperçu : aucun décor ajouté par la vitrine (terrasse, transats…) : seulement celui du modèle')
     fw = pg.evaluate('() => { const v = document.getElementById("vtFrame").contentWindow.clientApp.view; return v.kind === "3d" ? v.info() : null; }')
     if fw is not None:
         zones = pg.evaluate('''() => [...document.getElementById("vtFrame").contentDocument.querySelectorAll('#labels .tag.zone')].map(t => t.textContent)''')
         check('Grand lit' in zones, 'aperçu 3D : meuble du Design à sa place (' + ' · '.join(zones) + ')')
+        pg.wait_for_function('() => document.getElementById("vtFrame").contentWindow.clientApp.view.info().glbShown >= 1', timeout=30000)
+        fw = pg.evaluate('() => document.getElementById("vtFrame").contentWindow.clientApp.view.info()')
+        check(fw['modelOutside'] == 1 and fw['outside'] == 1 and fw['glbShown'] >= 1, 'aperçu 3D : objet extérieur du Design en 3D (.glb), dehors ; de la vitrine, seul le personnage (échelle)')
         check(fw['entryFace'] == made['doorFace'], 'aperçu 3D : l\'entrée est la porte tracée dans Base (triangle %s)' % fw['entryFace'])
     pg.click('#tabCover')
     check(not pg.is_visible('#viewVitrine') and pg.is_visible('#viewCover'), 'retour à Cover+ : la vitrine se ferme')

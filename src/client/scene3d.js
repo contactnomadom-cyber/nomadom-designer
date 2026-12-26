@@ -321,6 +321,30 @@
 
     // meuble du Design (atelier), à ses cotes : largeur w (x), profondeur d (z, dos vers -z), hauteur h
     const glass = new T.MeshPhysicalMaterial({ color: 0xdfeef2, roughness: 0.05, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false });
+    // modèles 3D (.glb) des objets de décor, lus une fois (base64 → glTF), posés aux cotes de l'objet comme dans l'atelier
+    let assets = {}, glbShown = 0; const gltfs = new Map();
+    function loadAsset(id) {
+      if (!gltfs.has(id)) gltfs.set(id, new Promise((ok, ko) => {
+        try { const bin = global.atob(assets[id]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          new K.GLTFLoader().parse(u8.buffer, '', ok, ko); } catch (e) { ko(e); } }));
+      return gltfs.get(id);
+    }
+    function withAsset(it, holder, ph) {
+      if (!it.asset || !assets[it.asset] || !K.GLTFLoader) return;
+      loadAsset(it.asset).then(g => {
+        const obj = g.scene.clone(true), box = new T.Box3().setFromObject(obj), sz = box.getSize(new T.Vector3());
+        obj.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        const sc = new T.Group(); sc.add(obj); sc.scale.set(it.w / (sz.x || 1), it.h / (sz.y || 1), it.d / (sz.z || 1));
+        obj.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
+        if (ph.parent === holder) holder.remove(ph); holder.add(sc); glbShown++; kick();
+      }).catch(() => { /* modèle illisible : le volume simple reste */ });
+    }
+    // objet du Design posé à sa place (repère du dôme) ; un .glb remplace le volume simple dès qu'il est lu
+    function placeItem(it, k) {
+      const ph = itemMesh(it), holder = new T.Group(); holder.add(ph);
+      const g = at(holder, it.x * k, it.z * k, -it.rot * Math.PI / 180, PLAT * (it.zone === 'ext' ? 0 : 1)); g.userData.label = it.label;
+      withAsset(it, holder, ph); return g;
+    }
     function itemMesh(it) {
       const w = it.w, d = it.d, h = it.h, t = it.type;
       if (t === 'lit1' || t === 'lit2' || t === 'lit2xl') { const g = bed(); g.scale.set(w / 1.75, 1, d / 2.15); return g; }
@@ -349,7 +373,7 @@
       while (inG.children.length) inG.remove(inG.children[0]);
       if (st.usage === 'modele' && st.layout) {           // modèle de l'atelier : meubles du Design, à leur place (repère du dôme)
         const k = st.layoutScale || 1, M = new T.Group(); inG.add(M);
-        st.layout.forEach(it => { const g = at(itemMesh(it), it.x * k, it.z * k, -it.rot * Math.PI / 180, PLAT); g.userData.label = it.label; M.add(g); appear(g); });
+        st.layout.filter(it => it.zone !== 'ext').forEach(it => { const g = placeItem(it, k); M.add(g); appear(g); });
         return;
       }
       const rb = geo.rb, f = Math.min(1.05, rb / 2.45), L = [];
@@ -443,6 +467,8 @@
         L.push(at(grp(rbox(0.85, 0.42, 0.42, 0.03, MAT.wood), ...[-0.25, 0.06, 0.3].map((xx, k) => { const l = blob(0.2 + ((i + k) % 2) * 0.05, k % 2 ? MAT.leaf : MAT.leaf2, 300 + i * 3 + k); l.position.set(xx, 0.52, 0); return l; })),
           x, z, a + Math.PI / 2, dy)); });
       L.forEach(o => { F.add(o); if (o.parent === F) appear(o); });
+      // modèle de l'atelier : objets extérieurs du Design, à leur place (sol), comme dans l'atelier
+      (st.modelOut || []).forEach(it => { const o = placeItem(it, st.layoutScale || 1); o.position.y = dy * (Math.hypot(o.position.x, o.position.z) < deckR ? 1 : 0); outG.add(o); appear(o); });
       const [px, pz] = onDeck(0.62, (deck ? deckR : rb) + 0.75); F.add(at(person(), px, pz, 0.5, 0));
       st.fire = F.getObjectByName('fire') || null;
     }
@@ -577,10 +603,10 @@
         const key = u.domeKey || u.dome.params.detail + '|' + u.dome.params.radius;
         const newDome = key !== st.key, oldR = geo ? geo.R : null;
         if (newDome) { st.dome = u.dome; st.sizes = u.sizes; st.key = key; geo = domeGeo(u.dome); placeLandscape(geo); lamp.position.set(0, geo.apexY - 0.7, 0); }
-        const winKey = [...u.windows].sort((a, b) => a - b).join(','), outKey = [...u.outdoor].sort().join(',');
+        const winKey = [...u.windows].sort((a, b) => a - b).join(','), outKey = [...u.outdoor].sort().join(',') + '|' + JSON.stringify([u.modelOut || null, u.layoutScale]);
         const colorChanged = u.color !== st.color, entryChanged = newDome || u.entry !== st.entry || colorChanged, layKey = u.layout ? JSON.stringify([u.layout, u.layoutScale]) : '', usageChanged = newDome || u.usage !== st.usage || layKey !== st.layKey;
-        const outChanged = newDome || outKey !== [...st.outdoor].sort().join(','), winChanged = winKey !== [...st.windows].sort((a, b) => a - b).join(',');
-        st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor); st.layout = u.layout || null; st.layoutScale = u.layoutScale || 1; st.layKey = layKey;
+        const outChanged = newDome || outKey !== st.outKey, winChanged = winKey !== [...st.windows].sort((a, b) => a - b).join(',');
+        st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor); st.layout = u.layout || null; st.layoutScale = u.layoutScale || 1; st.layKey = layKey; st.modelOut = u.modelOut || null; st.outKey = outKey;
         coverMat.color.set(st.color); coverMat.sheenColor.set(st.color);
         if (newDome) { buildDome(); buildGuides();
           if (oldR) { const k0 = oldR / geo.R; tween(0.7, k => { domeG.scale.setScalar(lerp(k0, 1, k)); inG.scale.copy(domeG.scale); }); }
@@ -592,6 +618,7 @@
         if (outChanged) buildOutdoor();
         applyLight(st.night); kick();
       },
+      setAssets(map) { assets = map || {}; gltfs.clear(); },
       setNight(on) { st.nightTarget = on ? 1 : 0; kick(); },
       setMode(m) { st.mode = m; const planes = clipFor(m); clipped.forEach(mt => { mt.clippingPlanes = planes; mt.needsUpdate = true; });
         cam.goal = camGoal(m); kick(); },
@@ -613,7 +640,7 @@
         for (const [, i] of list.slice(0, 40)) { const s = api.faceScreen(i); if (pick(s[0], s[1]) === i) return i; } return -1; },
       info() { const zone = inG.children[0] ? inG.children[0].children.filter(c => c.userData.label).length : 0;
         return { entryFace: geo && geo.entryFace, inside: inG.children[0] ? inG.children[0].children.length : 0, zones: zone,
-          outside: outG.children[0] ? outG.children[0].children.length : 0, apexY: geo && geo.apexY, camY: camera.position.y, night: st.night,
+          outside: outG.children[0] ? outG.children[0].children.length : 0, modelOutside: Math.max(0, outG.children.length - 1), glbShown, apexY: geo && geo.apexY, camY: camera.position.y, night: st.night,
           cut: st.mode === 'int' ? PLAT + CUT : null, cover: st.coverA, guides: st.guides, floorClipped: !!(plat && plat.material.some(m => m.clippingPlanes && m.clippingPlanes.length)) }; }
     };
     if (o.inset) st.inset = o.inset();
