@@ -25,14 +25,40 @@
   // réglages de l'onglet : { models: { idProjet: { on, name, description, color } } }
   function prefs() { try { const j = JSON.parse(store().getItem(KEY) || 'null'); if (j && typeof j.models === 'object') return j; } catch (e) { /* illisible : on repart de zéro */ } return { models: {} }; }
   function savePrefs(p) { try { store().setItem(KEY, JSON.stringify(p)); } catch (e) { msg = '⚠ Réglages de la vitrine non gardés (mémoire du navigateur refusée).'; msgKind = 'warn'; } }
-  const projects = () => { const s = store(); return s ? P.load(s).list : []; };
+  // « Dôme en cours » (tous les onglets tels qu'ils sont, sans enregistrer) puis les projets du carnet
+  const CURRENT = 'encours';
+  function projects() {
+    const s = store(), list = s ? P.load(s).list : [];
+    let cur = null; try { cur = global.ProjetUI && global.ProjetUI.capture ? { id: CURRENT, name: 'Dôme en cours (non enregistré)', date: '', snap: global.ProjetUI.capture() } : null; } catch (e) { cur = null; }
+    return (cur ? [cur] : []).concat(list);
+  }
+  // modèles 3D de la bibliothèque de décor (stockage du navigateur « nomadom-decor ») : le carnet n'en garde que la référence « lib-… »
+  let decor = new Map();
+  const toB64 = u8 => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return global.btoa(t); };
+  function loadDecor() {
+    return new Promise(res => {
+      if (!global.indexedDB) return res();
+      const rq = global.indexedDB.open('nomadom-decor', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('objets', { keyPath: 'id' });
+      rq.onerror = () => res();
+      rq.onsuccess = () => { const db = rq.result; try { const g = db.transaction('objets', 'readonly').objectStore('objets').getAll();
+        g.onsuccess = () => { decor = new Map((g.result || []).filter(r => r && r.glb).map(r => ['lib-' + r.id, r.glb])); db.close(); res(); };
+        g.onerror = () => { db.close(); res(); }; } catch (e) { db.close(); res(); } };
+    });
+  }
+  function hydrate(e) {
+    const ms = e.snap && e.snap.design && e.snap.design.models;
+    if (!Array.isArray(ms) || !ms.some(m => m && !m.data && decor.has(m.id))) return e;
+    const snap = Object.assign({}, e.snap, { design: Object.assign({}, e.snap.design, { models: ms.map(m => m && !m.data && decor.has(m.id) ? Object.assign({}, m, { data: toB64(decor.get(m.id)) }) : m) }) });
+    return Object.assign({}, e, { snap });
+  }
 
   // catalogue publié = projets cochés, dans l'ordre du carnet
   function build() {
     const pr = prefs(), libs = { DomeEngine: global.DomeEngine, Ouvertures: global.Ouvertures, reserved: RESERVED }, report = [], models = [], assets = {};
     let bytes = 0;
     projects().forEach(e => { const o = pr.models[e.id] || {}; if (!o.on) { report.push({ e, o }); return; }
-      const r = C.fromProject(e, o, libs); report.push({ e, o, r }); if (!r.ok) return;
+      const r = C.fromProject(hydrate(e), o, libs); report.push({ e, o, r }); if (!r.ok) return;
       // modèles 3D partagés entre projets ; trop lourds pour le site : l'objet reste, en volume simple
       Object.keys(r.assets).forEach(id => { if (assets[id]) return; const v = r.assets[id];
         if (bytes + v.length <= GLB_BUDGET) { assets[id] = v; bytes += v.length; return; }
@@ -72,7 +98,7 @@
   function draw() {
     const b = build(), n = b.catalogue.models.length;
     root.innerHTML = '<div class="vt-wrap"><h2>Vitrine du site</h2>' +
-      '<p class="vt-help">Coche les projets enregistrés (onglet Projet) à montrer aux visiteurs. La vitrine reprend leur forme (Base), leurs ouvertures et leur porte, ' +
+      '<p class="vt-help">Coche le dôme en cours ou les projets enregistrés (onglet Projet) à montrer aux visiteurs. La vitrine reprend leur forme (Base), leurs ouvertures et leur porte, ' +
       'les meubles du Design et la couleur choisie ici ; le visiteur part de ce modèle et peut encore le changer. Rien de la fabrication n\'est publié. ' +
       'Un modèle hors du catalogue de vente s\'affiche « sur devis, à valider en atelier ».</p>' +
       '<div class="vt-msg ' + msgKind + '">' + esc(msg) + '</div>' +
@@ -104,6 +130,7 @@
     VIEWS.forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
     TABS.forEach(id => { const el = $(id); if (el) el.classList.remove('active'); });
     root.style.display = ''; tab.classList.add('active'); render();
+    loadDecor().then(() => { if (root.style.display !== 'none') render(); });
   }
   function hide() { root.style.display = 'none'; tab.classList.remove('active'); const fr = $('vtFrame'); if (fr) { fr.srcdoc = ''; fr.hidden = true; } }
   tab.addEventListener('click', show);

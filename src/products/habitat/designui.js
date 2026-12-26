@@ -60,7 +60,10 @@
     (st.models || []).forEach(loadModel);
   }
   function refuse(errors) { alertBox('Import refusé — ' + errors.join(' ; ') + '. L\'aménagement en cours n\'a pas changé.'); }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); saveWarn = false; } catch (e) { saveWarn = true; } }
+  // objets de la bibliothèque de décor (id « lib-… ») : leur modèle 3D reste dans la bibliothèque (stockage du navigateur,
+  // bien plus grand) ; la mémoire courte (5 Mo) et le carnet de projets ne gardent que la référence (data vide)
+  const slimModels = list => (list || []).map(m => /^lib-/.test(m.id) ? { id: m.id, name: m.name, data: '' } : m);
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(Object.assign({}, st, { models: slimModels(st.models) }))); saveWarn = false; } catch (e) { saveWarn = true; } }
   function changed() { save(); dirty3 = true; drawAll(); }
 
   // ---------------------------------------------------------
@@ -965,6 +968,10 @@
   function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
   function loadModel(m) {
     if (glbCache.has(m.id)) return Promise.resolve(glbCache.get(m.id));
+    if (!m.data && /^lib-/.test(m.id))   // référence à la bibliothèque de décor : on y reprend le modèle
+      return decTx('readonly', os => os.get(m.id.slice(4))).then(r => {
+        if (!r || !r.glb) throw new Error('objet absent de la bibliothèque de décor de ce navigateur : réimporter la bibliothèque');
+        m.data = bufToB64(r.glb); dirty3 = true; return loadModel(m); }).catch(err => { m.error = err.message; renderProps(); });
     return Design3D.parseGLB(b64ToBuf(m.data)).then(g => { glbCache.set(m.id, g); dirty3 = true; if (visible()) draw3D(); return g; })
       .catch(err => { m.error = err.message; renderProps(); });
   }
@@ -1329,7 +1336,7 @@
     show() { const first = !built; model = Z.domeModel(window.CoverApp.dome()); if (first) { build(); decorInit(); } dirty3 = true; if (first && eng) { cam.dist = model.radius * 3.6; cam.target = [0, model.height * 0.38, 0]; } syncInputs(); drawAll(); },
     domeChanged() { if (window.CoverApp) model = Z.domeModel(window.CoverApp.dome()); dirty3 = true; if (built) drawAll(); },
     // onglet Projet : copie de l'aménagement (sans les modèles 3D importés, trop lourds) et reprise contrôlée
-    snapshot() { const c = JSON.parse(JSON.stringify(st)), all = Array.isArray(c.models) ? c.models : [], used = new Set((c.items || []).map(i => i.model).filter(Boolean)), keep = all.filter(m => used.has(m.id)); c.models = keep; return { design: c, modelsSkipped: keep.length < all.length }; },
+    snapshot() { const c = JSON.parse(JSON.stringify(st)), all = Array.isArray(c.models) ? c.models : [], used = new Set((c.items || []).map(i => i.model).filter(Boolean)), keep = all.filter(m => used.has(m.id)); c.models = slimModels(keep); return { design: c, modelsSkipped: keep.length < all.length }; },
     restore(raw) {
       const next = JSON.parse(JSON.stringify(raw || {})); if (!Array.isArray(next.models) && Array.isArray(st.models) && st.models.length) next.models = JSON.parse(JSON.stringify(st.models));
       const r = DI.validateState(next, Z.defaultState(), Z.LIBRARY);
@@ -1337,6 +1344,7 @@
       if (built) applyState(r.state); else { st = r.state; save(); }
       return { ok: true };
     },
+    compact() { save(); },   // réécrit la mémoire courte sans les modèles de la bibliothèque (NOMAD-2026-014)
     state: () => st, _model: () => model, _sunScene: () => sunScene(), _vent: () => ventResult(), _mezzFrame: () => mezzFrame()
   };
 })();

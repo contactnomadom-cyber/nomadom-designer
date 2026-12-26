@@ -195,7 +195,7 @@
       scene.remove(content); dispose(content); content = new T.Group(); scene.add(content);
       // géométrie modélisée (sans les .glb : ils sont chargés par le GLTFLoader)
       const desc = global.Design3D.buildScene(Z, model, st, Object.assign({}, opts, { models: new Map() }));
-      const glbItems = new Set(st.items.filter(it => it.model && (st.models || []).some(m => m.id === it.model)).map(it => it.id));
+      const glbItems = new Set(st.items.filter(it => it.model && (st.models || []).some(m => m.id === it.model && m.data)).map(it => it.id));
       // retirer des meubles modélisés ceux qui seront remplacés par un .glb
       let draws = desc.draws;
       if (glbItems.size) {

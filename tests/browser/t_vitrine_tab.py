@@ -45,8 +45,9 @@ MAKE = r'''GLB => {
     { id: 'a', type: 'lit2xl', name: 'Grand lit', x: 0, z: -1, rot: 0, w: 1.6, d: 2, h: 0.5, level: 0 },
     { id: 'b', type: 'douche', name: 'Douche', x: 1, z: 0, rot: 0, w: 0.9, d: 0.9, h: 2, level: 1 },
     { id: 'c', type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 4, z: 0.5, rot: 0, w: 1.5, d: 1.5, h: 3, level: 0 }], openings: [],
-    models: [{ id: 'lib-ol', name: 'Olivier', data: GLB }] });
+    models: [{ id: 'lib-ol', name: 'Olivier', data: '' }] });   // comme le carnet : référence seule, le modèle est dans la bibliothèque de décor
   const r = Projets.add(localStorage, 'Suite essai', snap);
+  CoverApp.setOpenings(pairs);   // le dôme en cours reçoit les mêmes ouvertures (sans porte)
   return { ok: r.ok, error: r.error, id: r.entry && r.entry.id, doorFace: best.i, win: w };
 }'''
 
@@ -56,12 +57,28 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(APP); pg.wait_for_timeout(1500)
     check(pg.is_visible('#tabVitrine'), 'onglet « Vitrine » présent')
+    # bibliothèque de décor : l'objet « Olivier » et son modèle 3D (stockage du navigateur)
+    pg.evaluate('''G => new Promise(ok => { const rq = indexedDB.open('nomadom-decor', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('objets', { keyPath: 'id' });
+      rq.onsuccess = () => { const db = rq.result, b = atob(G), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        const tx = db.transaction('objets', 'readwrite'); tx.objectStore('objets').put({ id: 'ol', name: 'Olivier', zone: 'ext', glb: u, size: [1.5, 3, 1.5], created: 1 });
+        tx.oncomplete = () => { db.close(); ok(); }; }; })''', GLB)
     made = pg.evaluate(MAKE, GLB)
     check(made['ok'], 'projet d\'essai enregistré dans le carnet' + ('' if made['ok'] else ' : ' + str(made.get('error'))))
     pg.click('#tabVitrine')
     check(pg.is_visible('#viewVitrine') and not pg.is_visible('#viewCover'), 'onglet Vitrine affiché, les autres vues masquées')
     check('Suite essai' in pg.inner_text('#viewVitrine'), 'le projet enregistré est proposé')
     check(pg.is_disabled('#vtPreview'), 'aucun projet coché : aperçu désactivé')
+    check('Dôme en cours' in pg.inner_text('#viewVitrine'), '« Dôme en cours » proposé sans enregistrer')
+    pg.check('input[data-vt-on="encours"]')
+    cur = pg.inner_text('.vt-item.on .vt-sum')
+    check('ouverture zippée' in cur and '1 fenêtre' in cur, 'dôme en cours : ouvertures tracées dans Base reprises (' + cur + ')')
+    pg.uncheck('input[data-vt-on="encours"]')
+    rs = pg.evaluate('''G => CoverDesign.restore({ version: 1, items: [{ id: 'z', type: 'lit1', name: 'Olivier', model: 'lib-ol', zone: 'ext', x: 4, z: 0, rot: 0, w: 1, d: 1, h: 1, level: 0 }],
+      openings: [], models: [{ id: 'lib-ol', name: 'Olivier', data: G }] })''', GLB)
+    snap_models = pg.evaluate('() => ProjetUI.capture().design.models || []')
+    stored = pg.evaluate("() => { const k = Object.keys(localStorage).find(k => /design/i.test(k) && !/\\./.test(k.replace('nomadom.', ''))); return k ? localStorage.getItem(k) : ''; }")
+    check(rs['ok'] and len(snap_models) == 1 and snap_models[0]['data'] == '' and GLB not in stored,
+          'modèle de la bibliothèque gardé par référence : ni dans le carnet ni dans la mémoire courte (mémoire du navigateur épargnée)')
     pg.check('input[data-vt-on="%s"]' % made['id'])
     sumtxt = pg.inner_text('.vt-item.on .vt-sum')
     check('3V Kruschke 7/12' in sumtxt and 'porte d\'aplomb' in sumtxt and '1 fenêtre' in sumtxt and '1 objet(s) intérieur' in sumtxt and '1 extérieur' in sumtxt and '1 en 3D' in sumtxt, 'résumé du modèle : ' + sumtxt)

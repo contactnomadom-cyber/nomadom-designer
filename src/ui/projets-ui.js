@@ -58,10 +58,20 @@
   }
   let pendingName = '';
   const say = (m, k) => { msg = m; msgKind = k || ''; };
+  // anciens projets : les modèles 3D des objets de la bibliothèque de décor (id « lib-… ») sont retirés du carnet,
+  // ils restent dans la bibliothèque (NOMAD-2026-014 : « mémoire du navigateur pleine »)
+  function compact(s) {
+    if (global.CoverDesign && global.CoverDesign.compact) global.CoverDesign.compact();
+    const cur = P.load(s); if (cur.error) return; let changed = false;
+    cur.list.forEach(e => { const ms = e.snap && e.snap.design && e.snap.design.models;
+      if (Array.isArray(ms)) ms.forEach(m => { if (m && /^lib-/.test(m.id) && m.data) { m.data = ''; changed = true; } }); });
+    if (changed) P.save(s, cur.list);
+  }
   function doSave(name, auto) {
     const s = store(); if (!s) { say('Mémoire du navigateur inaccessible : utilise « Exporter ».', 'err'); return false; }
+    compact(s);
     const r = P.add(s, name, capture());
-    if (!r.ok) { say('⚠ Rien enregistré : ' + r.error, 'err'); return false; }
+    if (!r.ok) { say('⚠ Rien enregistré : ' + r.error + ' (supprime d\'anciens projets, ou exporte celui-ci en fichier)', 'err'); return false; }
     if (!auto) say('✔ « ' + r.entry.name + ' » enregistré' + (r.dropped > 0 ? ' (les ' + r.dropped + ' plus anciens ont été retirés : limite ' + P.MAX + ')' : '') + '.', 'ok');
     return true;
   }
