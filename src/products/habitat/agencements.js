@@ -12,10 +12,10 @@
   // around : meubles placés autour du précédent (repère du meuble : dx à droite, dy vers l'avant)
   const LAYOUTS = [
     { id: 'suite', label: 'Suite (lit + bain)', parts: [
-      { run: 180, pieces: [{ type: 'rect', name: 'Chevet', w: 0.45, d: 0.4, h: 0.5 }, { type: 'lit2xl', alt: ['lit2', 'lit1'] }, { type: 'rect', name: 'Chevet', w: 0.45, d: 0.4, h: 0.5 }] },
+      { run: 180, pieces: [{ type: 'chevet' }, { type: 'lit2xl', alt: ['lit2', 'lit1'] }, { type: 'chevet' }] },
       { run: 72, pieces: [{ type: 'wc' }, { type: 'lavabo' }, { type: 'douche' }] },
-      { free: 'rect', name: 'Cloison', at: 118, k: 0.62, w: 1.2, d: 0.08, h: 2.0, radial: true },
-      { run: -100, pieces: [{ type: 'rect', name: 'Penderie', w: 1.0, d: 0.55, h: 1.6 }] },
+      { free: 'cloison', at: 118, k: 0.62, radial: true },
+      { run: -100, pieces: [{ type: 'penderie' }] },
       { free: 'tableR', name: 'Guéridon', at: -62, k: 0.42, w: 0.7, d: 0.7 }, { around: 'chaise', dx: -0.6, dy: 0, turn: 90 }
     ] },
     { id: 'studio', label: 'Studio avec cuisine', parts: [
@@ -28,16 +28,16 @@
     ] },
     { id: 'sejour', label: 'Séjour / salon', parts: [
       { run: 180, pieces: [{ type: 'canape' }] },
-      { free: 'rect', name: 'Table basse', at: 180, k: 0.32, w: 1.0, d: 0.55, h: 0.4 },
-      { free: 'rect', name: 'Fauteuil', at: 140, k: 0.5, w: 0.75, d: 0.75, h: 0.8, turn: 0 },
-      { free: 'rect', name: 'Fauteuil', at: -140, k: 0.5, w: 0.75, d: 0.75, h: 0.8, turn: 0 },
+      { free: 'tablebasse', at: 180, k: 0.32 },
+      { free: 'fauteuil', at: 140, k: 0.5, turn: 0 },
+      { free: 'fauteuil', at: -140, k: 0.5, turn: 0 },
       { run: 85, gap: 0.45, pieces: [{ type: 'poele' }] },
-      { run: -85, pieces: [{ type: 'rect', name: 'Étagère', w: 1.2, d: 0.35, h: 1.1 }] }
+      { run: -85, pieces: [{ type: 'etagere' }] }
     ] },
     { id: 'yoga', label: 'Yoga / atelier', parts: [
-      { run: 180, pieces: [{ type: 'rect', name: 'Rangement', w: 1.6, d: 0.45, h: 0.9 }] },
+      { run: 180, pieces: [{ type: 'rangement' }] },
       { run: 110, gap: 0.45, pieces: [{ type: 'poele' }] },
-      { rows: 'rect', name: 'Tapis', w: 0.6, d: 1.8, h: 0.02, max: 12 }
+      { rows: 'tapis', w: 0.6, d: 1.8, max: 12 }
     ] }
   ];
 
@@ -125,7 +125,7 @@
         for (const q of cand) { if (n >= part.max) break;
           const it = mk({ type: part.rows, name: part.name, w: part.w, d: part.d, h: part.h }); it.x = r3(q.x); it.z = r3(q.z); it.rot = r3((a % 360 + 360) % 360);
           if (fits(it)) { put(it); n++; } }
-        if (!n) notes.push('« ' + part.name + ' » : pas la place dans ce dôme');
+        if (!n) notes.push('« ' + (part.name || Z.libOf(part.rows).label) + ' » : pas la place dans ce dôme');
       } else if (part.ring) {
         // en rayons, pieds vers le centre : le nombre se compte au bout intérieur, là où ils se rapprochent
         const free = 360 - 2 * part.skip, rc = R - 0.15 - part.d / 2, n = Math.max(1, Math.min(part.max, Math.floor(rad(free) * Math.max(0.3, rc - part.d / 2) / (part.w + 0.12))));
@@ -136,7 +136,7 @@
           for (let r = rc; r > R * 0.3 && !ok; r -= 0.03) { at(it, entryAngle + rad(part.skip + (i + 0.5) * free / n), r, 0); ok = fits(it); }
           if (ok) { put(it); put0++; }
         }
-        if (put0 < n) notes.push(put0 + ' ' + part.name.toLowerCase() + '(s) sur ' + n + ' : le reste ne trouve pas la place');
+        if (put0 < n) notes.push(put0 + ' ' + (part.name || Z.libOf(part.ring).label).toLowerCase() + '(s) sur ' + n + ' : le reste ne trouve pas la place');
       }
     });
     return { items: keep.concat(items), placed: items.length, notes };

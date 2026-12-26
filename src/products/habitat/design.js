@@ -151,6 +151,10 @@
     { type: 'tableR', cat: 'Couchage et séjour', label: 'Table ronde', w: 1.0, d: 1.0, h: 0.75, shape: 'circle', color: [170, 130, 90] },
     { type: 'table', cat: 'Couchage et séjour', label: 'Table', w: 1.4, d: 0.8, h: 0.75, color: [170, 130, 90] },
     { type: 'chaise', cat: 'Couchage et séjour', label: 'Chaise', w: 0.45, d: 0.45, h: 0.9, color: [150, 115, 80] },
+    { type: 'chevet', cat: 'Couchage et séjour', label: 'Chevet', w: 0.45, d: 0.4, h: 0.5, color: [170, 130, 90] },
+    { type: 'fauteuil', cat: 'Couchage et séjour', label: 'Fauteuil', w: 0.75, d: 0.75, h: 0.8, color: [190, 140, 100] },
+    { type: 'tablebasse', cat: 'Couchage et séjour', label: 'Table basse', w: 1.0, d: 0.55, h: 0.4, color: [170, 130, 90] },
+    { type: 'tapis', cat: 'Couchage et séjour', label: 'Tapis', w: 0.6, d: 1.8, h: 0.02, color: [150, 170, 140] },
     { type: 'poele', cat: 'Couchage et séjour', label: 'Poêle à bois', w: 0.5, d: 0.5, h: 1.0, color: [70, 70, 70], clearance: 0.4 },
     { type: 'plan', cat: 'Cuisine et sanitaires', label: 'Plan de travail', w: 1.8, d: 0.6, h: 0.9, color: [200, 200, 190] },
     { type: 'evier', cat: 'Cuisine et sanitaires', label: 'Évier', w: 0.8, d: 0.6, h: 0.9, color: [180, 200, 210] },
@@ -159,6 +163,10 @@
     { type: 'douche', cat: 'Cuisine et sanitaires', label: 'Douche', w: 0.9, d: 0.9, h: 2.0, color: [160, 205, 225] },
     { type: 'wc', cat: 'Cuisine et sanitaires', label: 'WC sec', w: 0.5, d: 0.7, h: 0.8, color: [215, 205, 180] },
     { type: 'lavabo', cat: 'Cuisine et sanitaires', label: 'Lavabo', w: 0.5, d: 0.4, h: 0.85, color: [200, 220, 230] },
+    { type: 'penderie', cat: 'Rangement et cloisons', label: 'Penderie', w: 1.0, d: 0.55, h: 1.6, color: [185, 160, 125] },
+    { type: 'etagere', cat: 'Rangement et cloisons', label: 'Étagère', w: 1.2, d: 0.35, h: 1.1, color: [185, 160, 125] },
+    { type: 'rangement', cat: 'Rangement et cloisons', label: 'Rangement', w: 1.6, d: 0.45, h: 0.9, color: [185, 160, 125] },
+    { type: 'cloison', cat: 'Rangement et cloisons', label: 'Cloison', w: 1.2, d: 0.08, h: 2.0, color: [210, 195, 170] },
     { type: 'escalier', cat: 'Accès', label: 'Escalier', w: 0.8, d: 2.6, h: 2.2, color: [160, 140, 110] },
     { type: 'echelle', cat: 'Accès', label: 'Échelle de meunier', w: 0.6, d: 1.0, h: 2.2, color: [160, 140, 110] },
     { type: 'rect', cat: 'Formes libres', label: 'Rectangle libre', w: 1.0, d: 0.6, h: 0.9, color: [190, 190, 190] },
@@ -242,6 +250,21 @@
         Ln(0, D - 0.08, 0, -D + 0.18, { thin: true }); PL([[0, -D + 0.08], [-0.07, -D + 0.22], [0.07, -D + 0.22]], { fill: true, thin: true }); // ligne de foulée + flèche (montée)
         Ln(-W, 0.15, W, -0.15, { thin: true }); Ln(-W, 0.2, W, -0.1, { thin: true });       // ligne de coupe (escalier coupé au niveau du plan)
         break; }
+      case 'chevet': RR(-W + 0.03, -D + 0.03, w - 0.06, d - 0.06, 0.02, { thin: true }); C(0, 0.02, Math.min(W, D) * 0.45, { thin: true }); C(0, 0.02, 0.03, { thin: true }); break;   // lampe
+      case 'fauteuil': {
+        RR(-W, -D, w, 0.18, 0.05, { fill: true });                                                     // dossier
+        RR(-W, -D, 0.14, d, 0.05, { fill: true }); RR(W - 0.14, -D, 0.14, d, 0.05, { fill: true });   // accoudoirs
+        RR(-W + 0.15, -D + 0.19, w - 0.3, d - 0.22, 0.05, { thin: true }); break; }                  // assise
+      case 'tablebasse': RR(-W + 0.03, -D + 0.03, w - 0.06, d - 0.06, 0.03, { thin: true }); Ln(-W + 0.1, 0, W - 0.1, 0, { thin: true, dash: [3, 2] }); break;
+      case 'tapis': { RR(-W + 0.03, -D + 0.03, w - 0.06, d - 0.06, 0.02, { thin: true });
+        for (let x = -W + 0.06; x <= W - 0.05; x += 0.1) { Ln(x, -D, x, -D - 0.05, { thin: true }); Ln(x, D, x, D + 0.05, { thin: true }); } break; }   // franges
+      case 'penderie': { Ln(-W + 0.03, 0, W - 0.03, 0);                                                   // tringle
+        const n = Math.max(3, Math.round(w / 0.12)); for (let k = 0; k < n; k++) { const x = -W + 0.08 + k * (w - 0.16) / (n - 1); Ln(x - 0.06, -0.15, x + 0.06, 0.15, { thin: true }); }   // cintres
+        Ln(0, -D, 0, D, { thin: true, dash: [3, 2] }); break; }                                       // deux portes
+      case 'etagere': case 'rangement': { const n = it.type === 'etagere' ? 3 : 2;
+        for (let k = 1; k < n; k++) Ln(-W + k * w / n, -D, -W + k * w / n, D, { thin: true });           // montants intérieurs
+        Ln(-W, D - 0.03, W, D - 0.03, { thin: true }); break; }
+      case 'cloison': Ln(-W, 0, W, 0, { thin: true }); break;
       case 'rect': case 'rond': break;
     }
     return ops;

@@ -218,6 +218,46 @@
         }
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => leg(i * (w2 - 0.06), j * (d2 - 0.06), 0.06, 0.02));
         break; }
+      case 'chevet': {
+        rbox(B, F, 0, H / 2, 0, W, H, D, 0.02, C('wood'), 2, 2);                                          // caisson
+        rbox(B, F, 0, H * 0.62, d2 - 0.004, W - 0.08, 0.012, 0.008, 0.002, C('woodDark'), 2, 1);           // tiroir
+        cyl(B, F, [0, H, 0], [0, H + 0.03, 0], 0.07, C('woodDark'), 2, 16);                                // pied de lampe
+        cyl(B, F, [0, H + 0.03, 0], [0, H + 0.3, 0], 0.012, C('woodDark'), 2, 8);
+        cyl(B, F, [0, H + 0.26, 0], [0, H + 0.42, 0], 0.12, [0.96, 0.93, 0.86], 3, 20); break; }          // abat-jour
+      case 'fauteuil': {
+        const sh = 0.4, aw = 0.14, bd = 0.18;
+        rbox(B, F, 0, 0.13, 0, W, 0.14, D, 0.03, own.map(v => v * 0.85), 3, 2);                           // socle
+        [-1, 1].forEach(s => rbox(B, F, s * (w2 - aw / 2), 0.31, 0, aw, 0.6, D, 0.05, own, 3, 3));         // accoudoirs
+        rbox(B, F, 0, (H + 0.1) / 2, -d2 + bd / 2, W - 2 * aw + 0.02, H - 0.1, bd, 0.06, own, 3, 3);       // dossier
+        rbox(B, F, 0, sh - 0.06, bd / 2, W - 2 * aw - 0.01, 0.18, D - bd - 0.02, 0.06, own.map(v => Math.min(1, v * 1.05)), 3, 3);   // coussin
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => leg(i * (w2 - 0.05), j * (d2 - 0.05), 0.06, 0.02));
+        break; }
+      case 'tablebasse': {
+        rbox(B, F, 0, H - 0.025, 0, W, 0.05, D, 0.012, C('wood'), 2, 2);                                  // plateau
+        rbox(B, F, 0, 0.12, 0, W - 0.1, 0.025, D - 0.1, 0.006, C('wood'), 2, 2);                           // tablette
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => leg(i * (w2 - 0.05), j * (d2 - 0.05), H - 0.05, 0.022));
+        break; }
+      case 'tapis': rbox(B, F, 0, Math.max(0.006, H) / 2, 0, W, Math.max(0.006, H), D, 0.004, own, 3, 1); break;
+      case 'penderie': {
+        const t = 0.022;
+        rbox(B, F, 0, H / 2, -d2 + t / 2, W, H, t, 0.004, C('wood'), 2, 1);                               // fond
+        [-1, 1].forEach(s => rbox(B, F, s * (w2 - t / 2), H / 2, 0, t, H, D, 0.004, C('wood'), 2, 1));     // côtés
+        rbox(B, F, 0, H - t / 2, 0, W, t, D, 0.004, C('wood'), 2, 1); rbox(B, F, 0, 0.06, 0, W, t, D, 0.004, C('wood'), 2, 1);
+        cyl(B, F, [-w2 + t, H - 0.12, 0], [w2 - t, H - 0.12, 0], 0.012, [0.7, 0.7, 0.7], 6, 8);           // tringle
+        const n = Math.max(3, Math.round(W / 0.14));
+        for (let k = 0; k < n; k++) { const x = -w2 + 0.1 + k * (W - 0.2) / (n - 1), c = [[0.55, 0.62, 0.7], [0.82, 0.78, 0.7], [0.5, 0.45, 0.4]][k % 3];
+          rbox(B, F, x, H - 0.55, 0, 0.04, 0.8, D - 0.12, 0.015, c, 3, 2); }                                // vêtements
+        break; }
+      case 'etagere': case 'rangement': {
+        const t = 0.022, shelves = it.type === 'etagere' ? Math.max(2, Math.round(H / 0.35)) : 2, cols = it.type === 'etagere' ? 3 : 2;
+        rbox(B, F, 0, H / 2, -d2 + t / 2, W, H, t, 0.004, C('wood'), 2, 1);
+        for (let k = 0; k <= cols; k++) rbox(B, F, -w2 + t / 2 + k * (W - t) / cols, H / 2, 0, t, H, D, 0.004, C('wood'), 2, 1);
+        for (let k = 0; k <= shelves; k++) rbox(B, F, 0, t / 2 + k * (H - t) / shelves, 0, W, t, D, 0.004, C('wood'), 2, 1);
+        if (it.type === 'etagere') for (let k = 0; k < shelves; k++) for (let c = 0; c < cols; c++) if ((k + c) % 2 === 0)   // livres et boîtes
+          rbox(B, F, -w2 + (c + 0.5) * W / cols, t + k * (H - t) / shelves + 0.12, 0, W / cols * 0.55, 0.22, D * 0.7, 0.01, [[0.62, 0.35, 0.28], [0.3, 0.42, 0.5], [0.78, 0.7, 0.5]][(k + c) % 3], 0, 1);
+        else [-1, 1].forEach(s => rbox(B, F, s * W / 4, H / 2, d2 - 0.006, W / 2 - 0.03, H - 0.05, 0.012, 0.004, C('wood').map(v => v * 0.92), 2, 1));   // portes
+        break; }
+      case 'cloison': rbox(B, F, 0, H / 2, 0, W, H, D, 0.006, [0.86, 0.82, 0.74], 2, 1); break;
       case 'table': case 'rect': {
         if (it.type === 'rect') { rbox(B, F, 0, H / 2, 0, W, H, D, 0.02, own, 2, 2); break; }
         rbox(B, F, 0, H - 0.02, 0, W, 0.04, D, 0.01, C('wood'), 2, 2);

@@ -13,10 +13,11 @@
   const KIND = 'nomadom-catalogue', VERSION = 1, MAX_MODELS = 30, MAX_ITEMS = 80;
   const ENTRIES = ['aplomb', 'sas', 'zip'];
   const ITEM_TYPES = ['lit1', 'lit2', 'lit2xl', 'canape', 'tableR', 'table', 'chaise', 'poele', 'plan', 'evier', 'frigo', 'cuisson', 'douche', 'wc', 'lavabo',
-    'escalier', 'echelle', 'rect', 'rond', 'objet'];
+    'escalier', 'echelle', 'rect', 'rond', 'objet', 'chevet', 'fauteuil', 'tablebasse', 'tapis', 'penderie', 'etagere', 'rangement', 'cloison'];
   const ITEM_LABELS = { lit1: 'Lit 1 place', lit2: 'Lit 2 places', lit2xl: 'Lit 160 × 200', canape: 'Canapé', tableR: 'Table ronde', table: 'Table', chaise: 'Chaise',
     poele: 'Poêle à bois', plan: 'Plan de travail', evier: 'Évier', frigo: 'Frigo', cuisson: 'Cuisson', douche: 'Douche', wc: 'WC sec', lavabo: 'Lavabo',
-    escalier: 'Escalier', echelle: 'Échelle de meunier', rect: 'Meuble', rond: 'Meuble rond', objet: 'Objet de décor' };
+    escalier: 'Escalier', echelle: 'Échelle de meunier', rect: 'Meuble', rond: 'Meuble rond', objet: 'Objet de décor',
+    chevet: 'Chevet', fauteuil: 'Fauteuil', tablebasse: 'Table basse', tapis: 'Tapis', penderie: 'Penderie', etagere: 'Étagère', rangement: 'Rangement', cloison: 'Cloison' };
   // modèles 3D (.glb) des objets de décor : base64 d'un fichier glTF binaire (commence par « glTF » = « Z2xURg »)
   const GLB64 = /^Z2xURg[A-Za-z0-9+/]*={0,2}$/;
   const assetId = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
