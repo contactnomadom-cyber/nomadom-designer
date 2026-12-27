@@ -37,6 +37,8 @@
       amount: kit === null ? null : round(kit) });
     const n = (cfg.windows || []).length;
     if (n) lines.push({ id: 'fenetres', label: 'Fenêtres PVC cristal', qty: n, amount: T.fenetre === null || T.fenetre === undefined ? null : round(n * T.fenetre) });
+    const no = (cfg.openers || []).length;
+    if (no) lines.push({ id: 'ouvrants', label: 'Supplément fenêtres ouvrantes', qty: no, amount: T.ouvrant === null || T.ouvrant === undefined ? null : round(no * T.ouvrant) });
     const e = T.entrees.find(x => x.id === cfg.entry);
     if (e) lines.push({ id: 'entree', label: 'Entrée : ' + e.label, qty: 1, amount: e.prix === null || e.prix === undefined ? null : round(e.prix) });
     const c = T.couleurs.find(x => x.id === cfg.color);

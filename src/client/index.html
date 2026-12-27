@@ -236,11 +236,16 @@
 
       <section class="step" data-step="2" hidden>
         <h2>Par où entre la lumière ?</h2>
-        <p class="lead">Ajoutez des fenêtres en PVC cristal, ou touchez directement un triangle du dôme pour l'ouvrir ou le refermer.</p>
+        <p class="lead">Choisissez le type de fenêtre, puis survolez le dôme : le triangle visé s'allume en rouge. Un clic l'ajoute en fenêtre, un clic sur une fenêtre la retire.</p>
+        <div id="winTypes" style="display:grid;gap:8px;margin:0 0 10px" role="radiogroup" aria-label="Type de fenêtre">
+          <label class="opt"><input type="radio" name="winType" value="fixe" checked><span><b>Châssis fixe</b><small>vitrage PVC cristal qui ne s'ouvre pas : laisse entrer la lumière</small></span></label>
+          <label class="opt"><input type="radio" name="winType" value="ouvrant"><span><b>Ouvrant</b><small>cadre qui s'ouvre pour aérer · sur devis</small></span></label>
+        </div>
         <div class="card counter"><span><b>Fenêtres</b><small id="winCount"></small></span>
           <button type="button" id="winMinus" aria-label="Une fenêtre de moins">−</button><button type="button" id="winPlus" aria-label="Une fenêtre de plus">+</button></div>
         <button type="button" class="pill" id="winClear">Tout effacer</button>
         <div class="warn" id="winWarn" hidden></div>
+        <div class="warn" id="winOpenWarn" hidden>Fenêtre ouvrante : cadre et joint d'étanchéité à mettre au point en atelier 🟠. Prix sur devis.</div>
       </section>
 
       <section class="step" data-step="3" hidden>

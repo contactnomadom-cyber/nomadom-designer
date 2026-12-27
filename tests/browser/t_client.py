@@ -82,6 +82,23 @@ with sync_playwright() as p:
     check(pg.inner_text('#winCount').startswith('4 fenêtres'), 'bouton + : 2 fenêtres de plus (' + pg.inner_text('#winCount') + ')')
     pg.click('#winMinus'); pg.click('#winMinus')
     check(pg.inner_text('#winCount').startswith('2 fenêtres') and pg.evaluate('() => clientApp.config.windows.join()') == ','.join(map(str, sorted([i, j]))), 'bouton − : retire les dernières, garde les fenêtres touchées')
+    # présélection au survol : le triangle visé passe en rouge, sans rien ajouter
+    k = pg.evaluate('''() => { const v = clientApp.view, w = clientApp.config.windows, n = 200;
+      for (let i = 0; i < n; i++) { if (w.includes(i)) continue; try { const p = v.faceScreen(i); if (v.pick(p[0], p[1]) === i) return i; } catch (e) { return -1; } } return -1; }''')
+    check(k >= 0, 'triangle libre visible (n° %d)' % k)
+    pk = face_point(pg, k); pg.mouse.move(pk[0], pk[1]); pg.wait_for_timeout(150)
+    check(pg.evaluate('() => clientApp.view.hovered') == k, 'survol : triangle n° %d présélectionné en rouge' % k)
+    check(pg.inner_text('#winCount').startswith('2 fenêtres'), 'survol seul : aucune fenêtre ajoutée')
+    # type de fenêtre : châssis fixe par défaut, ouvrant au choix
+    check(pg.is_checked('input[name=winType][value=fixe]') and '2 fixes, 0 ouvrante' in pg.inner_text('#winCount'), 'châssis fixe par défaut (' + pg.inner_text('#winCount') + ')')
+    pg.click('.opt:has(input[name=winType][value=ouvrant])'); pg.wait_for_timeout(100)
+    pg.mouse.click(pk[0], pk[1]); pg.wait_for_timeout(150)
+    check(pg.evaluate('() => clientApp.config.openers.join()') == str(k) and '1 ouvrante' in pg.inner_text('#winCount'), 'type Ouvrant : clic → fenêtre ouvrante')
+    check(pg.is_visible('#winOpenWarn') and 'étanchéité' in pg.inner_text('#winOpenWarn'), 'avertissement ouvrant (étanchéité 🟠, sur devis)')
+    check('Supplément fenêtres ouvrantes' in pg.inner_text('#quoteTable'), 'devis : ligne ouvrant sur devis')
+    pg.mouse.click(pk[0], pk[1]); pg.wait_for_timeout(150)
+    check(pg.inner_text('#winCount').startswith('2 fenêtres') and pg.evaluate('() => clientApp.config.openers.length') == 0, 'clic sur la fenêtre ouvrante : retirée')
+    pg.click('.opt:has(input[name=winType][value=fixe])')
     # étape 3 : entrée
     pg.click('#next'); check(visible() == [3], 'étape 4 (Entrée)')
     check(pg.locator('input[name=entry]').count() == 3, '3 entrées proposées')

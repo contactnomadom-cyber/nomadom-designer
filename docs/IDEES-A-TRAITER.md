@@ -350,3 +350,8 @@ Demande de Nathan (10/12/2026) : « Créer panneau » doit permettre de sélecti
 - ✅ 0.9.14 — M1 : données sûres dans l'aménagement Design (imports .json et .glb contrôlés, texte échappé, sauvegarde illisible mise de côté).
 - ✅ 0.9.13 — A10 : architecture restructurée (objet dôme unique, calculs dans des modules testés, interface < 2 000 lignes) ; Ø affiché = Ø calculé.
 - ✅ 0.9.12 — Pelure « 5 fentes — suivant les gabarits (zigzag) » ; découpe « axes » gardée avec avertissement et sans document de fabrication ; ADR-0002 étanchéité avant tout.
+
+## 2026-12-27 — Sélecteur de fenêtres avancé et vue éclatée de la couverture
+- Décidé (NOMAD-2026-019, fait) : à l'étape Ouvertures de la vitrine, choix **châssis fixe** ou **ouvrant** ; le triangle survolé s'allume en rouge (présélection), un clic ajoute la fenêtre du type choisi, un clic sur une fenêtre la retire. Ouvrant dessiné avec un battant et une poignée ; gardé dans le lien de reprise et l'e-mail de devis ; supplément « sur devis » (grille `ouvrant: null`) ; avertissement étanchéité 🟠.
+- À faire : **vue éclatée** des couches de la couverture liège (couches écartées + étiquettes), dans la 3D de Base et la vitrine client — en attente de la liste des couches de Nathan (matériau + épaisseur, de l'intérieur vers l'extérieur).
+- Questions ouvertes : prix d'un ouvrant ; type d'ouverture (à l'italienne, à projection) ; ouvrants côté atelier (Cover+, Design) ; survol sur téléphone (pas de souris : le toucher valide directement).

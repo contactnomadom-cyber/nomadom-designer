@@ -29,6 +29,8 @@
 
     // prix d'un triangle de toile remplacé par une fenêtre en PVC cristal (€ par triangle)
     fenetre: null,
+    // supplément d'une fenêtre ouvrante par rapport à un châssis fixe (€ par fenêtre) ; null = sur devis
+    ouvrant: null,
 
     // entrées proposées (réponse de Nathan du 24/12/2026)
     entrees: [

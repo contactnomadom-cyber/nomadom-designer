@@ -68,6 +68,15 @@ const bad = C.decodeConfig('?f=3V&d=12&w=0.zz.3.-1.a&e=porte&c=rose', opts);
 check(bad.diameter === 6 && bad.entry === null && bad.color === null, 'lien abîmé : diamètre ramené à 6 m, entrée et couleur inconnues ignorées');
 check(JSON.stringify(bad.windows) === JSON.stringify([0, 3, 10]), 'lien abîmé : fenêtres hors du dôme ignorées (' + bad.windows.join(',') + ')');
 check(C.decodeConfig('?f=2V&d=5', opts) === null && C.decodeConfig('', opts) === null, 'lien sans fréquence du catalogue : ignoré');
+// fenêtres ouvrantes (NOMAD-2026-019) : seulement parmi les fenêtres, gardées par le lien, ligne « sur devis »
+const co = C.configFor('3V', 5, { windows: [3, 40, 7], openers: [40, 7, 99] });
+check(JSON.stringify(co.openers) === '[7,40]', 'ouvrants : seulement des fenêtres (' + co.openers.join(',') + ')');
+const bo = C.decodeConfig('?' + C.encodeConfig(co), opts);
+check(JSON.stringify(bo.openers) === '[7,40]' && JSON.stringify(bo.windows) === '[3,7,40]', 'lien de reprise : ouvrants gardés');
+check(JSON.stringify(C.configFor('3V', 5, { windows: [3] }).openers) === '[]', 'sans choix : châssis fixes');
+const eo = P.estimate(co, T), lo = eo.lines.find(l => l.id === 'ouvrants');
+check(lo && lo.qty === 2 && lo.amount === null && eo.missing >= 1, 'devis : supplément ouvrants × 2, sur devis');
+check(/dont 2 ouvrantes/.test(decodeURIComponent(C.buildQuoteUrl(co, {}))), 'e-mail de devis : nombre d\'ouvrantes');
 
 // ---------- 4. E-mail de devis ----------
 const est = P.estimate(cases[1][0], G);

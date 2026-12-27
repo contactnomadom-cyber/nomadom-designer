@@ -165,13 +165,15 @@
     return list.sort((a, b) => a[0] - b[0]).map(x => x[1]);
   }
 
+  // fenêtres ouvrantes : parmi les fenêtres seulement (les autres sont des châssis fixes)
+  function openersOf(x, ok) { const w = new Set(x.windows || []); return [...new Set(x.openers || [])].filter(i => w.has(i) && ok(i)).sort((a, b) => a - b); }
   function configFor(id, D, extra) {
     const x = extra || {}, mm = x.model ? findModel(x.model) : null;
     if (mm) {
       const v = Number(D), Dm = D === null || D === undefined || D === '' || !isFinite(v) ? mm.diameter : Math.round(Math.min(12, Math.max(2, v)) * 100) / 100;
       const nF = mm.faceCount;
       return { product: PRODUCT, frequency: mm.frequency, method: mm.params.subdivMethod, partial: mm.params.partial, symmetry: mm.params.symmetry, diameter: Dm,
-        windows: (x.windows || []).filter(i => i < nF).slice().sort((a, b) => a - b), entry: x.entry || null, color: x.color || null,
+        windows: (x.windows || []).filter(i => i < nF).slice().sort((a, b) => a - b), openers: openersOf(x, i => i < nF), entry: x.entry || null, color: x.color || null,
         usage: x.usage === 'modele' && mm.items.some(it => it.zone !== 'ext') ? 'modele' : USAGES.some(u => u.id === x.usage) ? x.usage : null,
         outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
         purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null,
@@ -180,7 +182,7 @@
     const m = model(id);
     return { product: PRODUCT, frequency: m.id, method: m.params.subdivMethod, partial: m.params.partial,
       symmetry: m.params.symmetry, diameter: clampDiameter(id, D),
-      windows: (x.windows || []).slice().sort((a, b) => a - b), entry: x.entry || null, color: x.color || null,
+      windows: (x.windows || []).slice().sort((a, b) => a - b), openers: openersOf(x, () => true), entry: x.entry || null, color: x.color || null,
       usage: USAGES.some(u => u.id === x.usage) ? x.usage : null, outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
       purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null };
   }
@@ -202,11 +204,12 @@
   function fmt(x, n) { return x.toFixed(n === undefined ? 2 : n).replace('.', ','); }
 
   // ---------------- lien de reprise : la configuration dans l'adresse ----------------
-  // f = fréquence, d = diamètre, w = fenêtres (indices de faces en base 36, séparés par « . »), e = entrée, c = couleur,
+  // f = fréquence, d = diamètre, w = fenêtres (indices de faces en base 36, séparés par « . »), o = celles qui s'ouvrent, e = entrée, c = couleur,
   // u = aménagement intérieur, x = aménagement extérieur (identifiants séparés par « . »)
   function encodeConfig(cfg) {
     const p = ['f=' + cfg.frequency, 'd=' + cfg.diameter.toFixed(2)];
     if (cfg.windows && cfg.windows.length) p.push('w=' + cfg.windows.map(i => i.toString(36)).join('.'));
+    if (cfg.openers && cfg.openers.length) p.push('o=' + cfg.openers.map(i => i.toString(36)).join('.'));
     if (cfg.entry) p.push('e=' + encodeURIComponent(cfg.entry));
     if (cfg.color) p.push('c=' + encodeURIComponent(cfg.color));
     if (cfg.usage) p.push('u=' + cfg.usage);
@@ -230,10 +233,11 @@
     const nFaces = mm ? mm.faceCount : o.faceCount ? o.faceCount(q.f) : Infinity;
     const windows = [...new Set((q.w || '').split('.').filter(s => /^[0-9a-z]+$/.test(s)).map(s => parseInt(s, 36)))]
       .filter(i => isFinite(i) && i >= 0 && i < nFaces);
+    const openers = (q.o || '').split('.').filter(s => /^[0-9a-z]+$/.test(s)).map(s => parseInt(s, 36));
     const entry = o.entries && o.entries.includes(q.e) ? q.e : null;
     const color = o.colors && o.colors.includes(q.c) ? q.c : null;
     const build = o.builds && o.builds.includes(q.b) ? q.b : null;
-    return configFor(q.f, q.d, { windows, entry, color, usage: q.u, outdoor: (q.x || '').split('.'), purpose: q.p, build, model: mm && mm.id });
+    return configFor(q.f, q.d, { windows, openers, entry, color, usage: q.u, outdoor: (q.x || '').split('.'), purpose: q.p, build, model: mm && mm.id });
   }
 
   // ---------------- lien « Demander un devis » ----------------
@@ -241,13 +245,13 @@
   function buildQuoteUrl(cfg, opts) {
     const o = opts || {};
     const params = 'produit=' + cfg.product + '&frequence=' + cfg.frequency + '&methode=' + cfg.method +
-      '&coupe=' + cfg.partial + '&diametre=' + cfg.diameter.toFixed(2) + '&fenetres=' + (cfg.windows || []).length +
+      '&coupe=' + cfg.partial + '&diametre=' + cfg.diameter.toFixed(2) + '&fenetres=' + (cfg.windows || []).length + ((cfg.openers || []).length ? '&ouvrantes=' + cfg.openers.length : '') +
       (cfg.entry ? '&entree=' + cfg.entry : '') + (cfg.color ? '&couleur=' + cfg.color : '') + (cfg.build ? '&montage=' + cfg.build : '');
     const subject = 'Demande de devis — ' + PRODUCT_LABEL + ' ' + cfg.frequency + ' Ø ' + fmt(cfg.diameter) + ' m';
     let body = 'Bonjour,\n\nJe souhaite recevoir un devis pour ce dôme :\n' +
       '- Produit : ' + PRODUCT_LABEL + (cfg.modelName ? '\n- Modèle : ' + cfg.modelName + (cfg.offCatalogue ? ' (hors catalogue : sur devis, à valider en atelier)' : '') : '') + '\n- Fréquence : ' + cfg.frequency + '\n- Méthode : ' + cfg.method + ' ' + cfg.partial +
       '\n- Diamètre : ' + fmt(cfg.diameter) + ' m' +
-      '\n- Fenêtres PVC cristal : ' + (cfg.windows || []).length +
+      '\n- Fenêtres PVC cristal : ' + (cfg.windows || []).length + ((cfg.openers || []).length ? ' (dont ' + cfg.openers.length + ' ouvrante' + (cfg.openers.length > 1 ? 's' : '') + ', les autres en châssis fixe)' : '') +
       (o.entryLabel ? '\n- Entrée : ' + o.entryLabel : '') + (o.colorLabel ? '\n- Couleur de toile : ' + o.colorLabel : '') +
       (cfg.purpose ? '\n- Usage : ' + PURPOSES.find(u => u.id === cfg.purpose).label : '') + (o.buildLabel ? '\n- Montage : ' + o.buildLabel : '') +
       (cfg.usage ? '\n- Aménagement intérieur envisagé : ' + (cfg.usage === 'modele' ? 'celui du modèle' : USAGES.find(u => u.id === cfg.usage).label) : '') +
@@ -415,10 +419,10 @@
     $('outdoorList').innerHTML = OUTDOOR.map(o => '<label class="chk"><input type="checkbox" name="outdoor" value="' + o.id + '"><span>' + esc(o.label) + '</span></label>').join('');
     $('steps').innerHTML = STEPS.map((s, i) => '<li><button type="button" data-go="' + i + '" title="' + s + '"><b>' + (i + 1) + '</b><span>' + s + '</span></button></li>').join('');
 
-    const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
+    const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), openers: new Set(), winType: 'fixe', entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
       usage: 'sejour', outdoor: new Set(['terrasse', 'transats']), purpose: null, build: T.montage && T.montage[0] ? T.montage[0].id : null, model: null };
     const fromUrl = decodeConfig(global.location && global.location.search, { faceCount, entries: T.entrees.map(e => e.id), colors: T.couleurs.map(c => c.id), builds: (T.montage || []).map(m => m.id) });
-    if (fromUrl) { st.freq = fromUrl.frequency; st.D = fromUrl.diameter; st.windows = new Set(fromUrl.windows);
+    if (fromUrl) { st.freq = fromUrl.frequency; st.D = fromUrl.diameter; st.windows = new Set(fromUrl.windows); st.openers = new Set(fromUrl.openers || []);
       if (fromUrl.entry) st.entry = fromUrl.entry; if (fromUrl.color) st.color = fromUrl.color;
       if (fromUrl.usage) st.usage = fromUrl.usage; st.outdoor = new Set(fromUrl.outdoor); st.purpose = fromUrl.purpose; if (fromUrl.build) st.build = fromUrl.build; st.model = fromUrl.model || null; }
     let domeKey = null;
@@ -433,7 +437,7 @@
     const price = v => v === null ? '<span class="tbd">à chiffrer</span>' : v === 0 ? 'compris' : PX.euros(v);
 
     function render() {
-      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor], purpose: st.purpose, build: st.build, model: st.model });
+      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], openers: [...st.openers], entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor], purpose: st.purpose, build: st.build, model: st.model });
       st.D = cfg.diameter; dRange.value = cfg.diameter; dNum.value = cfg.diameter.toFixed(2); freq.value = cfg.frequency;
       const dk = JSON.stringify([cfg.params || model(cfg.frequency).params, cfg.diameter, cfg.phi || 0]);
       if (!dome || dk !== domeKey) { dome = buildDome(cfg); domeKey = dk; }
@@ -450,7 +454,11 @@
       $('floorA').textContent = fmt(sizes.floorArea, 1) + ' m²';
       $('status').textContent = Status.ICON[stt.level] + ' ' + Status.WORD[stt.level];
       $('summary').textContent = PRODUCT_LABEL + ' ' + cfg.frequency + ' · Ø ' + fmt(cfg.diameter) + ' m';
-      $('winCount').textContent = cfg.windows.length ? cfg.windows.length + ' fenêtre' + (cfg.windows.length > 1 ? 's' : '') + ' sur ' + dome.faces.length + ' triangles' : 'Aucune fenêtre';
+      const no = cfg.openers.length, nf = cfg.windows.length - no;
+      $('winCount').textContent = cfg.windows.length ? cfg.windows.length + ' fenêtre' + (cfg.windows.length > 1 ? 's' : '') + ' sur ' + dome.faces.length + ' triangles' +
+        ' · ' + nf + ' fixe' + (nf > 1 ? 's' : '') + ', ' + no + ' ouvrante' + (no > 1 ? 's' : '') : 'Aucune fenêtre';
+      doc.querySelectorAll('input[name="winType"]').forEach(el => { el.checked = el.value === st.winType; });
+      if ($('winOpenWarn')) $('winOpenWarn').hidden = !no;
       $('winWarn').hidden = !cfg.windows.length;
       T.entrees.forEach(e => { const el = doc.querySelector('[data-price="entry-' + e.id + '"]'); if (el) el.innerHTML = price(e.prix === undefined ? null : e.prix); });
       doc.querySelectorAll('input[name=entry]').forEach(el => { el.checked = el.value === st.entry; });
@@ -488,7 +496,7 @@
       doc.querySelectorAll('#steps button').forEach(b => { b.hidden = useAtelier && +b.dataset.go < S.finition; });
       if (useAtelier) { $('prev').disabled = st.step <= S.finition; atelier.show(st.model, hex); } else if (atelier) atelier.hide();
       if (useAtelier) { /* vue de la vitrine en pause : le rendu de l'atelier la remplace */ }
-      else if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor, domeKey: dk,
+      else if (view.kind === '3d') view.update({ dome, sizes, windows: st.windows, openers: new Set(cfg.openers), hoverPick: st.step === S.ouvertures, color: hex, entry: cfg.entry, usage: cfg.usage, outdoor: cfg.outdoor, domeKey: dk,
         layout: cfg.usage === 'modele' && mm ? mm.items : null, layoutScale: cfg.layoutScale || 1, modelOut: mm ? mm.items.filter(it => it.zone === 'ext') : null });
       else { view.windows = st.windows; view.color = hex; view.set(dome, sizes); }
     }
@@ -533,7 +541,10 @@
     $('buildList').addEventListener('change', e => { st.build = e.target.value; render(); });
     const pickSize = b => { if (!b) return; if (b.dataset.f !== st.freq) { leaveModel(); st.freq = b.dataset.f; st.windows = new Set(); setRange(st.freq); } st.D = +b.dataset.d; render(); };
     $('sizeChips').addEventListener('click', e => pickSize(e.target.closest('button')));
-    $('winPlus').addEventListener('click', () => { const next = windowOrder(dome).find(i => !st.windows.has(i)); if (next !== undefined) { st.windows.add(next); render(); } });
+    // ajouter une fenêtre du type choisi (châssis fixe ou ouvrant) ; un triangle déjà fenêtre se retire
+    const addWin = i => { st.windows.add(i); if (st.winType === 'ouvrant') st.openers.add(i); else st.openers.delete(i); };
+    $('winPlus').addEventListener('click', () => { const next = windowOrder(dome).find(i => !st.windows.has(i)); if (next !== undefined) { addWin(next); render(); } });
+    document.querySelectorAll('input[name="winType"]').forEach(r => r.addEventListener('change', () => { if (r.checked) { st.winType = r.value; render(); } }));
     $('winMinus').addEventListener('click', () => { const l = [...st.windows]; if (l.length) { st.windows.delete(l[l.length - 1]); render(); } });
     // accueil : titre, gamme des tailles, bouton pour commencer (sauté si l'adresse porte une configuration)
     const start = b => { doc.body.classList.remove('intro'); if (b && b.dataset && b.dataset.d) { pickSize(b); go(S.taille); } if (view.kind === '3d') view.setInset(); };
@@ -546,7 +557,7 @@
     $('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.go); });
     $('prev').addEventListener('click', () => go(st.step - 1));
     $('next').addEventListener('click', () => go(st.step + 1));
-    view.onPick = i => { if (st.step !== S.ouvertures) return; st.windows.has(i) ? st.windows.delete(i) : st.windows.add(i); render(); };
+    view.onPick = i => { if (st.step !== S.ouvertures) return; if (st.windows.has(i)) { st.windows.delete(i); st.openers.delete(i); } else addWin(i); render(); };
 
     setRange(st.freq); view.resize(); render(); stepView();
     return { get config() { return current; }, go, view, atelier, setMode, setNight, start, applyModel, toggleWindow: i => view.onPick(i) };

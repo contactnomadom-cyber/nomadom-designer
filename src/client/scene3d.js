@@ -189,7 +189,7 @@
     }
 
     // ---------------- état ----------------
-    const st = { dome: null, sizes: null, key: '', windows: new Set(), color: '#ece4d0', entry: null, usage: 'sejour', outdoor: new Set(),
+    const st = { dome: null, sizes: null, key: '', windows: new Set(), openers: new Set(), hoverPick: false, color: '#ece4d0', entry: null, usage: 'sejour', outdoor: new Set(),
       night: 0, nightTarget: 0, mode: 'ext', auto: !reduce, lastUser: -1e9, guides: false, coverA: 1, coverTarget: 1, inset: 0 };
     const domeG = new T.Group(), entryG = new T.Group(), inG = new T.Group(), outG = new T.Group(), guideG = new T.Group();
     scene.add(domeG, inG, outG, guideG); domeG.add(entryG);
@@ -202,7 +202,9 @@
     // matériaux du dôme et de l'entrée : ce sont eux que les coupes tranchent (jamais le plancher ni les meubles)
     const DM = { wood: MAT.wood.clone(), woodDark: MAT.woodDark.clone(), hub: MAT.hub.clone(), metal: MAT.metal.clone(), frame: MAT.frame.clone(),
       wall: new T.MeshStandardMaterial({ color: 0xf3ede2, roughness: 0.9, side: T.DoubleSide }) };
-    const CLIP_BASE = [coverMat, winMat, DM.wood, DM.woodDark, DM.hub, DM.metal, DM.frame, DM.wall];
+    // présélection d'un triangle (étape fenêtres) : surbrillance rouge sous le pointeur, un clic valide
+    const hoverMat = new T.MeshBasicMaterial({ color: 0xd62828, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false });
+    const CLIP_BASE = [coverMat, winMat, DM.wood, DM.woodDark, DM.hub, DM.metal, DM.frame, DM.wall, hoverMat];
     const glow = new T.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffc070, emissiveIntensity: 0, roughness: 0.4 });
     let clipped = CLIP_BASE.slice();
     const clipFor = m => m === 'coupe' ? [clipV] : m === 'int' ? [clipH] : [];
@@ -250,11 +252,20 @@
       wins = mk(wIds, 0.004 * g.R, winMat); wins.renderOrder = 2; domeG.add(wins);
       // cadres noirs des fenêtres
       const fr = 0.022, up = new T.Vector3(0, 1, 0), m4 = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), c = new T.Vector3();
-      frames = new T.InstancedMesh(new T.CylinderGeometry(fr, fr, 1, 6), DM.frame, Math.max(1, wIds.length * 3)); frames.count = wIds.length * 3;
+      // ouvrant : un second cadre intérieur (le battant) et une poignée en bas ; châssis fixe : le cadre seul
+      const oIds = wIds.filter(i => st.openers.has(i)), nBars = wIds.length * 3 + oIds.length * 4;
+      frames = new T.InstancedMesh(new T.CylinderGeometry(fr, fr, 1, 6), DM.frame, Math.max(1, nBars)); frames.count = nBars;
+      const bar = (a, b, w) => { const v = b.clone().sub(a), len = v.length(); q.setFromUnitVectors(up, v.normalize()); m4.compose(c.copy(a).add(b).multiplyScalar(0.5), q, s.set(w, len + fr * w, w)); frames.setMatrixAt(n++, m4); };
       let n = 0; wIds.forEach(fi => { const f = d.faces[fi].pointIds, pts = [coverPoint(f, 1, 0, 0, 0), coverPoint(f, 0, 1, 0, 0), coverPoint(f, 0, 0, 1, 0)];
-        for (let k = 0; k < 3; k++) { const a = pts[k], b = pts[(k + 1) % 3], v = b.clone().sub(a), len = v.length();
-          q.setFromUnitVectors(up, v.normalize()); m4.compose(c.copy(a).add(b).multiplyScalar(0.5), q, s.set(1, len + fr, 1)); frames.setMatrixAt(n++, m4); } });
-      frames.castShadow = true; domeG.add(frames); applyCoverAlpha();
+        for (let k = 0; k < 3; k++) bar(pts[k], pts[(k + 1) % 3], 1);
+        if (!st.openers.has(fi)) return;
+        const t = 0.8, g3 = 1 / 3 * (1 - t), ip = [coverPoint(f, t + g3, g3, g3, 0.004 * g.R), coverPoint(f, g3, t + g3, g3, 0.004 * g.R), coverPoint(f, g3, g3, t + g3, 0.004 * g.R)];
+        for (let k = 0; k < 3; k++) bar(ip[k], ip[(k + 1) % 3], 0.7);
+        // poignée : petit tronçon au milieu du côté le plus bas du battant
+        let lo = 0; for (let k = 1; k < 3; k++) if (ip[k].y + ip[(k + 1) % 3].y < ip[lo].y + ip[(lo + 1) % 3].y) lo = k;
+        const mid = ip[lo].clone().add(ip[(lo + 1) % 3]).multiplyScalar(0.5), cen = ip[0].clone().add(ip[1]).add(ip[2]).multiplyScalar(1 / 3);
+        bar(mid, mid.clone().add(cen.sub(mid).normalize().multiplyScalar(0.12)), 1.3); });
+      frames.castShadow = true; domeG.add(frames); applyCoverAlpha(); setHover(-1);
     }
 
     function buildDome() {
@@ -575,6 +586,20 @@
     const ray = new T.Raycaster(), ptr = new Map();
     let start = null, pinch = 0;
     function ndc(x, y) { const r = canvas.getBoundingClientRect(); return new T.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); }
+    let hover = null, hoverIdx = -1;
+    function setHover(i) {
+      if (i === hoverIdx && (i < 0 || hover)) return; hoverIdx = i;
+      if (hover) { domeG.remove(hover); hover.geometry.dispose(); hover = null; }
+      if (i >= 0 && st.dome && geo) {
+        const f = st.dome.faces[i].pointIds, sag = (st.windows.has(i) ? 0.004 : 0.012) * geo.R + 0.006, N = 4, pos = [];
+        for (let a = 0; a < N; a++) for (let b = 0; b < N - a; b++) {
+          const P = (i2, j2) => coverPoint(f, 1 - (i2 + j2) / N, i2 / N, j2 / N, sag);
+          [P(a, b), P(a + 1, b), P(a, b + 1)].forEach(p => pos.push(p.x, p.y, p.z));
+          if (b < N - a - 1) [P(a + 1, b), P(a + 1, b + 1), P(a, b + 1)].forEach(p => pos.push(p.x, p.y, p.z)); }
+        const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        hover = new T.Mesh(bg, hoverMat); hover.renderOrder = 3; domeG.add(hover); }
+      canvas.style.cursor = i >= 0 ? 'pointer' : ''; kick();
+    }
     function pick(x, y) {
       if (!cover || !cover.visible) return -1; applyCam(); camera.updateMatrixWorld(); domeG.updateMatrixWorld(true); ray.setFromCamera(ndc(x, y), camera);
       const planes = clipFor(st.mode);
@@ -594,6 +619,10 @@
       ptr.delete(e.pointerId); if (ptr.size < 2) pinch = 0; if (!ptr.size) { drag = null; start = null; }
       if (click && api.onPick) { const i = pick(e.clientX, e.clientY); if (i >= 0) api.onPick(i); } };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { ptr.delete(e.pointerId); drag = null; start = null; });
+    // survol à la souris (sans bouton enfoncé) : le triangle visé passe en rouge
+    canvas.addEventListener('pointermove', e => { if (!st.hoverPick || e.pointerType === 'touch' || ptr.size) { if (!st.hoverPick && hoverIdx >= 0) setHover(-1); return; }
+      setHover(pick(e.clientX, e.clientY)); });
+    canvas.addEventListener('pointerleave', () => setHover(-1));
     canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1 / 1.1 : 1.1); }, { passive: false });
 
     // ---------------- interface publique ----------------
@@ -606,13 +635,15 @@
         const winKey = [...u.windows].sort((a, b) => a - b).join(','), outKey = [...u.outdoor].sort().join(',') + '|' + JSON.stringify([u.modelOut || null, u.layoutScale]);
         const colorChanged = u.color !== st.color, entryChanged = newDome || u.entry !== st.entry || colorChanged, layKey = u.layout ? JSON.stringify([u.layout, u.layoutScale]) : '', usageChanged = newDome || u.usage !== st.usage || layKey !== st.layKey;
         const outChanged = newDome || outKey !== st.outKey, winChanged = winKey !== [...st.windows].sort((a, b) => a - b).join(',');
+        const opKey = [...(u.openers || [])].sort((a, b) => a - b).join(','), opChanged = opKey !== [...st.openers].sort((a, b) => a - b).join(',');
+        st.openers = new Set(u.openers || []); st.hoverPick = !!u.hoverPick; if (!st.hoverPick) setHover(-1);
         st.windows = new Set(u.windows); st.color = u.color; st.entry = u.entry; st.usage = u.usage; st.outdoor = new Set(u.outdoor); st.layout = u.layout || null; st.layoutScale = u.layoutScale || 1; st.layKey = layKey; st.modelOut = u.modelOut || null; st.outKey = outKey;
         coverMat.color.set(st.color); coverMat.sheenColor.set(st.color);
         if (newDome) { buildDome(); buildGuides();
           if (oldR) { const k0 = oldR / geo.R; tween(0.7, k => { domeG.scale.setScalar(lerp(k0, 1, k)); inG.scale.copy(domeG.scale); }); }
           else tween(1.3, k => domeG.scale.set(1, Math.max(0.001, k), 1));
           const goal = camGoal(st.mode); if (!oldR) { cam.dist = goal.dist * 1.45; cam.pitch = 0.55; cam.target.copy(goal.target); } cam.goal = goal; }
-        else if (winChanged) buildCover();
+        else if (winChanged || opChanged) buildCover();
         if (entryChanged) buildEntry();
         if (usageChanged) buildInterior();
         if (outChanged) buildOutdoor();
@@ -628,7 +659,7 @@
       zoomBy(f) { zoom(f); },
       setAuto(on) { st.auto = on && !reduce; },
       get mode() { return st.mode; }, get night() { return st.nightTarget; }, get color() { return st.color; },
-      pick, resize,
+      pick, resize, setHover, get hovered() { return hoverIdx; },
       busy() { return anims.length > 0 || !!cam.goal || Math.abs(st.night - st.nightTarget) > 0.001 || Math.abs(st.coverA - st.coverTarget) > 0.001; },
       // pour les tests : centre à l'écran d'une face, et face visible la mieux tournée vers le visiteur
       faceScreen(i) { applyCam(); camera.updateMatrixWorld(); domeG.updateMatrixWorld(true);
