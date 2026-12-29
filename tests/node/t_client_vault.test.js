@@ -17,7 +17,10 @@ const ALLOWED = { 'dome-engine-src': 'src/core/dome-engine.js', 'status-src': 's
   'prix-src': 'src/client/prix.js', 'scene3d-src': 'src/client/scene3d.js', 'client-app-src': 'src/client/client-app.js',
   // NOMAD-2026-014 : modèles choisis dans l'onglet Vitrine de l'atelier — module pur (forme, ouvertures, entrée, couleur, meubles)
   // et son catalogue (vide à l'assemblage ; rempli seulement par l'onglet Vitrine, contrôlé en section 2 bis)
-  'catalogue-src': 'src/client/catalogue.js', 'catalogue-data': 'src/client/catalogue-vide.json' };
+  'catalogue-src': 'src/client/catalogue.js', 'catalogue-data': 'src/client/catalogue-vide.json',
+  // NOMAD-2026-019 (demande de Nathan, vue éclatée dans la vitrine) : liste des couches (noms, épaisseurs 🟠) et leur affichage
+  // seul (Three.js) ; ni calcul d'atelier ni terme de fabrication, contrôlés ci-dessous comme client-app.js
+  'cover-layers-src': 'src/client/cover-layers.js', 'exploded3d-src': 'src/client/exploded3d.js' };
 // bibliothèques publiques admises (NOMAD-2026-011) : Three.js seul, licence MIT, aucun code Nomad'Om
 const LIBS = { 'threekit-src': 'vendor/three/threekit-r169.js' };
 // NOMAD-2026-015 (décision de Nathan, 26/12/2026 : « moteur atelier ») : la vitrine montre le rendu de l'onglet Design avec son
@@ -59,7 +62,7 @@ const FAB_WORDS = /patron|gabarit|découpe|laize|couture|plan de coupe|montant|d
 check(!FAB_WORDS.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'aucun terme de fabrication dans la page visible');
 // le moteur d'affichage de l'atelier : aucun terme de fabrication, pas même en commentaire
 Object.values(RENDER).forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8')), 'aucun terme de fabrication dans ' + path.basename(f) + ' (moteur d\'affichage)'));
-['src/client/client-app.js', 'src/client/scene3d.js', 'src/client/catalogue.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
+['src/client/client-app.js', 'src/client/scene3d.js', 'src/client/catalogue.js', 'src/client/cover-layers.js', 'src/client/exploded3d.js'].forEach(f => check(!FAB_WORDS.test(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
   'aucun terme de fabrication dans les textes de ' + path.basename(f)));
 
 // ---------- 2 bis. Catalogue des modèles (NOMAD-2026-014) : seulement ce qu'un visiteur voit ----------

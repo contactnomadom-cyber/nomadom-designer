@@ -408,6 +408,16 @@
         <option value="liege">Liège projeté sur support 🟠</option>
       </select>
     </label>
+    <label>Finition intérieure
+      <select id="paramFinish" style="width:180px;padding:4px 6px" title="Finition côté pièce, sous la toile comme sous le liège (épaisseurs 🟠 à confirmer)">
+        <option value="aucune">Sans finition</option>
+        <option value="coton">Tenture coton</option>
+        <option value="tripli">Panneaux tri-pli</option>
+        <option value="tripli-liege">Tri-pli + liège</option>
+        <option value="argile">Enduit argile</option>
+      </select>
+    </label>
+    <button id="btnExploded" title="Un morceau de paroi, couches écartées et nommées, de l'intérieur vers l'extérieur">Vue éclatée des couches</button>
     <label>Épaisseur des montants (mm)
       <input id="paramStrutDepth" type="number" value="95" step="5" min="20" max="300" title="Épaisseur des montants vers l'intérieur du dôme (🟠 à confirmer). Sert à arrêter le plancher de la mezzanine contre leur face intérieure, avec 1 cm de jeu.">
     </label>
@@ -416,6 +426,15 @@
     </label>
     <button id="btnBaseOpen" class="primary" title="Porte, fenêtre, coupole : cliquer sur les montants qui entourent l'ouverture">Tracer les ouvertures</button>
     <span class="stat">sommets <b id="statPoints">–</b> · montants <b id="statLines">–</b> · faces <b id="statFaces">–</b> · bord <b id="statSelvage">–</b></span>
+  </div>
+  <div class="toolbar" id="coverLayersBar">
+    <span class="group-title">Couches de la couverture liège 🟠</span>
+    <label>Isolant entre montants (mm) <input id="paramLayerInsul" type="number" value="80" step="5" min="0" max="300"></label>
+    <label>Lattage, lame d'air (mm) <input id="paramLayerBatten" type="number" value="27" step="1" min="0" max="100"></label>
+    <label>Panneau OSB (mm) <input id="paramLayerPanel" type="number" value="18" step="1" min="6" max="60"></label>
+    <label>Imperméabilisation (mm) <input id="paramLayerSeal" type="number" value="2" step="0.5" min="0" max="20"></label>
+    <label>Liège projeté (mm) <input id="paramLayerCork" type="number" value="20" step="1" min="5" max="80"></label>
+    <span class="stat">de l'intérieur vers l'extérieur : finition · pare-vapeur · montants + isolant · pare-pluie · lattage · OSB · imperméabilisation · liège — hypothèses à confirmer en atelier</span>
   </div>
   <div id="baseWarn"></div>
   <div id="domeStatus"></div>
@@ -676,6 +695,8 @@
 <script id="mezz-ui-src">{{MODULE:mezz-ui-src}}</script>
 <script id="design3d-src">{{MODULE:design3d-src}}</script>
 <script id="design3d-three-src">{{MODULE:design3d-three-src}}</script>
+<script id="cover-layers-src">{{MODULE:cover-layers-src}}</script>
+<script id="exploded3d-src">{{MODULE:exploded3d-src}}</script>
 <script id="view2d-src">{{MODULE:view2d-src}}</script>
 <script id="ouvertures-src">{{MODULE:ouvertures-src}}</script>
 <script id="door-src">{{MODULE:door-src}}</script>

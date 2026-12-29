@@ -9,6 +9,8 @@
     "prix-src": "src/client/prix.js",
     "scene3d-src": "src/client/scene3d.js",
     "design3d-three-src": "src/rendering/design3d-three.js",
+    "cover-layers-src": "src/client/cover-layers.js",
+    "exploded3d-src": "src/client/exploded3d.js",
     "catalogue-data": "src/client/catalogue-vide.json",
     "catalogue-src": "src/client/catalogue.js",
     "client-app-src": "src/client/client-app.js"

@@ -166,6 +166,9 @@
   }
 
   // fenêtres ouvrantes : parmi les fenêtres seulement (les autres sont des châssis fixes)
+  // finition intérieure (NOMAD-2026-019) : identifiant connu de CoverLayers, sinon aucune
+  const FINISH_IDS = () => (global.CoverLayers ? global.CoverLayers.FINISHES.map(f => f.id) : []);
+  function finishOf(x) { return FINISH_IDS().includes(x.finish) && x.finish !== 'aucune' ? x.finish : null; }
   function openersOf(x, ok) { const w = new Set(x.windows || []); return [...new Set(x.openers || [])].filter(i => w.has(i) && ok(i)).sort((a, b) => a - b); }
   function configFor(id, D, extra) {
     const x = extra || {}, mm = x.model ? findModel(x.model) : null;
@@ -173,7 +176,7 @@
       const v = Number(D), Dm = D === null || D === undefined || D === '' || !isFinite(v) ? mm.diameter : Math.round(Math.min(12, Math.max(2, v)) * 100) / 100;
       const nF = mm.faceCount;
       return { product: PRODUCT, frequency: mm.frequency, method: mm.params.subdivMethod, partial: mm.params.partial, symmetry: mm.params.symmetry, diameter: Dm,
-        windows: (x.windows || []).filter(i => i < nF).slice().sort((a, b) => a - b), openers: openersOf(x, i => i < nF), entry: x.entry || null, color: x.color || null,
+        windows: (x.windows || []).filter(i => i < nF).slice().sort((a, b) => a - b), openers: openersOf(x, i => i < nF), finish: finishOf(x), entry: x.entry || null, color: x.color || null,
         usage: x.usage === 'modele' && mm.items.some(it => it.zone !== 'ext') ? 'modele' : USAGES.some(u => u.id === x.usage) ? x.usage : null,
         outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
         purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null,
@@ -182,7 +185,7 @@
     const m = model(id);
     return { product: PRODUCT, frequency: m.id, method: m.params.subdivMethod, partial: m.params.partial,
       symmetry: m.params.symmetry, diameter: clampDiameter(id, D),
-      windows: (x.windows || []).slice().sort((a, b) => a - b), openers: openersOf(x, () => true), entry: x.entry || null, color: x.color || null,
+      windows: (x.windows || []).slice().sort((a, b) => a - b), openers: openersOf(x, () => true), finish: finishOf(x), entry: x.entry || null, color: x.color || null,
       usage: USAGES.some(u => u.id === x.usage) ? x.usage : null, outdoor: OUTDOOR.map(o => o.id).filter(id => (x.outdoor || []).includes(id)),
       purpose: PURPOSES.some(u => u.id === x.purpose) ? x.purpose : null, build: x.build || null };
   }
@@ -210,6 +213,7 @@
     const p = ['f=' + cfg.frequency, 'd=' + cfg.diameter.toFixed(2)];
     if (cfg.windows && cfg.windows.length) p.push('w=' + cfg.windows.map(i => i.toString(36)).join('.'));
     if (cfg.openers && cfg.openers.length) p.push('o=' + cfg.openers.map(i => i.toString(36)).join('.'));
+    if (cfg.finish) p.push('i=' + cfg.finish);
     if (cfg.entry) p.push('e=' + encodeURIComponent(cfg.entry));
     if (cfg.color) p.push('c=' + encodeURIComponent(cfg.color));
     if (cfg.usage) p.push('u=' + cfg.usage);
@@ -237,7 +241,7 @@
     const entry = o.entries && o.entries.includes(q.e) ? q.e : null;
     const color = o.colors && o.colors.includes(q.c) ? q.c : null;
     const build = o.builds && o.builds.includes(q.b) ? q.b : null;
-    return configFor(q.f, q.d, { windows, openers, entry, color, usage: q.u, outdoor: (q.x || '').split('.'), purpose: q.p, build, model: mm && mm.id });
+    return configFor(q.f, q.d, { windows, openers, finish: q.i, entry, color, usage: q.u, outdoor: (q.x || '').split('.'), purpose: q.p, build, model: mm && mm.id });
   }
 
   // ---------------- lien « Demander un devis » ----------------
@@ -252,7 +256,7 @@
       '- Produit : ' + PRODUCT_LABEL + (cfg.modelName ? '\n- Modèle : ' + cfg.modelName + (cfg.offCatalogue ? ' (hors catalogue : sur devis, à valider en atelier)' : '') : '') + '\n- Fréquence : ' + cfg.frequency + '\n- Méthode : ' + cfg.method + ' ' + cfg.partial +
       '\n- Diamètre : ' + fmt(cfg.diameter) + ' m' +
       '\n- Fenêtres PVC cristal : ' + (cfg.windows || []).length + ((cfg.openers || []).length ? ' (dont ' + cfg.openers.length + ' ouvrante' + (cfg.openers.length > 1 ? 's' : '') + ', les autres en châssis fixe)' : '') +
-      (o.entryLabel ? '\n- Entrée : ' + o.entryLabel : '') + (o.colorLabel ? '\n- Couleur de toile : ' + o.colorLabel : '') +
+      (o.entryLabel ? '\n- Entrée : ' + o.entryLabel : '') + (cfg.finish && global.CoverLayers ? '\n- Finition intérieure : ' + global.CoverLayers.finishOf(cfg.finish).label : '') + (o.colorLabel ? '\n- Couleur de toile : ' + o.colorLabel : '') +
       (cfg.purpose ? '\n- Usage : ' + PURPOSES.find(u => u.id === cfg.purpose).label : '') + (o.buildLabel ? '\n- Montage : ' + o.buildLabel : '') +
       (cfg.usage ? '\n- Aménagement intérieur envisagé : ' + (cfg.usage === 'modele' ? 'celui du modèle' : USAGES.find(u => u.id === cfg.usage).label) : '') +
       (cfg.outdoor && cfg.outdoor.length ? '\n- Extérieur envisagé : ' + cfg.outdoor.map(id => OUTDOOR.find(o => o.id === id).label.toLowerCase()).join(', ') : '');
@@ -419,10 +423,10 @@
     $('outdoorList').innerHTML = OUTDOOR.map(o => '<label class="chk"><input type="checkbox" name="outdoor" value="' + o.id + '"><span>' + esc(o.label) + '</span></label>').join('');
     $('steps').innerHTML = STEPS.map((s, i) => '<li><button type="button" data-go="' + i + '" title="' + s + '"><b>' + (i + 1) + '</b><span>' + s + '</span></button></li>').join('');
 
-    const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), openers: new Set(), winType: 'fixe', entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
+    const st = { step: 0, freq: CATALOGUE[0].id, D: CATALOGUE[0].defaultD, windows: new Set(), openers: new Set(), winType: 'fixe', finish: 'aucune', entry: T.entrees[0] && T.entrees[0].id, color: T.couleurs[0] && T.couleurs[0].id,
       usage: 'sejour', outdoor: new Set(['terrasse', 'transats']), purpose: null, build: T.montage && T.montage[0] ? T.montage[0].id : null, model: null };
     const fromUrl = decodeConfig(global.location && global.location.search, { faceCount, entries: T.entrees.map(e => e.id), colors: T.couleurs.map(c => c.id), builds: (T.montage || []).map(m => m.id) });
-    if (fromUrl) { st.freq = fromUrl.frequency; st.D = fromUrl.diameter; st.windows = new Set(fromUrl.windows); st.openers = new Set(fromUrl.openers || []);
+    if (fromUrl) { st.freq = fromUrl.frequency; st.D = fromUrl.diameter; st.windows = new Set(fromUrl.windows); st.openers = new Set(fromUrl.openers || []); if (fromUrl.finish) st.finish = fromUrl.finish;
       if (fromUrl.entry) st.entry = fromUrl.entry; if (fromUrl.color) st.color = fromUrl.color;
       if (fromUrl.usage) st.usage = fromUrl.usage; st.outdoor = new Set(fromUrl.outdoor); st.purpose = fromUrl.purpose; if (fromUrl.build) st.build = fromUrl.build; st.model = fromUrl.model || null; }
     let domeKey = null;
@@ -437,7 +441,7 @@
     const price = v => v === null ? '<span class="tbd">à chiffrer</span>' : v === 0 ? 'compris' : PX.euros(v);
 
     function render() {
-      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], openers: [...st.openers], entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor], purpose: st.purpose, build: st.build, model: st.model });
+      const cfg = configFor(st.freq, st.D, { windows: [...st.windows], openers: [...st.openers], finish: st.finish, entry: st.entry, color: st.color, usage: st.usage, outdoor: [...st.outdoor], purpose: st.purpose, build: st.build, model: st.model });
       st.D = cfg.diameter; dRange.value = cfg.diameter; dNum.value = cfg.diameter.toFixed(2); freq.value = cfg.frequency;
       const dk = JSON.stringify([cfg.params || model(cfg.frequency).params, cfg.diameter, cfg.phi || 0]);
       if (!dome || dk !== domeKey) { dome = buildDome(cfg); domeKey = dk; }
@@ -458,6 +462,7 @@
       $('winCount').textContent = cfg.windows.length ? cfg.windows.length + ' fenêtre' + (cfg.windows.length > 1 ? 's' : '') + ' sur ' + dome.faces.length + ' triangles' +
         ' · ' + nf + ' fixe' + (nf > 1 ? 's' : '') + ', ' + no + ' ouvrante' + (no > 1 ? 's' : '') : 'Aucune fenêtre';
       doc.querySelectorAll('input[name="winType"]').forEach(el => { el.checked = el.value === st.winType; });
+      doc.querySelectorAll('input[name="finish"]').forEach(el => { el.checked = el.value === st.finish; });
       if ($('winOpenWarn')) $('winOpenWarn').hidden = !no;
       $('winWarn').hidden = !cfg.windows.length;
       T.entrees.forEach(e => { const el = doc.querySelector('[data-price="entry-' + e.id + '"]'); if (el) el.innerHTML = price(e.prix === undefined ? null : e.prix); });
@@ -534,6 +539,20 @@
     dNum.addEventListener('change', () => { st.D = dNum.value; render(); });
     $('entryList').addEventListener('change', e => { st.entry = e.target.value; render(); });
     $('colorList').addEventListener('change', e => { st.color = e.target.value; render(); });
+    // finition intérieure et vue éclatée de la paroi (NOMAD-2026-019)
+    const CL = global.CoverLayers;
+    if (CL && $('finishList')) {
+      $('finishList').innerHTML = CL.FINISHES.map(f => '<label class="opt"><input type="radio" name="finish" value="' + esc(f.id) + '"' + (f.id === st.finish ? ' checked' : '') +
+        '><span><b>' + esc(f.label) + '</b><small>' + (f.id === 'aucune' ? 'la structure bois reste visible' : 'sur devis') + '</small></span></label>').join('');
+      $('finishList').addEventListener('change', e => { if (e.target.name === 'finish') { st.finish = e.target.value; render(); } });
+    }
+    const coverNow = () => (st.model && SCENES[st.model] && SCENES[st.model].cover) || 'toile';
+    if ($('btnLayers')) $('btnLayers').addEventListener('click', () => {
+      if (!CL || !global.Exploded3D || !dome) return;
+      const cover = coverNow();
+      global.Exploded3D.show({ title: 'Les couches de la paroi — ' + (cover === 'liege' ? 'liège projeté' : 'toile'), tris: CL.patch(dome), layers: CL.layers(cover, st.finish),
+        subtitle: 'de l\'intérieur (en bas) vers l\'extérieur (en haut) · glisser pour tourner', note: 'Épaisseurs indicatives, à confirmer avec l\'atelier' }) || $('btnLayers').setAttribute('disabled', '');
+    });
     $('usageList').addEventListener('change', e => { st.usage = e.target.value; render(); if (st.usage !== 'vide') setMode('int'); });
     $('purposeList').addEventListener('change', e => { const u = PURPOSES.find(x => x.id === e.target.value); st.purpose = u.id; st.usage = u.usage;
       if (u.frequency) { leaveModel(); if (u.frequency !== st.freq) { st.freq = u.frequency; st.windows = new Set(); setRange(st.freq); } st.D = u.diameter; }

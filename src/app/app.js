@@ -1120,7 +1120,22 @@
   function blockHtml(){ return coverKind() === 'liege' ? CORK_BLOCK_HTML : AXES_BLOCK_HTML_AXES; }
   const AXES_BLOCK_HTML = AXES_BLOCK_HTML_AXES;
   // ----- couverture (NOMAD-2026-017) -----
-  const COVER_SUPPORT = { t: 0.018, cork: 0.02 };   // 🟠 hypothèses : panneau support 18 mm, liège projeté 20 mm
+  // couches de la couverture (NOMAD-2026-019) : réglées dans Base, en mm ; le support du liège en découle
+  const numMm = (id, d) => { const el = document.getElementById(id), v = el ? parseFloat(String(el.value).replace(',', '.')) : NaN; return (isFinite(v) && v >= 0 ? v : d) / 1000; };
+  function coverDims(){ return { structure: numMm('paramStrutDepth', 95), insulation: numMm('paramLayerInsul', 80), batten: numMm('paramLayerBatten', 27),
+    panel: numMm('paramLayerPanel', 18), seal: numMm('paramLayerSeal', 2), cork: numMm('paramLayerCork', 20) }; }
+  function coverSupport(){ const d = coverDims(); return { t: d.panel, cork: d.cork }; }
+  function finishKind(){ const el = document.getElementById('paramFinish'); return el ? el.value : 'aucune'; }
+  function showExploded(){
+    if (!window.Exploded3D || !window.CoverLayers) return false;
+    const dome = ds.struct || ds.nominal; if (!dome) return false;
+    const cover = coverKind(), ok = Exploded3D.show({ title: 'Vue éclatée — couverture ' + (cover === 'liege' ? 'liège projeté' : 'toile'),
+      tris: CoverLayers.patch(dome), layers: CoverLayers.layers(cover, finishKind(), coverDims()),
+      note: 'Épaisseurs 🟠 hypothèses à confirmer en atelier · joints, fixations et raccords non dessinés' });
+    if (!ok) alert('Vue éclatée indisponible : WebGL n\'est pas actif dans ce navigateur.');
+    return ok;
+  }
+  function syncLayerBar(){ const b = document.getElementById('coverLayersBar'); if (b) b.style.display = coverKind() === 'liege' ? '' : 'none'; }   // 🟠 hypothèses : panneau support 18 mm, liège projeté 20 mm
   function coverKind(){ const el = document.getElementById('paramCover'); return el && el.value === 'liege' ? 'liege' : 'toile'; }
   // coutures de la toile sur le dôme, dans le repère du rendu 3D (y depuis le bas de la structure) ;
   // null tant que le plan de découpe se calcule ; [] avec le liège
@@ -1823,8 +1838,13 @@
   // couverture (NOMAD-2026-017) : toile (Cover+) ou liège projeté sur un support en panneaux posé sur les montants.
   // Image : la toile est une tente tendue ; le liège est un enduit, il lui faut un fond (comme le plâtre sur un lattis).
   // Liège : aucune fiche de toile (traçage, CSV, gabarits) ; matériaux et épaisseurs = hypothèses 🟠 non vérifiées en atelier.
+  document.getElementById('btnExploded').addEventListener('click', showExploded);
+  syncLayerBar();
+  ['paramLayerInsul', 'paramLayerBatten', 'paramLayerPanel', 'paramLayerSeal', 'paramLayerCork'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+    if (coverKind() !== 'liege') return; baseFor = null; if ($id('viewBase').style.display !== 'none') draw3DBase();
+    if (window.CoverDesign) window.CoverDesign.domeChanged(); }));
   document.getElementById('paramCover').addEventListener('change', () => {
-    baseFor = null; renderStatus(); if ($id('viewBase').style.display !== 'none') draw3DBase();
+    syncLayerBar(); baseFor = null; renderStatus(); if ($id('viewBase').style.display !== 'none') draw3DBase();
     if (ds.nominal) { render2D(); render(); }
     window.dispatchEvent(new Event('nomadom:cover'));
   });
@@ -2088,7 +2108,7 @@
     const cover = coverKind(), seams = coverSeams(), sig = SD.points.length + '|' + ds.gen + '|' + cover + '|' + (seams ? seams.length + ':' + seams.reduce((t, e) => t + e[0].x * 3.1 + e[1].z * 1.7 + e[0].y, 0).toFixed(3) : 'calc');
     if (baseFor !== sig) {
       const st = Design.defaultState();
-      const o3 = { style: 'real', toile: 'verre', cover, support: COVER_SUPPORT, seams: seams || [], openings: [], doors: doorStructures(), floor: floorScene() };
+      const o3 = { style: 'real', toile: 'verre', cover, support: coverSupport(), seams: seams || [], openings: [], doors: doorStructures(), floor: floorScene() };
       if (baseEng.isThree) baseEng.update(Design, model, st, o3, () => baseEng.render(baseCam, false));
       else baseEng.setScene(Design3D.buildScene(Design, model, st, o3));
       baseFor = sig;
@@ -2389,7 +2409,7 @@
     const gk = document.getElementById('paramStructure').value === 'goodkarma', h = (parseFloat(document.getElementById('paramSupportH').value) || 0) / 1000;
     return Math.max(0, gk ? t - h : t / 2) + MEZZ_WALL_GAP;
   }
-  window.CoverApp = { cover: coverKind, wallInset, coverSupport: () => Object.assign({}, COVER_SUPPORT), coverSeams, dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
+  window.CoverApp = { cover: coverKind, wallInset, coverSupport, coverDims, finish: finishKind, showExploded, coverSeams, dome: () => ds.struct || ds.nominal, labels: () => Ouvertures.nodeLabels(ds.nominal), label: domeLabel, showView, doorScenes: () => doorStructures(), floorScene, openings: openingSummaries,
     // contour d'ouvertures donné en étiquettes [['N1', 'N2'], …] (scénarios de test, reprise d'un projet)
     setOpenings: pairs => { ds.openings.labels = pairs.map(p => p.slice().sort()); openingsChanged(); }, captureApp, restoreApp };
   // « ? » à côté de chaque réglage : ouvre l'explication correspondante

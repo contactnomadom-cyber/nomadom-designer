@@ -53,6 +53,7 @@ const suites = [
   { key: 'vent', name: 'Aération par effet cheminée', cmd: ['node', [N('vent.test.js'), MODS]] },
   { key: 'lumber', name: 'Liste de débits du bois et des panneaux', cmd: ['node', [N('lumber.test.js'), MODS]] },
   { key: 'mezz_frame', name: 'Ossature de la mezzanine', cmd: ['node', [N('mezz-frame.test.js'), MODS]] },
+  { key: 'cover_layers', name: 'Couches de la couverture (vue éclatée)', cmd: ['node', [N('cover-layers.test.js'), MODS]] },
   { key: 't_client_vault', name: 'Vitrine : coffre-fort (aucun code atelier, référence 3V, lien devis)', cmd: ['node', [N('t_client_vault.test.js'), vitrine]] },
   { key: 'client_prix', name: 'Vitrine : prix estimatif et lien de reprise (NOMAD-2026-010)', cmd: ['node', [N('client-prix.test.js'), vitrine]] },
   { key: 'client_catalogue', name: 'Vitrine : modèles tirés des projets de l\'atelier (NOMAD-2026-014)', cmd: ['node', [N('client-catalogue.test.js'), html, vitrine]] }

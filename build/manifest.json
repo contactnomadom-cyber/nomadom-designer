@@ -28,6 +28,8 @@
     "mezz-ui-src":        "src/ui/mezz-ui.js",
     "design3d-src":       "src/rendering/design3d.js",
     "design3d-three-src": "src/rendering/design3d-three.js",
+    "cover-layers-src":   "src/client/cover-layers.js",
+    "exploded3d-src":     "src/client/exploded3d.js",
     "view2d-src":         "src/rendering/view2d.js",
     "ouvertures-src":     "src/geometry/ouvertures.js",
     "door-src":           "src/geometry/door.js",
