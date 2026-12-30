@@ -14,7 +14,7 @@
 
   const MATERIALS = {
     toile: { label: 'Toile', rgb: [196, 160, 110], note: 'Se coud : les marges de couture suivent les réglages de Cover+ (A recouvrante, B recouverte).' },
-    pvc: { label: 'PVC cristal transparent', rgb: [140, 214, 235], note: 'Fenêtre : le PVC ne se coud pas comme la toile (chaque trou peut fissurer ou fuir). À poser par soudure, cadre ou bavette, à valider en atelier. 🟠' }
+    pvc: { label: 'PVC cristal transparent', rgb: [140, 214, 235], note: 'Fenêtre cousue dans la toile (pratique de l\'atelier, NOMAD-2026-022) : marges A recouvrante / B recouverte / ourlet comme la toile. Pas de point, aiguille et tenue du PVC au froid à valider en atelier. 🟠' }
   };
   const TOL = 0.002; // 2 mm : deux côtés sont « de même longueur » en dessous de cet écart
 
@@ -121,7 +121,7 @@
   const f2 = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
 
   // Un panneau : { id, faceIndices (modèle), material, qty, copies:[[faces]…] }.
-  // margin = marge de coupe autour du gabarit (mètres) : toile = marge de couture de Cover+, PVC = recouvrement de pose (à valider)
+  // margin = marge unique de repli (mètres), utilisée seulement sans réglage A / B / ourlet ; toile et PVC se cousent (marges A, B, ourlet)
   function make(id, faceIndices, margin) { return { id, faceIndices: faceIndices.slice(), material: 'toile', qty: 1, margin: margin == null ? 0.02 : margin, copies: [faceIndices.slice()], cands: null }; }
 
   // HTML de la liste des panneaux (l'interface branche les évènements sur les attributs data-pn-*).
@@ -140,9 +140,9 @@
         ' <button type="button" data-pn-del="' + p.id + '" title="Supprimer ce gabarit">✕</button><div class="pn-row">' +
         '<label>Matière <select data-pn-mat="' + p.id + '"' + (p.refId ? ' disabled title="Imposée par la référence de rouleau"' : '') + '>' + mat + '</select></label>' +
         '<label>Exemplaires <input type="number" min="1" max="60" step="1" value="' + q + '" data-pn-qty="' + p.id + '"></label>' +
-        (p.material === 'toile' && ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
+        (ui && ui.seam ? ui.seam(p) : '<label>Marge de coupe (mm) <input type="number" min="0" max="200" step="1" value="' + Math.round(p.margin * 1000) + '" data-pn-margin="' + p.id + '"></label>') + '</div>' +
         '<div class="pn-row"><button type="button" data-pn-fiche="' + p.id + '" title="Ouvre la fiche de traçage de ce panneau, prête à imprimer">🖨 Fiche de traçage</button> <button type="button" data-pn-lzopen="' + p.id + '" title="Essayer ce gabarit sur un rouleau : laize, lisière, marge de couture">📏 Tester laize / marges' + (p.lzOpen ? ' ▲' : ' ▼') + '</button></div>' + (p.lzOpen && lzHtml ? lzHtml(p) : '') +
-        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (p.material === 'toile' && ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
+        '<div class="muted">' + esc(MATERIALS[p.material].note) + '</div>' + (ui && ui.sides ? ui.sides(p) : '') + (ui && ui.split ? ui.split(p) : '') + copies + miss + '</div>';
     }).join('');
     const all = panels.length > 1 ? '<div class="pn-row"><button type="button" data-pn-fiche="all">🖨 Toutes les fiches de traçage des gabarits</button></div>' : '';
     const sum = all + '<div class="muted">Total : ' + Object.keys(MATERIALS).filter(k => tot[k] > 0).map(k => esc(MATERIALS[k].label) + ' ' + f2(tot[k]) + ' m²' + (ui && ui.metres ? ui.metres(k) : '')).join(' · ') + ' · statut 🟠</div>';

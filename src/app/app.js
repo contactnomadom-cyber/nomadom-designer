@@ -1882,7 +1882,7 @@
     try {
       const deps = { Unfold, Toile, Export: CoverExport }, labels = pnNodeLabels(), memo = new Map();
       // toile : le verdict se fait avec les marges réelles du gabarit (A, B, ourlet, bord par bord), comme la fiche de traçage
-      const toile = p.material !== 'pvc', own = toile ? PanneauFiche.sheet(ds.dome, p.faceIndices, deps, pnMarginFn(p), labels) : null;
+      const toile = true, own = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, pnMarginFn(p), labels);   // toile et PVC : cousus (NOMAD-2026-022)
       res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); },
         { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin, widthMm: own ? own.cutWidth * 1000 : undefined });
       if (!isFinite(res.widthMm)) res = null;
@@ -1892,14 +1892,15 @@
   }
   // Marges de couture par gabarit (étape 3). Toile : A dessus (recouvrant), B dessous (recouvert), ourlet H.
   // p.seam = {A,B,H} en mm, absent = réglages globaux de Cover+ ; p.ov = { 'idA-idB': mm } = exception sur un bord.
-  // PVC cristal : une marge unique (p.margin), recouvrement de pose.
+  // PVC cristal : cousu dans la toile comme elle (NOMAD-2026-022, pratique de Nathan) — mêmes marges A / B / ourlet.
   function pnSeam(p){
     if (p.seam) return p.seam;
+    // ancien projet : marge unique saisie sur un gabarit PVC → reprise sur A, B et l'ourlet (rien n'est perdu)
+    if (p.material === 'pvc' && p.marginAuto === false && p.margin != null) { const m = Math.round(p.margin * 1000); return { A: m, B: m, H: m }; }
     const s = ds.fabric.seam; return { A: Math.round(s.A * 1000), B: Math.round(s.B * 1000), H: Math.round(s.hem * 1000) };
   }
   function pnMarginFn(p){
     return info => {
-      if (p.material === 'pvc') return p.margin;
       const ov = p.ov && p.ov[info.key]; if (ov != null) return ov / 1000;
       const s = pnSeam(p); return (info.side === 'A' ? s.A : info.side === 'B' ? s.B : s.H) / 1000;
     };

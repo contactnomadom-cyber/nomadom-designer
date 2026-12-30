@@ -167,7 +167,7 @@
         (meta.usable && sh.cutWidth > meta.usable + 1e-9 ? ` <b style="color:#b23a2f">⚠ Trop large pour la laize utile (${mm(meta.usable)} mm) : ce panneau ne tient pas en une seule pièce.</b>` : '') + `</div>`;
     } else {
       h += `<div class="rollbox"><b>1. Préparer le PVC cristal</b> : pièce d'au moins <b>${mm(L)} × ${mm(sh.cutWidth)} mm</b> (${n} exemplaire${n > 1 ? 's' : ''}). Plan de travail propre et plat, film de protection conservé jusqu'à la pose, tracer au feutre fin lavable sans appuyer. ` +
-        `K1 = coin bas-gauche de la pièce. Le PVC ne se coud pas comme la toile : la marge (${mm(sh.margin)} mm) sert au recouvrement de pose (soudure, cadre ou bavette) — <b>🟠 à valider en atelier</b>.</div>`;
+        `K1 = coin bas-gauche de la pièce. Le PVC cristal se coud dans la toile comme elle : marges A / B / ourlet ci-dessous ; pas de point, aiguille et tenue au froid <b>🟠 à valider en atelier</b>.</div>`;
     }
     h += `<div class="fig">${svg(sh, 720, Math.max(185, Math.min(430, Math.round(720 * sh.cutWidth / sh.cutLength + 92))))}</div>`;
     h += `<div class="legend">Points P = ligne de couture (contour du panneau) et nœuds intérieurs · #n = numéro du triangle sur le dôme · chiffres sur les bords = longueur en mm, de nœud à nœud. Schéma non à l'échelle.</div>`;
@@ -196,8 +196,8 @@
     // marges par bord : une valeur par famille de bord (A dessus, B dessous, H ourlet), ou une seule si uniforme
     const famTxt = k => { const vs = [...new Set(sh.sides.map((s, i) => s === k ? mm(sh.margins[i]) : null).filter(v => v !== null))]; return vs.length ? vs.map(v => '<b>' + v + ' mm</b>').join(' / ') : null; };
     const parts = [['A', 'dessus (A, recouvrant)'], ['B', 'dessous (B, recouvert)'], ['H', 'ourlet']].map(([k, t]) => [t, famTxt(k)]).filter(x => x[1]).map(x => x[0] + ' : ' + x[1]);
-    const marginTxt = toile && parts.length ? 'Marges par bord — ' + parts.join(' · ') : 'Marge uniforme de <b>' + mm(sh.margin) + ' mm</b>';
-    h += `<h2>3. Marge et trait de coupe</h2><div class="tip">${marginTxt} tout autour de la ligne de couture` + (toile ? ' (réglages de coupe de Cover+ par défaut, modifiables sur le gabarit).' : ' (recouvrement de pose, à valider).') + `</div>`;
+    const marginTxt = parts.length ? 'Marges par bord — ' + parts.join(' · ') : 'Marge uniforme de <b>' + mm(sh.margin) + ' mm</b>';
+    h += `<h2>3. Marge et trait de coupe</h2><div class="tip">${marginTxt} tout autour de la ligne de couture` + ' (réglages de coupe de Cover+ par défaut, modifiables sur le gabarit).' + `</div>`;
     h += `<table class="small"><tr><th>Point</th><th>Corde (dehors du bord)</th><th>Équerre</th></tr>`;
     const P = sh.points, nP = sh.nOut;
     sh.cut.forEach((c, i) => {
