@@ -7,6 +7,17 @@
 
 Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des tests de la série 0.9 : `docs/validation/historique-tests-beta-0.9.md`.
 
+## 0.9.37 — 30/12/2026 (vitrine client, couverture, Design, gabarits — missions NOMAD-2026-009 à 022)
+- **Vitrine client** (fichier séparé `nomadom-vitrine.html`, sans code de fabrication) : parcours guidé en étapes, scène 3D, prix estimatif du kit, lien de reprise et e-mail de devis ; onglet Vitrine de l'atelier qui y expose les projets enregistrés, montrés avec le rendu 3D de l'atelier.
+- **Fenêtres (vitrine)** : châssis fixe ou ouvrant ; le triangle survolé s'allume en rouge, un clic ajoute, un clic retire ; supplément ouvrant sur devis.
+- **Couverture au choix dans Base** : toile (coutures Cover+ visibles en 3D) ou liège projeté sur support (feuilles de toile bloquées avec avertissement) ; **vue éclatée des couches** de la paroi, avec épaisseurs 🟠 réglables et **finition intérieure** (coton, tri-pli, tri-pli + liège, argile), aussi dans la vitrine.
+- **Bibliothèque de décor** : archives .zip, modèles .glb, colonnes Intérieur / Extérieur.
+- **Design** : agencements prêts à l'emploi et sauvegarde d'agencement (pose : efface intérieur, extérieur ou tout), 8 meubles réels, objets importés réparés ; mezzanine contenue dans le dôme (garde-corps suivant la pente), plancher arrêté aux montants + 1 cm et plan de découpe des panneaux 2,44 × 1,22 ; décor extérieur posé au sol sous un plancher sur pilotis.
+- **Interface** : bouton ⛶ plein écran sur chaque vue, groupes de réglages repliables partout.
+- **Gabarits** : test de laize avec les marges réelles A / B / ourlet ; **fenêtres PVC cristal cousues** comme la toile (marges A / B / ourlet, fiche de traçage).
+- Nouveau réglage Base « Épaisseur des montants » (95 mm 🟠).
+- Contrôles : contrôle complet (voir le commit de publication). Dômes de référence inchangés.
+
 ## 0.9.36 — 24/12/2026 (nouvel habillage de l'interface, piste A)
 - Nouvelle apparence : fond crème, barre de titre brun espresso, boutons en pilule, panneaux arrondis avec une ombre légère, accent brun.
 - Nouvelle police de texte : Avenir Next (Mac) ou Trebuchet MS (Windows), avec Segoe UI en secours. Les chiffres et tableaux restent en police à chasse fixe.
