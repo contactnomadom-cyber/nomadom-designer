@@ -152,12 +152,14 @@
 
   // ----- test de laize et de marge : le gabarit tient-il dans CE rouleau ? -----
   // widthAt(margeEnMètres) → largeur de coupe du gabarit (m), orientée au plus étroit ; croissante avec la marge.
-  // o = { laizeMm, selvageMm (chaque côté), marginMm }. Rien n'est modifié dans les réglages de Cover+.
+  // o = { laizeMm, selvageMm (chaque côté), marginMm, widthMm? }. Rien n'est modifié dans les réglages de Cover+.
+  // widthMm (facultatif) = largeur de coupe réelle du gabarit avec SES marges (toile : A, B, ourlet, bord par bord) ;
+  // le verdict se fait alors sur elle, le tableau reste « si toutes les marges valaient… » (NOMAD-2026-021).
   const MARGIN_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50];
   function laizeTest(widthAt, o) {
     const lz = Math.max(0, +o.laizeMm || 0), sv = Math.max(0, +o.selvageMm || 0), usableMm = Math.max(0, lz - 2 * sv);
     const wMm = mg => widthAt(Math.max(0, mg) / 1000) * 1000;
-    const width = wMm(+o.marginMm || 0);
+    const width = isFinite(o.widthMm) ? +o.widthMm : wMm(+o.marginMm || 0);
     const fitsAt = mg => wMm(mg) <= usableMm + 1e-6;
     let maxMargin = null;
     if (fitsAt(0)) { let lo = 0, hi = 200; if (fitsAt(hi)) lo = hi; else while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAt(mid)) lo = mid; else hi = mid; } maxMargin = lo; }
@@ -167,25 +169,29 @@
   const nMm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
   // bloc interactif d'un panneau ; res = laizeTest(...) calculé par l'appli
   // rf = { select: <select> de la référence de rouleau, ref: référence choisie ou null }
-  function laizeBox(p, lz, res, rf) {
+  // real (toile) = { A, B, H, ov } : marges du gabarit, celles de la fiche de traçage ; absent = marge unique (PVC)
+  function laizeBox(p, lz, res, rf, real) {
     const inp = (k, label, v, extra) => '<label>' + label + ' <input type="number" min="0" step="' + (extra || 1) + '" value="' + v + '" data-pn-lz="' + p.id + ':' + k + '" style="width:76px"></label>';
     const ref = rf && rf.ref;
     const laizeRow = ref
-      ? '<div class="pn-row">Laize imposée par la référence « ' + esc(ref.name) + ' » : <b>' + nMm(ref.laize) + ' mm</b>, lisière ' + nMm(ref.selvage) + ' mm par côté</div>'
+      ? '<div class="pn-row">Laize imposée par la référence « ' + esc(ref.name) + ' » : <b>' + nMm(ref.laize) + ' mm</b>, lisière perdue ' + nMm(ref.selvage) + ' mm par côté</div>'
       : '<div class="pn-row">' + inp('laize', 'Laize du gabarit (mm)', lz.laize) +
         (lz.laizeTouched ? ' <button type="button" data-pn-lzreset="' + p.id + '" title="Reprendre la laize globale de Cover+">↺ Laize globale</button> <span class="muted">propre à ce gabarit</span>' : ' <span class="muted">= laize globale de Cover+ (saisir une valeur la rend propre au gabarit)</span>') +
-        '</div><div class="pn-row">' + inp('selvage', 'Lisière (mm, par côté)', lz.selvage) + '</div>';
+        '</div><div class="pn-row">' + inp('selvage', 'Lisière du rouleau, perdue (mm, par côté)', lz.selvage) + ' <span class="muted">bande inutilisable au bord du rouleau — ce n\'est pas une marge de couture</span></div>';
     let h = '<div class="pn-lz"><div class="pn-row">Rouleau ' + (rf ? rf.select : '') + '</div>' + laizeRow +
-      '<div class="pn-row">' + inp('margin', 'Marge de couture (mm)', lz.margin) + '</div>';
+      (real
+        ? '<div class="pn-row">Marges du gabarit (celles de la fiche de traçage) : <b>A ' + real.A + ' · B ' + real.B + ' · ourlet ' + real.H + ' mm</b>' +
+          (real.ov ? ' · ' + real.ov + ' bord(s) réglé(s) à part' : '') + ' <span class="muted">— à changer dans « Marge A / B / Ourlet » du gabarit</span></div>'
+        : '<div class="pn-row">' + inp('margin', 'Marge de coupe (mm)', lz.margin) + '</div>');
     if (!res) return h + '<div class="ds-warn">Calcul impossible pour ce gabarit.</div></div>';
     h += '<div class="pn-verdict ' + (res.fits ? 'ok' : 'bad') + '" style="font-weight:700;margin:6px 0">' + (res.fits
-      ? '✅ Le gabarit rentre : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
-      : '⛔ Ne rentre pas : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (dépasse de ' + nMm(res.overMm) + ' mm)') + '</div>' +
-      '<div>Laize minimale avec cette marge et cette lisière : <b>' + nMm(res.minLaizeMm) + ' mm</b>. ' +
-      (res.maxMarginMm === null ? 'Même sans marge, le gabarit ne rentre pas dans cette laize.' : res.maxMarginMm >= 200 ? 'Toutes les marges testées (jusqu\'à 200 mm) rentrent.' : 'Marge maximale possible dans cette laize : <b>' + res.maxMarginMm + ' mm</b>.') + '</div>' +
-      '<table class="pn-lztab"><tr><th>Marge (mm)</th><th>Largeur de coupe (mm)</th><th>Laize minimale (mm)</th><th>Rentre ?</th></tr>' +
+      ? '✅ Le gabarit rentre' + (real ? ' avec ses marges' : '') + ' : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (reste ' + nMm(-res.overMm) + ' mm)'
+      : '⛔ Ne rentre pas' + (real ? ' avec ses marges' : '') + ' : largeur de coupe ' + nMm(res.widthMm) + ' mm pour ' + nMm(res.usableMm) + ' mm utiles (dépasse de ' + nMm(res.overMm) + ' mm)') + '</div>' +
+      '<div>Laize minimale avec ' + (real ? 'ces marges' : 'cette marge') + ' et cette lisière : <b>' + nMm(res.minLaizeMm) + ' mm</b>. ' +
+      (res.maxMarginMm === null ? 'Même sans marge, le gabarit ne rentre pas dans cette laize.' : res.maxMarginMm >= 200 ? 'Toutes les marges testées (jusqu\'à 200 mm) rentrent.' : 'Marge maximale possible dans cette laize' + (real ? ', si elle était la même sur tous les bords' : '') + ' : <b>' + res.maxMarginMm + ' mm</b>.') + '</div>' +
+      '<table class="pn-lztab"><tr><th>' + (real ? 'Même marge sur tous les bords (mm)' : 'Marge (mm)') + '</th><th>Largeur de coupe (mm)</th><th>Laize minimale (mm)</th><th>Rentre ?</th></tr>' +
       res.table.map(r => '<tr><td>' + r.marginMm + '</td><td>' + nMm(r.widthMm) + '</td><td>' + nMm(r.minLaizeMm) + '</td><td>' + (r.fits ? '✅' : '⛔') + '</td></tr>').join('') + '</table>' +
-      '<div class="pn-row"><button type="button" data-pn-lzapply="' + p.id + '" title="Reprend cette marge comme marge de coupe du panneau (fiche de traçage)">Appliquer cette marge au panneau</button></div>' +
+      (real ? '' : '<div class="pn-row"><button type="button" data-pn-lzapply="' + p.id + '" title="Reprend cette marge comme marge de coupe du panneau (fiche de traçage)">Appliquer cette marge au panneau</button></div>') +
       '<div class="muted">Test indépendant : les réglages de Cover+ ne changent pas. Gabarit tourné au plus étroit ; 🟠 à vérifier en atelier.</div>';
     return h + '</div>';
   }

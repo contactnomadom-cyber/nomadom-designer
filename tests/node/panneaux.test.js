@@ -78,6 +78,8 @@ check(R.usableMm === 380 && Math.abs(R.widthMm - 340) < 1e-6 && R.fits && Math.a
 check(R.maxMarginMm === 40, 'laizeTest : marge maximale = 40 mm (300 + 80 = 380) : ' + R.maxMarginMm);
 const R2 = PN.laizeTest(fake, { laizeMm: 400, selvageMm: 10, marginMm: 50 });
 check(!R2.fits && Math.abs(R2.overMm - 20) < 1e-6, 'laizeTest : marge 50 → dépasse de 20 mm');
+const Rw = PN.laizeTest(fake, { laizeMm: 400, selvageMm: 10, marginMm: 50, widthMm: 330 });
+check(Rw.fits && Math.abs(Rw.widthMm - 330) < 1e-6 && Math.abs(Rw.overMm + 50) < 1e-6 && Rw.table.length === PN.MARGIN_STEPS.length, 'laizeTest : largeur réelle du gabarit (marges A / B / ourlet) prise pour le verdict');
 check(PN.laizeTest(fake, { laizeMm: 250, selvageMm: 0, marginMm: 0 }).maxMarginMm === null, 'laizeTest : laize trop étroite même sans marge → pas de marge possible');
 check(PN.laizeTest(fake, { laizeMm: 5000, selvageMm: 0, marginMm: 0 }).maxMarginMm === 200, 'laizeTest : très grande laize → toutes les marges rentrent (200)');
 check(R.table.length === PN.MARGIN_STEPS.length && R.table.every((r, i) => i === 0 || r.widthMm >= R.table[i - 1].widthMm), 'laizeTest : tableau des marges croissant');

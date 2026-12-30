@@ -1878,13 +1878,17 @@
       '<div class="pn-row"><button type="button" data-pn-refadd="1">+ Nouvelle référence de rouleau</button></div></div>';
   }
   function pnLaizeHtml(p){
-    const lz = pnLz(p); let res = null;
+    const lz = pnLz(p); let res = null, real = null;
     try {
       const deps = { Unfold, Toile, Export: CoverExport }, labels = pnNodeLabels(), memo = new Map();
-      res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); }, { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin });
+      // toile : le verdict se fait avec les marges réelles du gabarit (A, B, ourlet, bord par bord), comme la fiche de traçage
+      const toile = p.material !== 'pvc', own = toile ? PanneauFiche.sheet(ds.dome, p.faceIndices, deps, pnMarginFn(p), labels) : null;
+      res = Panneaux.laizeTest(m => { const k = Math.round(m * 1e4); if (!memo.has(k)) { const sh = PanneauFiche.sheet(ds.dome, p.faceIndices, deps, m, labels); memo.set(k, sh ? sh.cutWidth : NaN); } return memo.get(k); },
+        { laizeMm: lz.laize, selvageMm: lz.selvage, marginMm: lz.margin, widthMm: own ? own.cutWidth * 1000 : undefined });
       if (!isFinite(res.widthMm)) res = null;
+      real = toile ? Object.assign({ ov: p.ov ? Object.values(p.ov).filter(v => v != null).length : 0 }, pnSeam(p)) : null;
     } catch (err) { res = null; }
-    return Panneaux.laizeBox(p, lz, res, { select: refSelectHtml(p), ref: refOf(p) });
+    return Panneaux.laizeBox(p, lz, res, { select: refSelectHtml(p), ref: refOf(p) }, real);
   }
   // Marges de couture par gabarit (étape 3). Toile : A dessus (recouvrant), B dessous (recouvert), ourlet H.
   // p.seam = {A,B,H} en mm, absent = réglages globaux de Cover+ ; p.ov = { 'idA-idB': mm } = exception sur un bord.

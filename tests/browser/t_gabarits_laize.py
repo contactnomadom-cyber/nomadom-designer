@@ -40,6 +40,17 @@ with sync_playwright() as p:
     pg.click('[data-pn-lzreset="1"]'); pg.wait_for_timeout(400)
     check(laize() == '1400', '« ↺ Laize globale » reprend la laize globale actuelle (1400 mm)')
     check(pg.query_selector('[data-pn-lzreset="1"]') is None, 'après remise : de nouveau liée à la laize globale')
+    # NOMAD-2026-021 : gabarit en toile → le test se fait avec SES marges (A, B, ourlet), celles de la fiche de traçage
+    lz = lambda: pg.inner_text('#pnList .pn-lz')
+    check('Marges du gabarit' in lz() and pg.query_selector('[data-pn-lz="1:margin"]') is None and pg.query_selector('[data-pn-lzapply="1"]') is None,
+          'toile : marges A / B / ourlet du gabarit affichées, plus de marge unique ni de bouton « Appliquer »')
+    check('pas une marge de couture' in lz(), 'lisière : bande perdue du rouleau, pas une marge de couture')
+    wid = lambda: float(pg.evaluate("(document.querySelector('#pnList .pn-verdict').textContent.match(/largeur de coupe ([0-9 ,]+) mm/) || [0, 'NaN'])[1].replace(/\\s/g, '').replace(',', '.')"))
+    w0 = wid()
+    pg.evaluate("document.activeElement && document.activeElement.blur()")
+    pg.fill('[data-pn-seam="1:B"]', '0'); pg.dispatch_event('[data-pn-seam="1:B"]', 'change'); pg.wait_for_timeout(500)
+    w1 = wid()
+    check('B 0' in lz() and w1 < w0, 'marge B du gabarit à 0 : le test suit (largeur de coupe %.1f → %.1f mm)' % (w0, w1))
     # les autres gabarits ne changent pas
     check(pg.evaluate("document.querySelectorAll('.pn-card').length") == 1, 'un seul gabarit créé, rien d\'autre touché')
     check(not errs, 'aucune erreur JavaScript' + (' : ' + str(errs[:2]) if errs else ''))
