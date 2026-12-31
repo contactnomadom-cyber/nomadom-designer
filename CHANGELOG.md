@@ -17,6 +17,7 @@ Format : ce qui change pour l'utilisateur, puis les contrôles. Détail des test
 - **Gabarits** : test de laize avec les marges réelles A / B / ourlet ; **fenêtres PVC cristal cousues** comme la toile (marges A / B / ourlet, fiche de traçage).
 - Nouveau réglage Base « Épaisseur des montants » (95 mm 🟠).
 - Contrôles : contrôle complet (voir le commit de publication). Dômes de référence inchangés.
+- Publication : `dist/nomadom-designer.html` et, à la demande de Nathan (31/12/2026), la vitrine client `dist/nomadom-vitrine.html` (coffre-fort OK : aucun code ni terme de fabrication).
 
 ## 0.9.36 — 24/12/2026 (nouvel habillage de l'interface, piste A)
 - Nouvelle apparence : fond crème, barre de titre brun espresso, boutons en pilule, panneaux arrondis avec une ombre légère, accent brun.
